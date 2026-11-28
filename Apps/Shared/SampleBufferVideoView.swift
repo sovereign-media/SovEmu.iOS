@@ -4,9 +4,17 @@
 // I420 planes copied into an NV12 one, and is shown at once (no timing of its own: the stream
 // is already paced). The picture is stretched to the view, which the player shapes to the
 // console's: never cropped. SovEmu.Android's `StreamView` and its `SharpDrawer`.
+//
+// The layer always scales linearly (it ignores `magnificationFilter`), which blurs pixel art
+// over a whole console pixel, so each frame is first scaled up by whole numbers, nearest
+// neighbour, to just past the view's size (`SharpScale`): the layer then only shrinks it a
+// little, and an edge spreads over one or two screen pixels instead of six to nine
+// (sovereign-media/SovEmu.iOS#47).
 import Accelerate
 import AVFoundation
 import CoreVideo
+import SovEmuKit
+import Synchronization
 import UIKit
 import WebRTC
 
@@ -18,10 +26,13 @@ final class SampleBufferVideoView: UIView, RTCVideoRenderer, @unchecked Sendable
         layer as! AVSampleBufferDisplayLayer
     }
 
-    /// Frames arrive on WebRTC's render thread; the pool, the copy and the format are touched
-    /// only there.
-    private var pool: CVPixelBufferPool?
-    private var poolSize = (width: 0, height: 0)
+    /// Frames arrive on WebRTC's render thread; the pools, the copies and the format are touched
+    /// only there. `decoded`: a software decoder's frame as NV12; `sharp`: a frame scaled up.
+    private var decoded = BufferPool()
+    private var sharp = BufferPool()
+    /// The view's size in screen pixels, set on the main thread when it is laid out and read on
+    /// the render thread.
+    private let viewPixels = Mutex((width: 0, height: 0))
     /// The last frame's format, kept while frames match it: made again only when the size or
     /// the decoder's pixel format changes.
     private var format: CMVideoFormatDescription?
@@ -30,16 +41,21 @@ final class SampleBufferVideoView: UIView, RTCVideoRenderer, @unchecked Sendable
         super.init(frame: frame)
         backgroundColor = .black
         display.videoGravity = .resize
-        // Console pixels stay sharp blocks when scaled up to a TV.
-        display.magnificationFilter = .nearest
     }
 
     required init?(coder: NSCoder) { nil }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let scale = window?.screen.scale ?? contentScaleFactor
+        let size = (width: Int((bounds.width * scale).rounded()), height: Int((bounds.height * scale).rounded()))
+        viewPixels.withLock { $0 = size }
+    }
+
     func setSize(_ size: CGSize) {}
 
     func renderFrame(_ frame: RTCVideoFrame?) {
-        guard let frame, let pixels = pixelBuffer(frame.buffer), let sample = sample(pixels) else { return }
+        guard let frame, let pixels = pixelBuffer(frame.buffer), let sample = sample(sharpened(pixels)) else { return }
         let renderer = display.sampleBufferRenderer
         if renderer.status == .failed { renderer.flush() }
         renderer.enqueue(sample)
@@ -51,7 +67,8 @@ final class SampleBufferVideoView: UIView, RTCVideoRenderer, @unchecked Sendable
         if let native = buffer as? RTCCVPixelBuffer, !native.requiresCropping() { return native.pixelBuffer }
         let i420 = buffer.toI420()
         let (width, height) = (Int(i420.width), Int(i420.height))
-        guard let out = nv12Buffer(width: width, height: height) else { return nil }
+        guard let out = decoded.buffer(width: width, height: height, format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        else { return nil }
         CVPixelBufferLockBaseAddress(out, [])
         defer { CVPixelBufferUnlockBaseAddress(out, []) }
         guard let y = CVPixelBufferGetBaseAddressOfPlane(out, 0),
@@ -81,23 +98,35 @@ final class SampleBufferVideoView: UIView, RTCVideoRenderer, @unchecked Sendable
         return error == kvImageNoError ? out : nil
     }
 
-    /// An NV12 buffer of this size from a pool, remade when the size changes.
-    private func nv12Buffer(width: Int, height: Int) -> CVPixelBuffer? {
-        if pool == nil || poolSize != (width, height) {
-            let attributes: [CFString: Any] = [
-                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                kCVPixelBufferWidthKey: width,
-                kCVPixelBufferHeightKey: height,
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
-            ]
-            var made: CVPixelBufferPool?
-            CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &made)
-            pool = made
-            poolSize = (width, height)
+    /// `frame` scaled up by whole numbers to just past the view (`SharpScale.factors`), each
+    /// plane by nearest neighbour; as it is when the view is no larger, or the format is not
+    /// 8-bit NV12 (what every decoder here gives).
+    private func sharpened(_ frame: CVPixelBuffer) -> CVPixelBuffer {
+        let format = CVPixelBufferGetPixelFormatType(frame)
+        guard format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+                || format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange else { return frame }
+        let (width, height) = (CVPixelBufferGetWidth(frame), CVPixelBufferGetHeight(frame))
+        let view = viewPixels.withLock { $0 }
+        let factors = SharpScale.factors(frameWidth: width, frameHeight: height, viewWidth: view.width, viewHeight: view.height)
+        guard factors != (1, 1),
+              let out = sharp.buffer(width: width * factors.x, height: height * factors.y, format: format) else { return frame }
+        CVPixelBufferLockBaseAddress(frame, .readOnly)
+        CVPixelBufferLockBaseAddress(out, [])
+        defer {
+            CVPixelBufferUnlockBaseAddress(out, [])
+            CVPixelBufferUnlockBaseAddress(frame, .readOnly)
         }
-        guard let pool else { return nil }
-        var out: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+        for plane in 0..<2 {
+            guard let from = CVPixelBufferGetBaseAddressOfPlane(frame, plane),
+                  let to = CVPixelBufferGetBaseAddressOfPlane(out, plane) else { return frame }
+            SharpScale.expand(
+                from: from, width: CVPixelBufferGetWidthOfPlane(frame, plane),
+                height: CVPixelBufferGetHeightOfPlane(frame, plane), stride: CVPixelBufferGetBytesPerRowOfPlane(frame, plane),
+                into: to, width: CVPixelBufferGetWidthOfPlane(out, plane), height: CVPixelBufferGetHeightOfPlane(out, plane),
+                stride: CVPixelBufferGetBytesPerRowOfPlane(out, plane), bytesPerPixel: plane == 0 ? 1 : 2)
+        }
+        // A hardware decoder's colour space and range go with the picture.
+        CVBufferPropagateAttachments(frame, out)
         return out
     }
 
@@ -123,5 +152,31 @@ final class SampleBufferVideoView: UIView, RTCVideoRenderer, @unchecked Sendable
                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         return sample
+    }
+}
+
+/// NV12 buffers of one size and format, the pool remade when either changes. Used on the render
+/// thread only.
+private struct BufferPool {
+    private var pool: CVPixelBufferPool?
+    private var made = (width: 0, height: 0, format: OSType(0))
+
+    mutating func buffer(width: Int, height: Int, format: OSType) -> CVPixelBuffer? {
+        if pool == nil || made != (width, height, format) {
+            let attributes: [CFString: Any] = [
+                kCVPixelBufferPixelFormatTypeKey: format,
+                kCVPixelBufferWidthKey: width,
+                kCVPixelBufferHeightKey: height,
+                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
+            ]
+            var created: CVPixelBufferPool?
+            CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &created)
+            pool = created
+            made = (width, height, format)
+        }
+        guard let pool else { return nil }
+        var out: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+        return out
     }
 }
