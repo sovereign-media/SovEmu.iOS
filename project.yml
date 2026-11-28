@@ -37,6 +37,13 @@ targets:
     sources:
       - path: Apps/Mobile
       - path: Apps/Shared
+        excludes: [Shaders]
+      # The display filters' shader, compiled when the app runs (MetalVideoView), not by the
+      # build: Xcode 26 builds .metal files only with its Metal toolchain downloaded apart. A
+      # folder reference, so the build copies the source as it is.
+      - path: Apps/Shared/Shaders
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SovEmuKit
       - package: WebRTC
@@ -73,6 +80,10 @@ targets:
     sources:
       - path: Apps/TV
       - path: Apps/Shared
+        excludes: [Shaders]
+      - path: Apps/Shared/Shaders
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SovEmuKit
       - package: WebRTC

@@ -208,6 +208,27 @@ struct APITests {
         #expect(MappingScope.everySystem.systemArgument == nil)
     }
 
+    /// A filter a newer server adds must not fail the list (the game would start without one):
+    /// it is drawn as the default.
+    @Test func readsDisplayFiltersAndAnUnknownOneAsSharp() async throws {
+        let filters = try await api("""
+            {"data":{"displayFilters":[{"system":"nes","filter":"CRT"},{"system":"gb","filter":"LCD"},
+             {"system":"snes","filter":"HOLOGRAM"}]}}
+            """).0.displayFilters()
+        #expect(filters.filter(for: "nes") == .crt && filters.filter(for: "gb") == .lcd)
+        #expect(filters.filter(for: "snes") == .sharp)
+        #expect(filters.filter(for: "megadrive") == .sharp, "a system without a choice is drawn sharp")
+    }
+
+    @Test func setsADisplayFilterByTheSchemasNames() async throws {
+        let (api, bodies) = api(#"{"data":{"setDisplayFilter":{"system":"nes","filter":"SCANLINES"}}}"#)
+        #expect(try await api.setDisplayFilter(system: "nes", filter: .scanlines) == .scanlines)
+        let body = try bodies.only()
+        #expect(body["operationName"] as? String == "SetDisplayFilter")
+        let sent = try #require(body["variables"] as? [String: Any])
+        #expect(sent["system"] as? String == "nes" && sent["filter"] as? String == "SCANLINES")
+    }
+
     @Test func sendsClientEventsAsTheSchemasInput() async throws {
         let bodies = Bodies()
         let stub = Stub { request, body in

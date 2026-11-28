@@ -48,6 +48,13 @@ extension ClientConfig {
     }
 }
 
+extension DisplayFilters {
+    /// A filter a newer server adds is drawn `SHARP` here.
+    init(_ list: [SovEmuGraphQL.DisplayFiltersQuery.Data.DisplayFilter]) {
+        self.init(Dictionary(list.map { ($0.system, DisplayFilter(serverName: $0.filter.name)) }) { _, last in last })
+    }
+}
+
 extension SystemSummary {
     init(_ f: SovEmuGraphQL.SystemFields) {
         self.init(

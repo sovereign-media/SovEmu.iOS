@@ -15,6 +15,7 @@ enum Typenames {
         "controllerMappings": "ControllerMapping", "saveControllerMapping": "ControllerMapping", "bindings": "Binding",
         "controls": "SystemControls", "buttons": "SystemButton", "sticks": "SystemStick", "layout": "PadLayout",
         "controllerLayouts": "PadLayout", "body": "Shape", "keys": "PadKey", "background": "Background",
+        "displayFilters": "SystemDisplayFilter", "setDisplayFilter": "SystemDisplayFilter",
     ]
 
     /// `json` with `__typename` on every object under a known field of `data`; anything else

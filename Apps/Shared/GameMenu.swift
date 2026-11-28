@@ -23,6 +23,8 @@ struct MenuItem: Identifiable {
     var keys: [String]?
     /// A switch's state, on a row that turns something on and off (a cheat), where the TV draws one.
     var isOn: Bool?
+    /// The one in force of a set of choices (a display filter), marked with a check.
+    var checked = false
 }
 
 /// The in-game menu's pages and the controller-driven navigation through them: the D-pad (or
@@ -518,6 +520,7 @@ struct GameMenuView: View {
                 if let detail = item.detail { Text(detail).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
             }
             if item.adjust != nil && focused { Image(systemName: "chevron.right").font(.caption) }
+            if item.checked { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Sov.accent) }
             if let onDelete = item.onDelete {
                 Button(action: onDelete) {
                     Image(systemName: "trash").font(.callout).foregroundStyle(Sov.slate400).frame(width: 36, height: 36)

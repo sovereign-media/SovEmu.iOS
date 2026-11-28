@@ -1,8 +1,8 @@
 // The signed-in TV app's frame, as SovEmu.Android's TV app (`Nav.kt`, after the web's SideNav):
 // the wordmark at the top left, and a floating dock on the left edge, icons at rest and labelled
 // pills while it has the focus: Home, Search, Systems (a menu of the systems with games, under
-// their makers) and the account (a menu of the app's settings, changing user or server, and
-// signing out). Sizes are Android TV's in dp, times `dp` (Android lays a TV out on 1280 dp,
+// their makers) and the account (a menu of the app's settings, each system's display filter,
+// changing user or server, and signing out). Sizes are Android TV's in dp, times `dp` (Android lays a TV out on 1280 dp,
 // the web client at 150%: 1.5 points each on a 1920-point screen).
 import SwiftUI
 import SovEmuKit
@@ -23,6 +23,8 @@ private enum DockEntry: Hashable {
 /// The menu open beside the dock.
 private enum DockMenu {
     case systems, account
+    /// The account's *Display filters*, which goes back to the account's menu.
+    case displayFilters
 }
 
 struct MainView: View {
@@ -129,6 +131,10 @@ struct MainView: View {
 
     @ViewBuilder private func menuPanel(_ which: DockMenu) -> some View {
         let close = {
+            if which == .displayFilters {
+                menu = .account
+                return
+            }
             menu = nil
             docked = which == .systems ? .systems : .account
         }
@@ -142,7 +148,9 @@ struct MainView: View {
                     section = .systems
                 }
             case .account:
-                AccountMenu(close: close)
+                AccountMenu(close: close) { menu = .displayFilters }
+            case .displayFilters:
+                DisplayFiltersMenu()
             }
         }
         .padding(.leading, (10 + 56) * dp)
@@ -319,6 +327,7 @@ private struct AccountMenu: View {
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
     let close: () -> Void
+    let openDisplayFilters: () -> Void
 
     var body: some View {
         DockMenuPane(heading: library.user.map { "Signed in as \($0.username)" } ?? "Signed in") {
@@ -335,6 +344,7 @@ private struct AccountMenu: View {
             MenuRow(label: settings.scanlines ? "Scan lines: on" : "Scan lines: off") { icon("line.3.horizontal") } action: {
                 settings.scanlines.toggle()
             }
+            MenuRow(label: "Display filters") { icon("tv") } action: { openDisplayFilters() }
             MenuRow(label: "Change user or server") { icon("person.2") } action: {
                 close()
                 session.changeUserOrServer()
@@ -348,6 +358,77 @@ private struct AccountMenu: View {
 
     private func icon(_ name: String) -> some View {
         Image(systemName: name).font(.system(size: 16 * dp)).foregroundStyle(Sov.slate300)
+    }
+}
+
+/// The account's *Display filters*: every system with games and how it is drawn; a system opens
+/// the six filters in the spec's order, the one in force checked, and choosing one keeps it on the
+/// server for every client (SovEmu's docs/DISPLAY_FILTERS.md). Back from the filters returns to
+/// the systems, on the system that was open.
+private struct DisplayFiltersMenu: View {
+    @Environment(Library.self) private var library
+    @Environment(\.api) private var api
+    @State private var settings = DisplayFilterSettings()
+    /// The system whose filter is being chosen; nil while the systems are listed.
+    @State private var editing: SystemSummary?
+    @FocusState private var focused: String?
+
+    var body: some View {
+        Group {
+            if let system = editing {
+                filters(for: system).onExitCommand { close(system) }
+            } else {
+                systems
+            }
+        }
+        .task { await settings.load(api) }
+    }
+
+    private var systems: some View {
+        DockMenuPane(heading: "Display filters") {
+            if let error = settings.error { note(error) }
+            if let filters = settings.filters {
+                ForEach(library.systemList.filter { $0.gameCount > 0 }) { s in
+                    MenuRow(label: s.name, trailing: filters.filter(for: s.id).label) {
+                        Circle().fill(s.accent).frame(width: 10 * dp, height: 10 * dp)
+                    } action: {
+                        editing = s
+                        focused = filters.filter(for: s.id).rawValue
+                    }
+                    .focused($focused, equals: s.id)
+                }
+            } else if settings.error == nil {
+                note("Loading…")
+            }
+        }
+    }
+
+    private func filters(for system: SystemSummary) -> some View {
+        let current = settings.filters?.filter(for: system.id) ?? .fallback
+        return DockMenuPane(heading: system.name) {
+            ForEach(DisplayFilter.allCases, id: \.self) { filter in
+                MenuRow(label: filter.label) {
+                    if filter == current {
+                        Image(systemName: "checkmark").font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.accent)
+                    }
+                } action: {
+                    Task { await settings.set(filter, for: system.id, api: api) }
+                    close(system)
+                }
+                .focused($focused, equals: filter.rawValue)
+            }
+        }
+    }
+
+    /// Back to the systems, the focus on the one that was open.
+    private func close(_ system: SystemSummary) {
+        editing = nil
+        focused = system.id
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+            .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
     }
 }
 

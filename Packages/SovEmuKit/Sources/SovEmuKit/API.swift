@@ -717,6 +717,17 @@ public final class SovEmuAPI: Sendable {
         try await perform(SovEmuGraphQL.ResetControllerMappingMutation(controller: controller, system: .orNull(system)))
             .resetControllerMapping
     }
+    /// How each system's picture is drawn for this user; a system not listed is `SHARP`.
+    public func displayFilters() async throws -> DisplayFilters {
+        DisplayFilters(try await fetch(SovEmuGraphQL.DisplayFiltersQuery()).displayFilters)
+    }
+    /// Chooses how a system's picture is drawn, on every client this user signs in to; returns
+    /// the filter the server kept.
+    @discardableResult
+    public func setDisplayFilter(system: String, filter: DisplayFilter) async throws -> DisplayFilter {
+        let set = SovEmuGraphQL.SetDisplayFilterMutation(system: system, filter: .init(rawValue: filter.rawValue))
+        return DisplayFilter(serverName: try await perform(set).setDisplayFilter.filter.name)
+    }
     /// A system's buttons and pad, and the controllers' diagrams.
     public func controls(system: String) async throws -> ControlsInfo {
         ControlsInfo(try await fetch(SovEmuGraphQL.ControlsQuery(id: system)))
