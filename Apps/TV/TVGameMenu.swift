@@ -27,8 +27,21 @@ struct TVGameMenu: View {
     var note: String?
     /// The focused cheat's delete button has the focus, rather than its row.
     var deleteFocused = false
+    /// Drawn beside the rows: the display filter page's preview.
+    var preview: AnyView?
 
     var body: some View {
+        HStack(alignment: .top, spacing: dp(12)) {
+            column
+            if let preview { preview.padding(.top, dp(40)) }
+        }
+        .padding(dp(12))
+        .frame(width: preview != nil ? dp(720) : style == .main ? dp(360) : dp(480), alignment: .leading)
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
+        .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+    }
+
+    private var column: some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             HStack(spacing: dp(8)) {
                 TVMenuBadge(short: system.short, colour: system.accent)
@@ -44,10 +57,7 @@ struct TVGameMenu: View {
             case .cheats: cheatRows
             }
         }
-        .padding(dp(12))
-        .frame(width: style == .main ? dp(360) : dp(480), alignment: .leading)
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
-        .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .frame(width: preview != nil ? dp(260) : nil, alignment: .leading)
     }
 
     // MARK: - Main and disc

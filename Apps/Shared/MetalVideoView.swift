@@ -63,9 +63,29 @@ final class MetalVideoView: UIView, RTCVideoRenderer, @unchecked Sendable {
         if pixels.width > 0, pixels.height > 0, metalLayer.drawableSize != pixels { metalLayer.drawableSize = pixels }
         CATransaction.commit()
         renderer?.resized(width: Int(pixels.width), height: Int(pixels.height))
+        if drawnSize != nil { applyDrawnSize() }
     }
 
     func setSize(_ size: CGSize) {}
+
+    /// The size, in points, to draw the picture at, centred, the view's edges cutting the rest:
+    /// a preview showing the middle of the picture as big as the game's on screen, where a
+    /// filter's scanlines and masks look as they will. Nil for the view's own size.
+    var drawnSize: CGSize? {
+        didSet { if drawnSize != oldValue { applyDrawnSize() } }
+    }
+
+    /// `drawnSize` in pixels, at the screen's scale (known once the view is in a window).
+    private func applyDrawnSize() {
+        let scale = window?.screen.scale ?? contentScaleFactor
+        renderer?.drawAt(drawnSize.map { (Int(($0.width * scale).rounded()), Int(($0.height * scale).rounded())) })
+    }
+
+    /// The last frame drawn: a paused game's picture, for a preview.
+    func lastFrame() -> RTCVideoFrame? { renderer?.lastFrame() }
+
+    /// Draws `frame` (a still: another view's last).
+    func show(_ frame: RTCVideoFrame) { renderer?.submit(frame) }
 
     /// On WebRTC's render thread (the decoder's).
     func renderFrame(_ frame: RTCVideoFrame?) {
@@ -112,6 +132,8 @@ private final class FilterRenderer: @unchecked Sendable {
     private var waitingSince: TimeInterval = 0
     /// The drawable's size in pixels, as laid out.
     private var pixels = (width: 0, height: 0)
+    /// The size in pixels to draw the picture at, centred (`MetalVideoView.drawnSize`).
+    private var drawn: (width: Int, height: Int)?
     /// Past it, a frame that has not been shown is taken as never to be.
     private static let stuckAfter: TimeInterval = 0.1
 
@@ -160,6 +182,17 @@ private final class FilterRenderer: @unchecked Sendable {
             self.redraw()
         }
     }
+
+    /// From the main thread: the size to draw the picture at, centred; nil for the drawable's.
+    func drawAt(_ size: (Int, Int)?) {
+        drawing.async {
+            self.drawn = size.map { (width: $0.0, height: $0.1) }
+            self.redraw()
+        }
+    }
+
+    /// The last frame received.
+    func lastFrame() -> RTCVideoFrame? { drawing.sync { last } }
 
     /// From the main thread: the drawable's new size.
     func resized(width: Int, height: Int) {
@@ -220,13 +253,17 @@ private final class FilterRenderer: @unchecked Sendable {
               let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else { return false }
         resources.pass.colorAttachments[0].texture = drawable.texture
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: resources.pass) else { return false }
+        let target = SIMD2(Float(drawable.texture.width), Float(drawable.texture.height))
+        let output = drawn.map { SIMD2(Float($0.width), Float($0.height)) } ?? target
+        var scale = output / target
         var uniforms = Uniforms(
             sourceSize: planes.size,
-            outputSize: SIMD2(Float(drawable.texture.width), Float(drawable.texture.height)),
+            outputSize: output,
             uvOrigin: planes.uvOrigin, uvScale: planes.uvScale,
             yuvToRgb: planes.fullRange ? Uniforms.bt601Full : Uniforms.bt601Limited,
             yuvOffset: planes.fullRange ? Uniforms.fullOffset : Uniforms.limitedOffset)
         encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBytes(&scale, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentTexture(planes.luma, index: 0)
         encoder.setFragmentTexture(planes.chromaU, index: 1)

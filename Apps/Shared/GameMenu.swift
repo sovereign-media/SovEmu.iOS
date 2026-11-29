@@ -450,8 +450,33 @@ struct GameMenuView: View {
     var diagrams: GameMenu.Diagrams?
     let prompt: String?
     let onCancelCapture: () -> Void
+    /// Drawn beside the rows: the display filter page's preview.
+    var preview: AnyView?
 
     var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            rows
+            if let preview { preview.padding(.top, 44) }
+        }
+        .padding(12)
+        .frame(maxWidth: preview != nil ? 720 : diagrams == nil ? 380 : 460)
+        .frame(maxHeight: diagrams == nil ? 520 : 640)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(red: 0.082, green: 0.098, blue: 0.133), in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            if let prompt {
+                VStack(spacing: 16) {
+                    Text(prompt).multilineTextAlignment(.center).foregroundStyle(.white)
+                    Button("Cancel", action: onCancelCapture).buttonStyle(.bordered)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 16))
+            }
+        }
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.subheadline).foregroundStyle(.secondary).padding(8)
             if let heading {
@@ -478,22 +503,7 @@ struct GameMenuView: View {
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: diagrams == nil ? 380 : 460)
-        .frame(maxHeight: diagrams == nil ? 520 : 640)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color(red: 0.082, green: 0.098, blue: 0.133), in: RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            if let prompt {
-                VStack(spacing: 16) {
-                    Text(prompt).multilineTextAlignment(.center).foregroundStyle(.white)
-                    Button("Cancel", action: onCancelCapture).buttonStyle(.bordered)
-                }
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 16))
-            }
-        }
+        .frame(maxWidth: preview != nil ? 280 : .infinity)
     }
 
     private func row(_ item: MenuItem, focused: Bool) -> some View {

@@ -39,11 +39,12 @@ struct Varyings {
 };
 
 /// One triangle over the whole screen (no vertex buffer): its corners at (-1,-1), (3,-1) and
-/// (-1,3), so the screen is the part of it inside (-1..1).
-vertex Varyings filterVertex(uint id [[vertex_id]]) {
+/// (-1,3), so the screen is the part of it inside (-1..1). `scale` grows it about the centre: a
+/// preview draws the picture as big as the game's on screen, and shows its middle (1 elsewhere).
+vertex Varyings filterVertex(uint id [[vertex_id]], constant float2 &scale [[buffer(0)]]) {
     float2 corner = float2(float((id << 1) & 2), float(id & 2));
     Varyings out;
-    out.position = float4(corner * 2.0 - 1.0, 0.0, 1.0);
+    out.position = float4((corner * 2.0 - 1.0) * scale, 0.0, 1.0);
     out.uv = float2(corner.x, 1.0 - corner.y);
     return out;
 }
