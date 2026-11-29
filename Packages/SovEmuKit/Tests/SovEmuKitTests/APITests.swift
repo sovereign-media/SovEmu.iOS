@@ -100,9 +100,15 @@ struct APITests {
     /// The menus play the server's tracks, at full URLs on this server: the app ships none, and a
     /// player cannot open a path.
     @Test func readsTheMenuMusic() async throws {
-        let client = api(#"{"data":{"menuMusic":[{"id":"007","url":"/media/music/007?Sov-Signature=1"}]}}"#).0
+        let client = api(#"""
+            {"data":{"menuMusic":[
+             {"id":"007","url":"/media/music/007?Sov-Signature=1","title":"007","artist":null},
+             {"id":"ghz","url":"/media/music/ghz?Sov-Signature=1","title":"Green Hill Zone","artist":"Masato Nakamura"}]}}
+            """#).0
         let tracks = try await client.menuMusic()
-        #expect(tracks.map(\.id) == ["007"])
+        #expect(tracks.map(\.id) == ["007", "ghz"])
+        #expect(tracks.map(\.title) == ["007", "Green Hill Zone"])
+        #expect(tracks.map(\.artist) == [nil, "Masato Nakamura"])
         #expect(tracks.first?.url == client.media("/media/music/007?Sov-Signature=1"))
         #expect(tracks.first?.url.scheme != nil, "absolute")
         let none = try await api(#"{"data":{"menuMusic":[]}}"#).0.menuMusic()

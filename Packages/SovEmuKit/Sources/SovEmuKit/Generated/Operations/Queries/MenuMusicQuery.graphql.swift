@@ -9,7 +9,7 @@ extension SovEmuGraphQL {
     static let operationName: String = "MenuMusic"
     static let operationDocument: ApolloAPI.OperationDocument = .init(
       definition: .init(
-        #"query MenuMusic { menuMusic { __typename id url } }"#
+        #"query MenuMusic { menuMusic { __typename id url title artist } }"#
       ))
 
     public init() {}
@@ -42,6 +42,8 @@ extension SovEmuGraphQL {
           .field("__typename", String.self),
           .field("id", String.self),
           .field("url", String.self),
+          .field("title", String.self),
+          .field("artist", String?.self),
         ] }
         static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
           MenuMusicQuery.Data.MenuMusic.self
@@ -51,6 +53,11 @@ extension SovEmuGraphQL {
         var id: String { __data["id"] }
         /// The track (MP3 or M4A): a URL signed for this user, served with range requests.
         var url: String { __data["url"] }
+        /// From the file's name: "Green Hill Zone" from `Green Hill Zone(Masato Nakamura).mp3`,
+        /// underscores read as spaces; "Title theme" from `title-theme.mp3`.
+        var title: String { __data["title"] }
+        /// From the file's name, in brackets at its end: "Masato Nakamura". Null without one.
+        var artist: String? { __data["artist"] }
       }
     }
   }

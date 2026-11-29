@@ -35,6 +35,14 @@ struct MenuMusicTests {
         #expect(!kept, "nothing to keep a place in")
     }
 
+    @Test func theToastNamesTheArtistOnlyWhenThereIsOne() {
+        let url = URL(string: "https://sovemu.test/media/music/x")!
+        #expect(MenuTrack(id: "x", url: url, title: "Green Hill Zone", artist: "Masato Nakamura").shownArtist == "Masato Nakamura")
+        #expect(MenuTrack(id: "x", url: url, title: "Green Hill Zone").shownArtist == nil)
+        #expect(MenuTrack(id: "x", url: url, title: "Green Hill Zone", artist: " ").shownArtist == nil, "blank is none")
+        #expect(MenuTrack(id: "title-theme", url: url).title == "title-theme")
+    }
+
     @Test func theSameTracksWithRenewedURLsKeepThePlayersPlace() {
         // A list read again only renews the URLs: the track playing must not start over.
         var list = MenuTracks(now: { Date(timeIntervalSince1970: 0) })

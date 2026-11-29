@@ -9,7 +9,8 @@ import SovEmuKit
 /// videos are. It plays in the ambient category, so the silent switch mutes it and it mixes with
 /// what else is playing; a game and the screensaver have their own sound, so it stops for them.
 /// The list is read again before the music starts once it is an hour old (`MenuTracks`), so a
-/// signed URL is never used past its expiry.
+/// signed URL is never used past its expiry. Each track that starts is told to `onTrack`, for the
+/// now-playing toast; one playing again after a fade out is not.
 @MainActor
 final class MenuMusic {
     /// Under the menus' sounds: background, not foreground.
@@ -39,6 +40,10 @@ final class MenuMusic {
     private var ended: Task<Void, Never>?
     /// Tracks that failed in a row: once every one has, the list is read again.
     private var failures = 0
+    /// Told each time a track starts.
+    var onTrack: ((MenuTrack) -> Void)?
+    /// The track loaded last has not been told to `onTrack` yet: it is, when it first plays.
+    private var unannounced: MenuTrack?
 
     /// Whether the menus want music now: fades in or out to match.
     func play(_ on: Bool) {
@@ -78,7 +83,15 @@ final class MenuMusic {
         if player == nil { startNext() }
         guard let player else { return }
         player.play()
+        announce()
         fadeTo(Self.volume)
+    }
+
+    /// Tells `onTrack` of the track just loaded, the first time it plays.
+    private func announce() {
+        guard let track = unannounced else { return }
+        unannounced = nil
+        onTrack?(track)
     }
 
     /// Loads the next track in the order (a new order after the last) and watches for its end.
@@ -87,8 +100,9 @@ final class MenuMusic {
         if next == 0 { order.shuffle() }
         let id = order[next]
         next = (next + 1) % order.count
-        guard let url = list.tracks.first(where: { $0.id == id })?.url else { return }
-        let item = AVPlayerItem(url: url)
+        guard let track = list.tracks.first(where: { $0.id == id }) else { return }
+        unannounced = track
+        let item = AVPlayerItem(url: track.url)
         let player = AVPlayer(playerItem: item)
         player.volume = 0
         self.player = player
@@ -134,6 +148,7 @@ final class MenuMusic {
         guard wanted, let player else { return }
         player.volume = volume
         player.play()
+        announce()
     }
 
     private func stopTrack() {

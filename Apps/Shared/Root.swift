@@ -1,5 +1,5 @@
 // What both apps show at the top: the server check, sign-in or the app, the screensaver, the
-// menu music and the player over everything. Each app gives its own `ConnectView` (sign-in) and
+// menu music (each new track named in a toast at the top left) and the player over everything. Each app gives its own `ConnectView` (sign-in) and
 // `MainView` (the signed-in app's navigation).
 import SwiftUI
 import SovEmuKit
@@ -14,6 +14,8 @@ struct RootView: View {
     @State private var idle = IdleWatcher()
     @State private var screensaver = false
     @State private var music = MenuMusic()
+    /// The track that started last, for the toast: `key` new for each start.
+    @State private var nowPlaying: (key: Int, track: MenuTrack)?
 
     var body: some View {
         ZStack {
@@ -33,6 +35,12 @@ struct RootView: View {
                     idle.touched()
                 }
                 .transition(.opacity)
+            }
+            if let now = nowPlaying, settings.music, model.signedIn, playing == nil, !screensaver {
+                NowPlayingToast(track: now.track)
+                    .id(now.key)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .allowsHitTesting(false)
             }
         }
         .animation(.easeInOut(duration: 0.4), value: screensaver)
@@ -68,6 +76,7 @@ struct RootView: View {
                 await model.nameDevice()
             }
             idle.install()
+            music.onTrack = { track in nowPlaying = ((nowPlaying?.key ?? 0) + 1, track) }
         }
         .onChange(of: model.signedIn) { _, signedIn in
             library.clear()
