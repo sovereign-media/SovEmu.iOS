@@ -1,60 +1,161 @@
 import AVFoundation
+import Combine
 import Foundation
+import SovEmuKit
 
-/// Background music for the menus, as the Android app's: every MP3 bundled in `Music/`,
-/// shuffled, one after another (reshuffled after the last), fading in and out. It plays in the
-/// ambient category, so the silent switch mutes it and it mixes with what else is playing;
-/// a game and the screensaver have their own sound, so it stops for them.
+/// Background music for the menus, as the Android app's and the web client's: the server's tracks
+/// (`menuMusic`, signed `/media/music/…` URLs; the app ships none), shuffled, one after another
+/// (reshuffled after the last), fading in and out. Streamed with AVPlayer, as the screensaver's
+/// videos are. It plays in the ambient category, so the silent switch mutes it and it mixes with
+/// what else is playing; a game and the screensaver have their own sound, so it stops for them.
+/// The list is read again before the music starts once it is an hour old (`MenuTracks`), so a
+/// signed URL is never used past its expiry.
 @MainActor
-final class MenuMusic: NSObject, AVAudioPlayerDelegate {
+final class MenuMusic {
     /// Under the menus' sounds: background, not foreground.
     private static let volume: Float = 0.5
-    private static let fade: TimeInterval = 0.6
+    private static let fade: Duration = .milliseconds(600)
+    private static let fadeSteps = 20
 
-    private let tracks: [URL] = Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: nil) ?? []
-    private var order: [URL] = []
+    /// The signed-in server's API; music waits for one. Another (a sign-in, another server):
+    /// its own tracks, read afresh.
+    var api: SovEmuAPI? {
+        didSet {
+            guard api !== oldValue else { return }
+            list.forget()
+            stopTrack()
+            if wanted { resume() }
+        }
+    }
+
+    private var list = MenuTracks()
+    private var order: [String] = []
     private var next = 0
-    private var player: AVAudioPlayer?
+    private var player: AVPlayer?
+    private var playing: String?
     private var wanted = false
+    private var fading: Task<Void, Never>?
+    private var reading: Task<Void, Never>?
+    private var ended: Task<Void, Never>?
+    /// Tracks that failed in a row: once every one has, the list is read again.
+    private var failures = 0
 
     /// Whether the menus want music now: fades in or out to match.
     func play(_ on: Bool) {
         guard on != wanted else { return }
         wanted = on
         if on {
-            // A game's WebRTC audio session may have changed the category: put it back first.
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-            if player == nil { startNext() }
-            player?.volume = 0
-            player?.play()
-            player?.setVolume(Self.volume, fadeDuration: Self.fade)
-        } else if let player {
-            player.setVolume(0, fadeDuration: Self.fade)
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade) { [weak self] in
-                // Paused at silence, keeping its place, unless it was wanted again meanwhile.
-                guard let self, !self.wanted else { return }
-                self.player?.pause()
+            resume()
+        } else {
+            fadeTo(0, pause: true)
+        }
+    }
+
+    /// Plays, reading the server's list first when it is stale.
+    private func resume() {
+        guard list.stale else { return start() }
+        guard let api, reading == nil else { return }
+        reading = Task {
+            defer { reading = nil }
+            // Signed out, or the server unreachable: no music, and the next resume asks again.
+            guard let fresh = try? await api.menuMusic() else { return }
+            if !list.update(fresh) {
+                // Other tracks: a new order, from its start. The same ones keep their place, and
+                // the next track starts from its renewed URL.
+                order = fresh.map(\.id).shuffled()
+                next = 0
+                stopTrack()
+            }
+            failures = 0
+            if wanted { start() }
+        }
+    }
+
+    private func start() {
+        // A game's WebRTC audio session may have changed the category: put it back first.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if player == nil { startNext() }
+        guard let player else { return }
+        player.play()
+        fadeTo(Self.volume)
+    }
+
+    /// Loads the next track in the order (a new order after the last) and watches for its end.
+    private func startNext() {
+        guard !order.isEmpty else { return }
+        if next == 0 { order.shuffle() }
+        let id = order[next]
+        next = (next + 1) % order.count
+        guard let url = list.tracks.first(where: { $0.id == id })?.url else { return }
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        player.volume = 0
+        self.player = player
+        playing = id
+        ended?.cancel()
+        ended = Task { [weak self] in
+            await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    for await _ in NotificationCenter.default.notifications(
+                        named: AVPlayerItem.didPlayToEndTimeNotification, object: item) { return true }
+                    return true
+                }
+                group.addTask {
+                    for await _ in NotificationCenter.default.notifications(
+                        named: AVPlayerItem.failedToPlayToEndTimeNotification, object: item) { return false }
+                    return false
+                }
+                // A track that cannot load fails its item rather than posting either.
+                group.addTask { @MainActor in
+                    for await status in item.publisher(for: \.status).values where status == .failed { return false }
+                    return false
+                }
+                let finished = await group.next() ?? false
+                group.cancelAll()
+                await self?.trackEnded(playedThrough: finished)
             }
         }
     }
 
-    private func startNext() {
-        guard !tracks.isEmpty else { return }
-        if next == 0 || order.isEmpty { order = tracks.shuffled() }
-        let url = order[next % order.count]
-        next = (next + 1) % order.count
-        player = try? AVAudioPlayer(contentsOf: url)
-        player?.delegate = self
-        player?.prepareToPlay()
+    /// At a track's end: the next one. A track that could not play (removed from the server, its
+    /// URL expired) is skipped, until every track has failed in a row; then the list is read again.
+    private func trackEnded(playedThrough: Bool) {
+        failures = playedThrough ? 0 : failures + 1
+        let volume = player?.volume ?? Self.volume
+        stopTrack()
+        if failures >= order.count {
+            list.forget()
+            failures = 0
+            if wanted { resume() }
+            return
+        }
+        startNext()
+        guard wanted, let player else { return }
+        player.volume = volume
+        player.play()
     }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in
-            self.startNext()
-            guard self.wanted else { return }
-            self.player?.volume = Self.volume
-            self.player?.play()
+    private func stopTrack() {
+        ended?.cancel()
+        player?.pause()
+        player = nil
+        playing = nil
+    }
+
+    /// Ramps the volume to `target` over `fade`; at silence, pauses (keeping its place) if `pause`.
+    private func fadeTo(_ target: Float, pause: Bool = false) {
+        fading?.cancel()
+        guard let player else { return }
+        let from = player.volume
+        fading = Task {
+            for step in 1...Self.fadeSteps {
+                try? await Task.sleep(for: Self.fade / Self.fadeSteps)
+                // Cancelled by a newer fade, which takes over from wherever this one got to.
+                if Task.isCancelled { return }
+                player.volume = from + (target - from) * Float(step) / Float(Self.fadeSteps)
+            }
+            if pause && target == 0 && !wanted { player.pause() }
         }
     }
 }
