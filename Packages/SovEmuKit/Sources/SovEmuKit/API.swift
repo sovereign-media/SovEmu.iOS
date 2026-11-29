@@ -529,6 +529,12 @@ public final class SovEmuAPI: Sendable {
     public func background() async throws -> String? {
         try await fetch(SovEmuGraphQL.BackgroundQuery()).background?.url
     }
+    /// The menus' music: the server's tracks, each a signed URL made absolute. The app ships none.
+    public func menuMusic() async throws -> [MenuTrack] {
+        try await fetch(SovEmuGraphQL.MenuMusicQuery()).menuMusic.compactMap { track in
+            media(track.url).map { MenuTrack(id: track.id, url: $0) }
+        }
+    }
 
     public func systems() async throws -> [SystemSummary] {
         try await fetch(SovEmuGraphQL.SystemsQuery()).systems.map { SystemSummary($0.fragments.systemFields) }

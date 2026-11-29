@@ -53,7 +53,8 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmu -destination 'generic/p
   picture, the favourite, its collections, and its soft patch (one button steps through the
   original and each patch).
 - **Search** looks across every system.
-- **The account tab:** music in the menus (on; it follows the silent switch), the screensaver
+- **The account tab:** music in the menus (on; it follows the silent switch; the server's tracks,
+  streamed from their signed URLs, the app ships none), the screensaver
   (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an
   iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on), CRT
   scan lines over the menus (on), *Display filters* (each system's, below), and signing out. On

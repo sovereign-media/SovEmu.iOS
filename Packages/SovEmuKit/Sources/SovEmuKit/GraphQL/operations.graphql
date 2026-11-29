@@ -181,6 +181,14 @@ query Background {
   }
 }
 
+# The menus' music: the server's tracks, each a signed URL. The app ships none of its own.
+query MenuMusic {
+  menuMusic {
+    id
+    url
+  }
+}
+
 query Systems {
   systems {
     ...SystemFields

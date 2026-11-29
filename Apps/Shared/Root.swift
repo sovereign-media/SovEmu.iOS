@@ -71,6 +71,7 @@ struct RootView: View {
         }
         .onChange(of: model.signedIn) { _, signedIn in
             library.clear()
+            update()
             if signedIn {
                 library.refresh()
                 Task { await model.nameDevice() }
@@ -100,6 +101,7 @@ struct RootView: View {
     private func update() {
         let menus = playing == nil
         model.playing = !menus
+        music.api = model.signedIn ? model.api : nil
         music.play(settings.music && menus && !screensaver && phase == .active)
         UIApplication.shared.isIdleTimerDisabled = !menus || (settings.screensaverMinutes > 0 && model.signedIn)
         if menus { idle.touched() }
