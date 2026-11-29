@@ -31,16 +31,22 @@ struct MenuMusicTests {
         list.update(tracks("007"))
         list.forget()
         #expect(list.stale)
-        #expect(!list.update(tracks("007")), "nothing to keep a place in")
+        let kept = list.update(tracks("007"))
+        #expect(!kept, "nothing to keep a place in")
     }
 
     @Test func theSameTracksWithRenewedURLsKeepThePlayersPlace() {
         // A list read again only renews the URLs: the track playing must not start over.
         var list = MenuTracks(now: { Date(timeIntervalSince1970: 0) })
-        #expect(!list.update(tracks("007", "title")), "nothing before")
-        #expect(list.update(tracks("title", "007", sig: 2)))
-        #expect(!list.update(tracks("007", "title", "boss", sig: 3)), "a track added")
-        #expect(!list.update([]), "none now")
-        #expect(!list.update([]), "none before")
+        let first = list.update(tracks("007", "title"))
+        #expect(!first, "nothing before")
+        let renewed = list.update(tracks("title", "007", sig: 2))
+        #expect(renewed)
+        let added = list.update(tracks("007", "title", "boss", sig: 3))
+        #expect(!added, "a track added")
+        let emptied = list.update([])
+        #expect(!emptied, "none now")
+        let stillEmpty = list.update([])
+        #expect(!stillEmpty, "none before")
     }
 }
