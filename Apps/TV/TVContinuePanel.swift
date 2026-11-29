@@ -103,5 +103,6 @@ extension View {
                 .ignoresSafeArea()
             }
             .animation(.easeOut(duration: 0.25), value: game?.id)
+            .dimsNav(game != nil)
     }
 }

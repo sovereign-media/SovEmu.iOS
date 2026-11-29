@@ -156,6 +156,7 @@ private struct TVSidePanel<Panel: View>: ViewModifier {
             DispatchQueue.main.async { resetFocus(in: scope) }
         }
         .animation(.easeOut(duration: 0.25), value: isPresented)
+        .dimsNav(isPresented)
     }
 }
 #endif
