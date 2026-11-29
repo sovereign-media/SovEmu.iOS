@@ -5,7 +5,9 @@ import SovEmuKit
 
 /// Background music for the menus, as the Android app's and the web client's: the server's tracks
 /// (`menuMusic`, signed `/media/music/…` URLs; the app ships none), shuffled, one after another
-/// (reshuffled after the last), fading in and out. Streamed with AVPlayer, as the screensaver's
+/// (reshuffled after the last), and none again until at least two others have played: across a
+/// reshuffle too, and across launches, since the device remembers the last two (`MenuShuffle`).
+/// It fades in and out. Streamed with AVPlayer, as the screensaver's
 /// videos are. It plays in the ambient category, so the silent switch mutes it and it mixes with
 /// what else is playing; a game and the screensaver have their own sound, so it stops for them.
 /// The list is read again before the music starts once it is an hour old (`MenuTracks`), so a
@@ -31,6 +33,11 @@ final class MenuMusic {
 
     private var list = MenuTracks()
     private var order: [String] = []
+    private static let recentKey = "menuMusicRecent"
+    /// The tracks played last, oldest first, kept on the device for the next launch.
+    private var recent: [String] = UserDefaults.standard.stringArray(forKey: MenuMusic.recentKey) ?? [] {
+        didSet { UserDefaults.standard.set(recent, forKey: Self.recentKey) }
+    }
     private var next = 0
     private var player: AVPlayer?
     private var playing: String?
@@ -65,9 +72,9 @@ final class MenuMusic {
             // Signed out, or the server unreachable: no music, and the next resume asks again.
             guard let fresh = try? await api.menuMusic() else { return }
             if !list.update(fresh) {
-                // Other tracks: a new order, from its start. The same ones keep their place, and
-                // the next track starts from its renewed URL.
-                order = fresh.map(\.id).shuffled()
+                // Other tracks: a new order (shuffled as the first track loads), from its start.
+                // The same ones keep their place, and the next track starts from its renewed URL.
+                order = fresh.map(\.id)
                 next = 0
                 stopTrack()
             }
@@ -91,13 +98,14 @@ final class MenuMusic {
     private func announce() {
         guard let track = unannounced else { return }
         unannounced = nil
+        recent = MenuShuffle.played(track.id, after: recent)
         onTrack?(track)
     }
 
     /// Loads the next track in the order (a new order after the last) and watches for its end.
     private func startNext() {
         guard !order.isEmpty else { return }
-        if next == 0 { order.shuffle() }
+        if next == 0 { order = MenuShuffle.spaced(order, after: recent) }
         let id = order[next]
         next = (next + 1) % order.count
         guard let track = list.tracks.first(where: { $0.id == id }) else { return }
