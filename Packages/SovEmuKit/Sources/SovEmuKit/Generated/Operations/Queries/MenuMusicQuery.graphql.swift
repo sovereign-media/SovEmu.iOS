@@ -26,8 +26,8 @@ extension SovEmuGraphQL {
         MenuMusicQuery.Data.self
       ] }
 
-      /// The music clients play in their menus, shuffled; empty for none. A client plays these
-      /// rather than any of its own.
+      /// The music clients play in their menus, shuffled: the playlist, each track's file, title
+      /// and artist; empty for none. A client plays these rather than any of its own.
       var menuMusic: [MenuMusic] { __data["menuMusic"] }
 
       /// MenuMusic
@@ -47,7 +47,7 @@ extension SovEmuGraphQL {
           MenuMusicQuery.Data.MenuMusic.self
         ] }
 
-        /// Its file's name without the extension: `007`, `title-theme`.
+        /// Its id in URLs, from its file's name: `007`, `green-hill-zone-masato-nakamura`.
         var id: String { __data["id"] }
         /// The track (MP3 or M4A): a URL signed for this user, served with range requests.
         var url: String { __data["url"] }
