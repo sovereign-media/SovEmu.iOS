@@ -312,7 +312,8 @@ struct PlayerView: View {
                     title: pageTitle, heading: gameMenu.heading, items: items,
                     focus: Binding(get: { gameMenu.focus }, set: { gameMenu.focus = $0 }),
                     diagrams: gameMenu.diagrams(items),
-                    prompt: gameMenu.capturePrompt, onCancelCapture: gameMenu.cancelCapture)
+                    prompt: gameMenu.capturePrompt, onCancelCapture: gameMenu.cancelCapture,
+                    preview: filterPreview(focus: gameMenu.focus, width: 400))
                     .padding()
                 #endif
             }
@@ -350,7 +351,8 @@ struct PlayerView: View {
             case .filter: .choice
             }
             TVGameMenu(title: pageTitle, system: system, style: style, items: items, focus: gameMenu.focus,
-                       note: tvNote, deleteFocused: cheatSide)
+                       note: tvNote, deleteFocused: cheatSide,
+                       preview: filterPreview(focus: gameMenu.focus, width: 424 * dp))
         }
     }
 
@@ -363,6 +365,15 @@ struct PlayerView: View {
         }
     }
     #endif
+
+    /// On the display filter page, the paused game drawn with the focused filter (or the one in
+    /// use, with the focus on Back), beside the list.
+    private func filterPreview(focus: Int, width: CGFloat) -> AnyView? {
+        guard menuPage == .filter else { return nil }
+        let filters = DisplayFilter.allCases
+        let filter = filters.indices.contains(focus) ? filters[focus] : displayFilter
+        return AnyView(FilterPreview(source: video, filter: filter, width: width))
+    }
 
     private var pageTitle: String {
         switch menuPage {
