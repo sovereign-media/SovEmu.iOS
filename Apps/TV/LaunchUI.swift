@@ -44,7 +44,7 @@ struct LaunchBrand: View {
     var body: some View {
         HStack(spacing: 8 * launchDp) {
             Image("SovEmuMark").resizable().scaledToFit().frame(height: size * 1.5 * launchDp).foregroundStyle(Sov.accent)
-            Text("Sov").foregroundStyle(.white) + Text(" ") + Text("Emu").foregroundStyle(Sov.accent)
+            Text("Sov").foregroundStyle(.white) + Text("Emu").foregroundStyle(Sov.accent)
         }
         .font(.system(size: size * launchDp, weight: .black))
     }

@@ -218,8 +218,8 @@ private struct Wordmark: View {
     var body: some View {
         HStack(spacing: 8 * dp) {
             Image("SovEmuMark").resizable().scaledToFit().frame(height: 27 * dp).foregroundStyle(Sov.accent)
-            Text("Sov").foregroundStyle(.white)
-            Text("Emu").foregroundStyle(Sov.accent)
+            // One word, with no gap between "Sov" and "Emu".
+            Text("Sov").foregroundStyle(.white) + Text("Emu").foregroundStyle(Sov.accent)
         }
         .font(.system(size: 18 * dp, weight: .black))
         .allowsHitTesting(false)
