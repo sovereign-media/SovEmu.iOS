@@ -66,3 +66,39 @@ public struct MenuTracks: Sendable {
         return same
     }
 }
+
+/// The order the menus' tracks play in, as SovEmu.Android's `spacedShuffle` and the web client's:
+/// shuffled, every track once a round, and none again until `apart` others have played, across a
+/// reshuffle too (the app keeps the last ones on the device, so across launches as well).
+public enum MenuShuffle {
+    /// How many other tracks play, at least, before one plays again (with fewer tracks than that
+    /// and one more, as many as there are).
+    public static let apart = 2
+
+    /// `ids` in a shuffled order whose first tracks keep `apart` from the ones played last
+    /// (`recent`, oldest first).
+    public static func spaced(_ ids: [String], after recent: [String]) -> [String] {
+        var rng = SystemRandomNumberGenerator()
+        return spaced(ids, after: recent, using: &rng)
+    }
+
+    public static func spaced(
+        _ ids: [String], after recent: [String], using rng: inout some RandomNumberGenerator
+    ) -> [String] {
+        let apart = min(Self.apart, ids.count - 1)
+        var pool = ids.shuffled(using: &rng)
+        var out: [String] = []
+        while !pool.isEmpty {
+            // The pool is shuffled, so its first track that may play is a random one of those that may.
+            let near = apart > 0 ? (recent.filter { !out.contains($0) } + out).suffix(apart) : []
+            let i = pool.firstIndex { !near.contains($0) } ?? 0
+            out.append(pool.remove(at: i))
+        }
+        return out
+    }
+
+    /// The tracks played last, oldest first, once `id` has started.
+    public static func played(_ id: String, after recent: [String]) -> [String] {
+        Array((recent.filter { $0 != id } + [id]).suffix(apart))
+    }
+}

@@ -57,4 +57,64 @@ struct MenuMusicTests {
         let stillEmpty = list.update([])
         #expect(!stillEmpty, "none before")
     }
+
+    /// A seeded generator, so a failure can be run again.
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    /// No track in `heard` within `MenuShuffle.apart` of its last play.
+    private func expectSpaced(_ heard: [String]) {
+        for (i, id) in heard.enumerated() {
+            let before = heard[max(0, i - MenuShuffle.apart)..<i]
+            #expect(!before.contains(id), "\(id) again after only \(Array(before)) in \(heard)")
+        }
+    }
+
+    @Test func noTrackPlaysAgainUntilTwoOthersHaveAcrossEveryReshuffle() {
+        // The complaint it prevents: a song that just ended coming straight back after a reshuffle.
+        for n in [3, 4, 6, 12] {
+            let ids = (0..<n).map { "t\($0)" }
+            for seed in UInt64(1)...50 {
+                var rng = Seeded(state: seed)
+                var recent: [String] = []
+                var heard: [String] = []
+                var order = ids
+                for _ in 0..<8 {
+                    order = MenuShuffle.spaced(order, after: recent, using: &rng)
+                    for id in order {
+                        heard.append(id)
+                        recent = MenuShuffle.played(id, after: recent)
+                    }
+                }
+                expectSpaced(heard)
+            }
+        }
+    }
+
+    @Test func aNewOrderKeepsAwayFromTheTracksPlayedLast() {
+        // The last launch's last two (kept on the device), or the list's tracks changing.
+        for seed in UInt64(1)...50 {
+            var rng = Seeded(state: seed)
+            let order = MenuShuffle.spaced(["a", "b", "c", "d"], after: ["c", "d"], using: &rng)
+            #expect(order.sorted() == ["a", "b", "c", "d"], "every track once")
+            expectSpaced(["c", "d"] + order)
+        }
+    }
+
+    @Test func fewTracksPlayAsWellAsTheyCan() {
+        var rng = Seeded(state: 1)
+        #expect(MenuShuffle.spaced(["a", "b"], after: ["a"], using: &rng) == ["b", "a"])
+        #expect(MenuShuffle.spaced(["a"], after: ["a"], using: &rng) == ["a"])
+        #expect(MenuShuffle.spaced([], after: ["a"], using: &rng).isEmpty)
+        let recent = ["b", "a", "b"].reduce(into: [String]()) { $0 = MenuShuffle.played($1, after: $0) }
+        #expect(recent == ["a", "b"])
+    }
 }
