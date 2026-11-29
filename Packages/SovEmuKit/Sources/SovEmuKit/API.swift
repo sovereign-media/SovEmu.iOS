@@ -532,7 +532,7 @@ public final class SovEmuAPI: Sendable {
     /// The menus' music: the server's tracks, each a signed URL made absolute. The app ships none.
     public func menuMusic() async throws -> [MenuTrack] {
         try await fetch(SovEmuGraphQL.MenuMusicQuery()).menuMusic.compactMap { track in
-            media(track.url).map { MenuTrack(id: track.id, url: $0) }
+            media(track.url).map { MenuTrack(id: track.id, url: $0, title: track.title, artist: track.artist) }
         }
     }
 

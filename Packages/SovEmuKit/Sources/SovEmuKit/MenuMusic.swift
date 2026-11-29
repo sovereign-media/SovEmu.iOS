@@ -5,14 +5,26 @@ import Foundation
 // (`SovEmu__Assets__UrlHours`, a day by default), so the list is read again once it is an hour
 // old, before the music starts again.
 
-/// A track the menus play: its id stays the same while its signed `url` is renewed.
+/// A track the menus play: its id stays the same while its signed `url` is renewed. Its `title`
+/// and `artist` come from its file's name (`Song_Title(Artist).mp3`); without an artist, the
+/// title is the name itself.
 public struct MenuTrack: Sendable, Equatable {
     public let id: String
     public let url: URL
+    public let title: String
+    public let artist: String?
 
-    public init(id: String, url: URL) {
+    public init(id: String, url: URL, title: String? = nil, artist: String? = nil) {
         self.id = id
         self.url = url
+        self.title = title ?? id
+        self.artist = artist
+    }
+
+    /// The artist the now-playing toast names: none when blank.
+    public var shownArtist: String? {
+        guard let artist = artist?.trimmingCharacters(in: .whitespaces), !artist.isEmpty else { return nil }
+        return artist
     }
 }
 
