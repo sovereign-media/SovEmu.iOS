@@ -50,6 +50,7 @@ extension SovEmuGraphQL {
       "System": SovEmuGraphQL.Objects.System,
       "SystemButton": SovEmuGraphQL.Objects.SystemButton,
       "SystemControls": SovEmuGraphQL.Objects.SystemControls,
+      "SystemDisplayFilter": SovEmuGraphQL.Objects.SystemDisplayFilter,
       "SystemStick": SovEmuGraphQL.Objects.SystemStick,
       "User": SovEmuGraphQL.Objects.User,
       "Viewer": SovEmuGraphQL.Objects.Viewer

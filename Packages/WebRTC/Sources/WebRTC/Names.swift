@@ -15,6 +15,7 @@ public typealias RTCIceCandidate = LKRTCIceCandidate
 public typealias RTCIceConnectionState = LKRTCIceConnectionState
 public typealias RTCIceGatheringState = LKRTCIceGatheringState
 public typealias RTCI420Buffer = LKRTCI420Buffer
+public typealias RTCI420BufferProtocol = LKRTCI420BufferProtocol
 public typealias RTCIceServer = LKRTCIceServer
 public typealias RTCMTLVideoView = LKRTCMTLVideoView
 public typealias RTCMediaConstraints = LKRTCMediaConstraints

@@ -56,7 +56,8 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmu -destination 'generic/p
 - **The account tab:** music in the menus (on; it follows the silent switch), the screensaver
   (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an
   iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on), CRT
-  scan lines over the menus (on), and signing out.
+  scan lines over the menus (on), *Display filters* (each system's, below), and signing out. On
+  the Apple TV the same are in the dock's account menu.
 
 **Playing:**
 - **Starting a game:** a loading bar follows the server's start (`startProgress`, four times a
@@ -68,8 +69,14 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmu -destination 'generic/p
   stops the session, even one still starting. The picture keeps the console's shape (4:3, or a
   handheld's own) and is framed by its system's decoration when the screen is wider than it.
 - **In-game menu:** save to and load from four slots (and the auto save), each with its picture
-  and age; change disc; turn cheats on and off, add them (Game Genie, Action Replay or raw codes)
-  and delete them; controllers; stats; quit.
+  and age; change disc; the display filter; turn cheats on and off, add them (Game Genie, Action
+  Replay or raw codes) and delete them; controllers; stats; quit.
+- **Display filters** (SovEmu's `docs/DISPLAY_FILTERS.md`): Sharp pixels (the default), Smooth,
+  Scanlines, CRT, Handheld LCD and Composite, one per system, kept on the server so every client
+  draws the same. The picture is drawn with Metal (`MetalVideoView`): each decoded frame goes
+  straight to the GPU (a hardware decoder's buffer with no copy, a software decoder's planes
+  uploaded as they are), and one pass converts and filters it (`Apps/Shared/Shaders/Filters.metal`,
+  SovEmu's `docs/display-filters.glsl` in Metal, compiled when the app runs).
 - **Stats** (in-game menu; remembered): the same rows as the other clients (estimated
   button→pixel, measured button→frame, input round trip, network RTT, jitter buffer, decode,
   resolution and fps, bitrate, packets lost, then how the server makes the stream, then the

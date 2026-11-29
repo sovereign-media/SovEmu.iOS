@@ -24,6 +24,11 @@ struct AccountView: View {
                     Label("Screensaver", systemImage: "play.rectangle")
                 }
                 Toggle(isOn: $settings.scanlines) { Label("Scan lines", systemImage: "line.3.horizontal") }
+                NavigationLink {
+                    DisplayFiltersView()
+                } label: {
+                    Label("Display filters", systemImage: "tv")
+                }
             } footer: {
                 Text("The screensaver plays games' videos after a while without a touch or a button press, and keeps the screen awake in the menus until then. Music follows the silent switch.")
             }

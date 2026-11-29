@@ -5,10 +5,10 @@ import WebRTC
 
 /// The stream's video view.
 struct VideoView: UIViewRepresentable {
-    let view: SampleBufferVideoView
+    let view: MetalVideoView
 
-    func makeUIView(context: Context) -> SampleBufferVideoView { view }
-    func updateUIView(_ uiView: SampleBufferVideoView, context: Context) {}
+    func makeUIView(context: Context) -> MetalVideoView { view }
+    func updateUIView(_ uiView: MetalVideoView, context: Context) {}
 }
 
 /// Systems whose picture keeps its own shape rather than a TV's 4:3.
@@ -101,7 +101,7 @@ extension PeerState {
 }
 
 /// The in-game menu's pages beyond the main one.
-private enum MenuPage { case main, save, load, disc, cheats }
+private enum MenuPage { case main, save, load, disc, cheats, filter }
 
 /// The player, as the Android app's: starts the session at once (following its progress on a
 /// loading screen, and asking Continue or Start over when there is an auto save), streams it,
@@ -159,7 +159,9 @@ struct PlayerView: View {
     /// The system's buttons and pad, and the controllers' diagrams, for remapping.
     @State private var controls: ControlsInfo?
     /// The whole frame, stretched to the console's shape (the box it is in): never cropped.
-    @State private var video = SampleBufferVideoView(frame: .zero)
+    @State private var video = MetalVideoView(frame: .zero)
+    /// How this system's picture is drawn: the user's choice, `SHARP` until it is known.
+    @State private var displayFilter = DisplayFilter.fallback
 
     private static var hasInputDevice: Bool { !GCController.controllers().isEmpty || GCKeyboard.coalesced != nil }
 
@@ -345,6 +347,7 @@ struct PlayerView: View {
             case .save, .load: .slots
             case .disc: .disc
             case .cheats: .cheats
+            case .filter: .choice
             }
             TVGameMenu(title: pageTitle, system: system, style: style, items: items, focus: gameMenu.focus,
                        note: tvNote, deleteFocused: cheatSide)
@@ -368,6 +371,7 @@ struct PlayerView: View {
         case .load: "Load a save"
         case .disc: "Change disc"
         case .cheats: "Cheats"
+        case .filter: "Display filter"
         }
     }
 
@@ -446,6 +450,16 @@ struct PlayerView: View {
                 MenuItem(id: "disc\(n)", title: n == currentDisc ? "Disc \(n) · in the console" : "Disc \(n)",
                          action: { change(disc: n) }, icon: "opticaldisc")
             } + back
+        case .filter:
+            #if os(tvOS)
+            let back: [MenuItem] = []
+            #else
+            let back = [MenuItem(id: "back", title: "Back", action: { menuPage = .main })]
+            #endif
+            return DisplayFilter.allCases.map { filter in
+                MenuItem(id: "filter\(filter.rawValue)", title: filter.label, action: { choose(filter) },
+                         checked: filter == displayFilter)
+            } + back
         case .cheats:
             #if os(tvOS)
             return tvCheatItems
@@ -512,6 +526,7 @@ struct PlayerView: View {
         }
         rows += [
             MenuItem(id: "cheats", title: "Cheats", action: { menuPage = .cheats }, icon: "sparkles"),
+            displayFilterItem,
             MenuItem(id: "controllers", title: "Controllers", detail: platform("Players and buttons", tv: nil),
                      action: { gameMenu?.showControllers() }, icon: "gamecontroller"),
             MenuItem(id: "stats", title: settings.stats ? "Hide stats" : "Show stats", detail: statsWarning,
@@ -526,6 +541,38 @@ struct PlayerView: View {
         #endif
         rows.append(MenuItem(id: "quit", title: "Quit game", action: { onExit() }, icon: "rectangle.portrait.and.arrow.right"))
         return rows
+    }
+
+    /// The main page's row for the display filter, saying which is in force (on a TV in its
+    /// title, as the disc's).
+    private var displayFilterItem: MenuItem {
+        #if os(tvOS)
+        MenuItem(id: "filter", title: "Display filter · \(displayFilter.label)", action: { menuPage = .filter }, icon: "tv")
+        #else
+        MenuItem(id: "filter", title: "Display filter", detail: displayFilter.label, action: { menuPage = .filter }, icon: "tv")
+        #endif
+    }
+
+    /// Draws the system's picture with `filter` from the next frame (and the one on screen, at
+    /// once), and keeps the choice for the system on the server, for every client.
+    private func choose(_ filter: DisplayFilter) {
+        apply(filter)
+        menuPage = .main
+        close()
+        guard let api = model.api else { return }
+        let systemId = system.id
+        Task {
+            do {
+                try await api.setDisplayFilter(system: systemId, filter: filter)
+            } catch {
+                flash("Could not keep the display filter: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func apply(_ filter: DisplayFilter) {
+        displayFilter = filter
+        video.filter = filter
     }
 
     private func loadPage(_ page: MenuPage) async {
@@ -636,6 +683,10 @@ struct PlayerView: View {
         let task = Task { try await api.startSession(gameId: gameId, startId: id, slot: chosenSlot) }
         starting = task
         Task { decoration = try? await api.decoration(gameId: gameId) }
+        // The system's display filter, before the first frame as a rule; without an answer the
+        // picture stays sharp, the default, which is all a failure here costs.
+        let systemId = system.id
+        Task { if let filters = try? await api.displayFilters() { apply(filters.filter(for: systemId)) } }
         async let config = try? api.config()
         async let mappings = try? Mappings.fetch(system: system.id, with: api)
         async let info = try? api.controls(system: system.id)

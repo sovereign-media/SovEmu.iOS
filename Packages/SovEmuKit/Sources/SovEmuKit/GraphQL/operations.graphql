@@ -396,3 +396,19 @@ query Controls($id: ID!) {
     ...LayoutFields
   }
 }
+
+# How each system's picture is drawn for this user (SovEmu's docs/DISPLAY_FILTERS.md): only the
+# systems with a choice; any other is SHARP.
+query DisplayFilters {
+  displayFilters {
+    system
+    filter
+  }
+}
+
+mutation SetDisplayFilter($system: ID!, $filter: DisplayFilter!) {
+  setDisplayFilter(system: $system, filter: $filter) {
+    system
+    filter
+  }
+}

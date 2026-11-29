@@ -11,6 +11,8 @@ private func dp(_ value: CGFloat) -> CGFloat { value * 1.5 }
 /// Which kind of page the menu shows: each draws its rows its own way.
 enum TVMenuStyle {
     case main, slots, disc, cheats
+    /// A choice of one (the display filter): the main page's rows, the one in force checked.
+    case choice
 }
 
 /// The menu's panel over the paused game: the system's badge and the page's title, then its
@@ -37,7 +39,7 @@ struct TVGameMenu: View {
                 Text(note).font(.system(size: dp(14))).foregroundStyle(Sov.slate400).padding(dp(12))
             }
             switch style {
-            case .main, .disc: menuRows
+            case .main, .disc, .choice: menuRows
             case .slots: slotRows
             case .cheats: cheatRows
             }
@@ -121,6 +123,10 @@ private struct TVMenuRow: View {
             }
             .padding(.vertical, item.detail == nil ? 0 : dp(6))
             Spacer(minLength: 0)
+            if item.checked {
+                Image(systemName: "checkmark").font(.system(size: dp(16), weight: .semibold))
+                    .foregroundStyle(focused ? .white : Sov.accent)
+            }
         }
         .padding(.horizontal, dp(12))
         .frame(minHeight: dp(44))
