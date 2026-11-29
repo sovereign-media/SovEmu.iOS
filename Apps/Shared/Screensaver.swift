@@ -70,7 +70,7 @@ private final class TouchSpy: UIGestureRecognizer {
 }
 
 /// The screensaver, as the Android app's: random games' video snaps, one after another (each
-/// until it ends, at most 30 s), at a background volume, with a bar along the bottom naming the
+/// until it ends, at most 30 s), silent so the menu music plays on, with a bar along the bottom naming the
 /// game, its system, release date and players. Any touch or controller press ends it.
 struct ScreensaverView: View {
     @Environment(AppModel.self) private var model
@@ -83,7 +83,8 @@ struct ScreensaverView: View {
     @State private var aspect: CGFloat = 4 / 3
 
     private static let clip: Duration = .seconds(30)
-    private static let volume: Float = 0.35
+    /// The height of the bar along the bottom naming the game.
+    static let barHeight: CGFloat = 64
 
     var body: some View {
         VStack(spacing: 0) {
@@ -115,8 +116,8 @@ struct ScreensaverView: View {
 
     /// One game after another: until its video ends (or fails), at most 30 s.
     private func cycle() async {
-        player.volume = Self.volume
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .moviePlayback, options: [.mixWithOthers])
+        // Silent, always: the menu music plays over the screensaver.
+        player.isMuted = true
         while !Task.isCancelled {
             guard let next = await library.randomVideoGame(), let url = model.api?.media(next.video) else {
                 try? await Task.sleep(for: .seconds(2))
@@ -174,7 +175,7 @@ private struct InfoBar: View {
             }
         }
         .padding(.horizontal, 32)
-        .frame(height: 64)
+        .frame(height: ScreensaverView.barHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Sov.surface)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 1) }

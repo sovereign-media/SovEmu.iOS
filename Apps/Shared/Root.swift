@@ -36,10 +36,12 @@ struct RootView: View {
                 }
                 .transition(.opacity)
             }
-            if let now = nowPlaying, settings.music, model.signedIn, playing == nil, !screensaver {
+            // Bottom left; over the screensaver, above its game's bar.
+            if let now = nowPlaying, settings.music, model.signedIn, playing == nil {
                 NowPlayingToast(track: now.track)
                     .id(now.key)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.bottom, screensaver ? ScreensaverView.barHeight : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .allowsHitTesting(false)
             }
         }
@@ -105,13 +107,14 @@ struct RootView: View {
         .onChange(of: settings.screensaverMinutes) { update() }
     }
 
-    /// Music in the menus (a game, and the screensaver's videos, have their own sound), and the
-    /// screen kept awake while a game plays, or in the menus while a screensaver will come.
+    /// Music in the menus and over the screensaver (whose videos are silent; a game has its own
+    /// sound), and the screen kept awake while a game plays, or in the menus while a screensaver
+    /// will come.
     private func update() {
         let menus = playing == nil
         model.playing = !menus
         music.api = model.signedIn ? model.api : nil
-        music.play(settings.music && menus && !screensaver && phase == .active)
+        music.play(settings.music && menus && phase == .active)
         UIApplication.shared.isIdleTimerDisabled = !menus || (settings.screensaverMinutes > 0 && model.signedIn)
         if menus { idle.touched() }
     }

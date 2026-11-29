@@ -1,4 +1,4 @@
-// The toast naming the menu track that just started, at the top left over every screen.
+// The toast naming the menu track that just started, at the bottom left over every screen.
 import SwiftUI
 import SovEmuKit
 
@@ -30,7 +30,8 @@ struct NowPlayingToast: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: 360, alignment: .leading)
-        .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+        .background(.black.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.15), lineWidth: 1))
         .padding(16)
         .opacity(visible ? 1 : 0)
         .offset(x: visible ? 0 : -12)
