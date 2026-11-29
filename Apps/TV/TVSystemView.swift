@@ -166,6 +166,7 @@ struct TVSystemView: View {
         }
         .animation(.easeOut(duration: 0.25), value: openId != nil)
         .animation(.easeOut(duration: 0.25), value: filtersOpen)
+        .dimsNav(openId != nil || filtersOpen)
     }
 
     private func empty(_ index: GameIndex) -> some View {

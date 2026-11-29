@@ -41,8 +41,11 @@ struct MainView: View {
     @State private var menu: DockMenu?
     @FocusState private var docked: DockEntry?
     @Namespace private var scope
+    /// What a page has open over it (a panel, a drawer), which dims the dock with the page.
+    @State private var navDim = NavDim()
 
     var body: some View {
+        let dimmed = navDim.dimmed
         ZStack(alignment: .topLeading) {
             Sov.surface.ignoresSafeArea()
             RemoteImage(path: background).ignoresSafeArea()
@@ -52,13 +55,22 @@ struct MainView: View {
                 .focusSection()
                 .prefersDefaultFocus(in: scope)
                 .disabled(menu != nil)
-            Wordmark().padding(16 * dp)
+                .environment(navDim)
+            // The page's scrim stops at its edge: the dock's column, the wordmark and the dock
+            // dim with it, as the web's scrim covers its side nav.
+            Color.black.opacity(dimmed ? navScrimAlpha : 0)
+                .frame(width: 64 * dp)
+                .frame(maxHeight: .infinity)
+                .allowsHitTesting(false)
+            Wordmark().navScrim(dimmed).padding(16 * dp)
             dock
+                .navScrim(dimmed)
                 .padding(.leading, 10 * dp)
                 .frame(maxHeight: .infinity)
-                .disabled(menu != nil)
+                .disabled(menu != nil || dimmed)
             if let menu { menuPanel(menu) }
         }
+        .animation(.easeOut(duration: 0.25), value: dimmed)
         .focusScope(scope)
         .ignoresSafeArea()
         .task(id: api?.baseURL) {
@@ -446,5 +458,50 @@ extension View {
     /// on SovEmu.Android's TV app.
     @ViewBuilder fileprivate func backToDock(_ atRoot: Bool, _ toDock: @escaping () -> Void) -> some View {
         if atRoot { onExitCommand(perform: toDock) } else { self }
+    }
+}
+
+// MARK: - Dimming with the page
+
+/// How dark a page's scrim is over the dock.
+private let navScrimAlpha = 0.6
+
+/// The panels and drawers open over the page: while there are any, the dock dims with the page
+/// (each marks itself with `dimsNav`).
+@MainActor @Observable final class NavDim {
+    private var open: Set<UUID> = []
+
+    var dimmed: Bool { !open.isEmpty }
+
+    fileprivate func set(_ id: UUID, open isOpen: Bool) {
+        if isOpen { open.insert(id) } else { open.remove(id) }
+    }
+}
+
+private struct DimsNav: ViewModifier {
+    let active: Bool
+    @Environment(NavDim.self) private var navDim: NavDim?
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { navDim?.set(id, open: active) }
+            .onChange(of: active) { _, now in navDim?.set(id, open: now) }
+            .onDisappear { navDim?.set(id, open: false) }
+    }
+}
+
+extension View {
+    /// Dims the dock and the wordmark while `active`, for a panel or drawer whose scrim dims
+    /// the page.
+    func dimsNav(_ active: Bool) -> some View {
+        modifier(DimsNav(active: active))
+    }
+
+    /// Darkens what this draws (and only that: the scrim is blended onto its own pixels) as the
+    /// page's scrim darkens the page.
+    fileprivate func navScrim(_ dimmed: Bool) -> some View {
+        let shade: Color = .black.opacity(dimmed ? navScrimAlpha : 0)
+        return overlay(Rectangle().fill(shade).blendMode(.sourceAtop)).compositingGroup()
     }
 }
