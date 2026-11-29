@@ -554,11 +554,11 @@ struct PlayerView: View {
     }
 
     /// Draws the system's picture with `filter` from the next frame (and the one on screen, at
-    /// once), and keeps the choice for the system on the server, for every client.
+    /// once), goes back to the menu (never straight into the game), and keeps the choice for the
+    /// system on the server, for every client.
     private func choose(_ filter: DisplayFilter) {
         apply(filter)
         menuPage = .main
-        close()
         guard let api = model.api else { return }
         let systemId = system.id
         Task {
