@@ -20,7 +20,6 @@ import CoreVideo
 import Metal
 import QuartzCore
 import SovEmuKit
-import Synchronization
 import UIKit
 import WebRTC
 import simd
@@ -37,8 +36,7 @@ final class MetalVideoView: UIView, RTCVideoRenderer, @unchecked Sendable {
     var filter: DisplayFilter = .fallback {
         didSet {
             guard filter != oldValue else { return }
-            renderer?.filter = filter
-            renderer?.redraw()
+            renderer?.use(filter)
         }
     }
 
@@ -84,38 +82,38 @@ final class MetalVideoView: UIView, RTCVideoRenderer, @unchecked Sendable {
 /// changes). Nothing is allocated per frame beyond what Metal and CoreVideo hand out for one
 /// (the command buffer, a pixel buffer's texture views).
 ///
-/// `@unchecked Sendable`: frames come from WebRTC's render thread, a new filter or size from the
-/// main thread, the next frame from the drawable's presented handler. `gate` (a Mutex) holds what
-/// they share; `resources` (a Mutex held for the whole draw) everything drawing touches, so
-/// draws never overlap, whichever thread starts them.
+/// `@unchecked Sendable`: frames come from WebRTC's render thread (the decoder's), a new filter
+/// or size from the main thread, word that a frame was shown from Core Animation. None of them
+/// draws: each only posts to `drawing`, one serial queue that alone touches the state below and
+/// everything Metal. A presented handler runs inside Core Animation, holding the layer's own lock,
+/// so drawing from it (`addPresentedHandler` on the next drawable takes that lock again) aborts the
+/// app; and drawing on the decoder's thread would hold up decoding while `nextDrawable` waits.
 private final class FilterRenderer: @unchecked Sendable {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let layer: CAMetalLayer
+    /// The one thread drawing happens on, and the one the state below is read and written on.
+    private let drawing = DispatchQueue(label: "SovEmu.video.draw", qos: .userInteractive)
+
+    // On `drawing` only.
     /// The shader, compiled from `Filters.metal` in the background as soon as the view is made
     /// (seconds before the first frame); nil until then, and frames are skipped.
-    private let library = Mutex<MTLLibrary?>(nil)
-
-    /// What threads hand each other.
-    private struct Gate {
-        var filter = DisplayFilter.fallback
-        /// The newest frame not drawn yet, while a drawn one waits to be shown.
-        var pending: RTCVideoFrame?
-        /// The last frame received: drawn again when the filter or the size changes.
-        var last: RTCVideoFrame?
-        /// A drawn frame has not been shown yet: the next waits (`pending`).
-        var waiting = false
-        /// When `waiting` started: a presented handler that never comes (the app in the
-        /// background) holds up the picture for `stuckAfter` at most.
-        var waitingSince: TimeInterval = 0
-        /// The drawable's size in pixels, as laid out.
-        var pixels = (width: 0, height: 0)
-    }
-    private let gate = Mutex(Gate())
+    private var library: MTLLibrary?
+    private var resources: Resources
+    private var filter = DisplayFilter.fallback
+    /// The newest frame not drawn yet, while a drawn one waits to be shown.
+    private var pending: RTCVideoFrame?
+    /// The last frame received: drawn again when the filter or the size changes.
+    private var last: RTCVideoFrame?
+    /// A drawn frame has not been shown yet: the next waits (`pending`).
+    private var waiting = false
+    /// When `waiting` started: a presented handler that never comes (the app in the background)
+    /// holds up the picture for `stuckAfter` at most.
+    private var waitingSince: TimeInterval = 0
+    /// The drawable's size in pixels, as laid out.
+    private var pixels = (width: 0, height: 0)
     /// Past it, a frame that has not been shown is taken as never to be.
     private static let stuckAfter: TimeInterval = 0.1
-
-    private let resources: Mutex<Resources>
 
     init?(layer: CAMetalLayer) {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
@@ -123,20 +121,15 @@ private final class FilterRenderer: @unchecked Sendable {
         self.device = device
         self.queue = queue
         self.layer = layer
-        self.resources = Mutex(resources)
+        self.resources = resources
         layer.device = device
         layer.pixelFormat = .bgra8Unorm
         layer.framebufferOnly = true
-        // One drawable on screen, at most one waiting for it (the gate), and one free: drawing
+        // One drawable on screen, at most one waiting for it (`waiting`), and one free: drawing
         // never waits for a drawable.
         layer.maximumDrawableCount = 3
         layer.presentsWithTransaction = false
         compileShader()
-    }
-
-    var filter: DisplayFilter {
-        get { gate.withLock { $0.filter } }
-        set { gate.withLock { $0.filter = newValue } }
     }
 
     private func compileShader() {
@@ -150,105 +143,107 @@ private final class FilterRenderer: @unchecked Sendable {
         let options = MTLCompileOptions()
         options.fastMathEnabled = true
         device.makeLibrary(source: source, options: options) { [weak self] library, error in
-            guard let self else { return }
             if let error { streamTrace("display filters: the shader did not compile: \(error)") }
-            self.library.withLock { $0 = library }
+            guard let self else { return }
+            self.drawing.async {
+                self.library = library
+                self.redraw()
+            }
+        }
+    }
+
+    /// From the main thread: draws with `filter` from now on, the frame on screen at once.
+    func use(_ filter: DisplayFilter) {
+        drawing.async {
+            guard filter != self.filter else { return }
+            self.filter = filter
             self.redraw()
         }
     }
 
+    /// From the main thread: the drawable's new size.
     func resized(width: Int, height: Int) {
-        let changed = gate.withLock { g in
-            defer { g.pixels = (width, height) }
-            return g.pixels != (width, height)
+        drawing.async {
+            guard self.pixels != (width, height) else { return }
+            self.pixels = (width, height)
+            self.redraw()
         }
-        if changed { redraw() }
     }
+
+    /// From WebRTC's render thread: a frame to draw, at once or once the one before it is shown.
+    func submit(_ frame: RTCVideoFrame) {
+        drawing.async {
+            self.last = frame
+            self.offer(frame)
+        }
+    }
+
+    // MARK: On `drawing`
 
     /// Draws the last frame again (a new filter, a new size), as a new frame would be.
-    func redraw() {
-        guard let last = gate.withLock({ $0.last }) else { return }
-        submit(last, isNew: false)
+    private func redraw() {
+        if let last { offer(last) }
     }
 
-    /// A frame to draw: at once, or once the one before it has been shown.
-    func submit(_ frame: RTCVideoFrame, isNew: Bool = true) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let start = gate.withLock { g -> RTCVideoFrame? in
-            if isNew { g.last = frame }
-            if g.waiting && now - g.waitingSince < Self.stuckAfter {
-                g.pending = frame
-                return nil
-            }
-            g.pending = nil
-            g.waiting = true
-            g.waitingSince = now
-            return frame
+    private func offer(_ frame: RTCVideoFrame) {
+        if waiting && ProcessInfo.processInfo.systemUptime - waitingSince < Self.stuckAfter {
+            pending = frame
+            return
         }
-        if let start { run(start) }
+        pending = nil
+        show(frame)
     }
 
-    /// Draws `first`, and whatever is pending while drawing fails; once one is drawn, its
-    /// presented handler goes on from there.
-    private func run(_ first: RTCVideoFrame) {
-        var next: RTCVideoFrame? = first
-        while let frame = next {
-            let (filter, pixels) = gate.withLock { ($0.filter, $0.pixels) }
-            if draw(frame, filter: filter, pixels: pixels) { return }
-            next = takePending()
-        }
-    }
-
-    /// The frame shown: the next, if one came meanwhile.
+    /// The frame drawn last has been shown: the next, if one came meanwhile.
     private func presented() {
-        if let next = takePending() { run(next) }
+        guard let next = pending else {
+            waiting = false
+            return
+        }
+        pending = nil
+        show(next)
     }
 
-    private func takePending() -> RTCVideoFrame? {
-        gate.withLock { g in
-            guard let frame = g.pending else {
-                g.waiting = false
-                return nil
-            }
-            g.pending = nil
-            g.waitingSince = ProcessInfo.processInfo.systemUptime
-            return frame
-        }
+    /// Draws `frame`; until it is shown, the next one waits. Nothing can arrive while it draws
+    /// (this queue is serial), so a frame that could not be drawn leaves nothing to wait for.
+    private func show(_ frame: RTCVideoFrame) {
+        waiting = draw(frame)
+        if waiting { waitingSince = ProcessInfo.processInfo.systemUptime }
     }
 
     /// One frame through the filter into the next drawable, presented as soon as the GPU is done.
     /// False when nothing was drawn (no shader yet, no size yet, no drawable).
-    private func draw(_ frame: RTCVideoFrame, filter: DisplayFilter, pixels: (width: Int, height: Int)) -> Bool {
-        guard pixels.width > 0, pixels.height > 0, let library = library.withLock({ $0 }) else { return false }
-        return resources.withLock { r in
-            guard let planes = r.planes(frame.buffer), let pipeline = r.pipeline(filter, planes: planes, library: library),
-                  let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else { return false }
-            r.pass.colorAttachments[0].texture = drawable.texture
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: r.pass) else { return false }
-            var uniforms = Uniforms(
-                sourceSize: planes.size,
-                outputSize: SIMD2(Float(drawable.texture.width), Float(drawable.texture.height)),
-                uvOrigin: planes.uvOrigin, uvScale: planes.uvScale,
-                yuvToRgb: planes.fullRange ? Uniforms.bt601Full : Uniforms.bt601Limited,
-                yuvOffset: planes.fullRange ? Uniforms.fullOffset : Uniforms.limitedOffset)
-            encoder.setRenderPipelineState(pipeline)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-            encoder.setFragmentTexture(planes.luma, index: 0)
-            encoder.setFragmentTexture(planes.chromaU, index: 1)
-            if let v = planes.chromaV { encoder.setFragmentTexture(v, index: 2) }
-            encoder.setFragmentSamplerState(r.sampler, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
-            #if targetEnvironment(simulator)
-            // The simulators' Metal has no presented handlers: the GPU being done stands in.
-            commands.addCompletedHandler { [weak self] _ in self?.presented() }
-            #else
-            drawable.addPresentedHandler { [weak self] _ in self?.presented() }
-            #endif
-            commands.present(drawable)
-            commands.commit()
-            return true
-        }
+    private func draw(_ frame: RTCVideoFrame) -> Bool {
+        guard pixels.width > 0, pixels.height > 0, let library,
+              let planes = resources.planes(frame.buffer),
+              let pipeline = resources.pipeline(filter, planes: planes, library: library),
+              let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else { return false }
+        resources.pass.colorAttachments[0].texture = drawable.texture
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: resources.pass) else { return false }
+        var uniforms = Uniforms(
+            sourceSize: planes.size,
+            outputSize: SIMD2(Float(drawable.texture.width), Float(drawable.texture.height)),
+            uvOrigin: planes.uvOrigin, uvScale: planes.uvScale,
+            yuvToRgb: planes.fullRange ? Uniforms.bt601Full : Uniforms.bt601Limited,
+            yuvOffset: planes.fullRange ? Uniforms.fullOffset : Uniforms.limitedOffset)
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        encoder.setFragmentTexture(planes.luma, index: 0)
+        encoder.setFragmentTexture(planes.chromaU, index: 1)
+        if let v = planes.chromaV { encoder.setFragmentTexture(v, index: 2) }
+        encoder.setFragmentSamplerState(resources.sampler, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        // Core Animation calls these holding the layer's lock: they only post to `drawing`.
+        #if targetEnvironment(simulator)
+        // The simulators' Metal has no presented handlers: the GPU being done stands in.
+        commands.addCompletedHandler { [weak self] _ in self?.drawing.async { self?.presented() } }
+        #else
+        drawable.addPresentedHandler { [weak self] _ in self?.drawing.async { self?.presented() } }
+        #endif
+        commands.present(drawable)
+        commands.commit()
+        return true
     }
 }
 
@@ -289,7 +284,8 @@ private struct Uniforms {
     static let fullOffset = SIMD3<Float>(0, 128.0 / 255.0, 128.0 / 255.0)
 }
 
-/// Everything a draw touches, kept from one frame to the next. Used under `resources`' lock only.
+/// Everything a draw touches, kept from one frame to the next. Used on the renderer's `drawing`
+/// queue only.
 private struct Resources {
     let device: MTLDevice
     /// Linear and clamped to the edge, as the reference's `frame()` is sampled.
