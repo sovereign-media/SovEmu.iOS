@@ -38,6 +38,16 @@ below are from the parent repository's root.
   (`Names.swift`), so code writes `RTCPeerConnection`. A type the apps start to use gets its
   alias there. To move the build, change `VERSION` and `SHA256` together; never commit the
   framework.
+- **VP9 is the Apple TV app's own to decode** (#68), as on SovEmu.Android: `AppVideoDecoderFactory`
+  (`Apps/TV/AppVp9Decoder.swift`) gives VP9 profiles 0 and 1 to `AppVp9Decoder`, over libvpx on
+  up to four threads, offers profile 1 (4:4:4) beside WebRTC's codecs, and leaves everything else
+  to `RTCDefaultVideoDecoderFactory`. A 4:4:4 frame is handed on as I420 at twice its size (luma
+  doubled, its full chroma kept), so the renderer draws it as any other frame. Which codec goes
+  where is SovEmuKit's `AppVp9`; the decoding is `Packages/Libvpx`'s `AppVp9` (C, a port of
+  Android's `app_vp9.c`, tested with real frames by `swift test` there). libvpx is a release asset
+  of this repository: `scripts/build-libvpx.sh` builds it, the `libvpx` workflow publishes it on a
+  `libvpx-<version>-<build>` tag, and `scripts/fetch-libvpx.sh` pins it by SHA-256 (gitignored).
+  The paused iPhone app keeps WebRTC's decoders (`videoDecoderFactory()` in `Platform.swift`).
 
 ## Shared with the other clients
 
@@ -95,7 +105,7 @@ below are from the parent repository's root.
 ## Before a PR
 
 What CI runs: `scripts/codegen.sh --check`, `swift test` in `Packages/SovEmuKit`,
-`scripts/fetch-webrtc.sh`, `xcodegen generate`,
+`scripts/fetch-webrtc.sh`, `scripts/fetch-libvpx.sh`, `swift test` in `Packages/Libvpx`, `xcodegen generate`,
 then `xcodebuild -project SovEmu.xcodeproj -scheme SovEmuTV -destination 'generic/platform=tvOS
 Simulator' CODE_SIGNING_ALLOWED=NO build` (the paused iPhone scheme, `SovEmu`, isn't built).
 Check what a user sees on the simulator; controllers and

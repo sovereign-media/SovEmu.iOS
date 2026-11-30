@@ -31,6 +31,13 @@ jobs:
       - name: Fetch WebRTC
         run: scripts/fetch-webrtc.sh
 
+      - name: Fetch libvpx
+        run: scripts/fetch-libvpx.sh
+
+      - name: The app's VP9 decoder's tests
+        working-directory: Packages/Libvpx
+        run: swift test
+
       - name: Generate the project
         run: brew install xcodegen && xcodegen generate
 

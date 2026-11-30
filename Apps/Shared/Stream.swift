@@ -29,7 +29,7 @@ final class Stream: NSObject, @unchecked Sendable {
         // only ever comes in.
         return RTCPeerConnectionFactory(
             audioDeviceModuleType: .audioEngine, bypassVoiceProcessing: true,
-            encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory(),
+            encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: videoDecoderFactory(),
             audioProcessingModule: nil)
     }()
 
