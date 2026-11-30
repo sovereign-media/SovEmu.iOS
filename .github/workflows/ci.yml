@@ -34,12 +34,8 @@ jobs:
       - name: Generate the project
         run: brew install xcodegen && xcodegen generate
 
-      - name: Build for the simulator
-        run: >
-          xcodebuild -project SovEmu.xcodeproj -scheme SovEmu
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO build
-
+      # The iPhone and iPad app (scheme SovEmu) is paused and not built: nobody has a device to
+      # test it on. Its code stays in Apps/Mobile; see the README.
       - name: Build the Apple TV app for the simulator
         run: >
           xcodebuild -project SovEmu.xcodeproj -scheme SovEmuTV

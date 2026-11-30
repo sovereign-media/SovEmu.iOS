@@ -8,8 +8,10 @@ paths:
 
 # SovEmu.iOS
 
-Two SwiftUI apps: `SovEmu` for iPhone and iPad (iOS 18), and `SovEmuTV` for Apple TV (tvOS 18,
-after SovEmu.Android's TV app at 1 dp = 1.5 points). How Swift is
+Two SwiftUI apps: `SovEmuTV` for Apple TV (tvOS 18, after SovEmu.Android's TV app at 1 dp = 1.5
+points), and `SovEmu` for iPhone and iPad (iOS 18). **The iPhone and iPad app is paused**: there's
+no device to test it on, so CI doesn't build it, and a change doesn't have to keep `Apps/Mobile`
+or the iOS side of `Apps/Shared` building. Don't delete it, and don't spend work on it unless asked. How Swift is
 written is [ios-swift.md](ios-swift.md); tests are [ios-tests.md](ios-tests.md). Paths into SovEmu
 below are from the parent repository's root.
 
@@ -94,7 +96,7 @@ below are from the parent repository's root.
 
 What CI runs: `scripts/codegen.sh --check`, `swift test` in `Packages/SovEmuKit`,
 `scripts/fetch-webrtc.sh`, `xcodegen generate`,
-then `xcodebuild -project SovEmu.xcodeproj -scheme SovEmu -destination 'generic/platform=iOS
-Simulator' CODE_SIGNING_ALLOWED=NO build`, and the same for `-scheme SovEmuTV` with
-`'generic/platform=tvOS Simulator'`. Check what a user sees on the simulator; controllers and
+then `xcodebuild -project SovEmu.xcodeproj -scheme SovEmuTV -destination 'generic/platform=tvOS
+Simulator' CODE_SIGNING_ALLOWED=NO build` (the paused iPhone scheme, `SovEmu`, isn't built).
+Check what a user sees on the simulator; controllers and
 the Siri Remote on a real Apple TV (a debug build traces input on its console, `inputTrace`).
