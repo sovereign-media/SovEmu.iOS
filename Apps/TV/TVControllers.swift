@@ -133,7 +133,8 @@ struct TVDevicePage: View {
         let diagrams = menu.diagrams(items)
         GeometryReader { screen in
             VStack(alignment: .leading, spacing: 0) {
-                header(scopeFocused: focusedId == "scope")
+                // Above what follows, so the System dropdown opens over it.
+                header(scopeFocused: focusedId == "scope").zIndex(1)
                 banner(rows: rows)
                 if menu.loading || menu.loadError != nil {
                     // Another system chosen: its mappings load in place.
@@ -187,7 +188,14 @@ struct TVDevicePage: View {
                 }
             }
             Spacer(minLength: 0)
-            SystemField(name: menu.systemChoice, focused: scopeFocused)
+            SystemField(name: menu.systemChoice, focused: scopeFocused || menu.choicesFocus != nil)
+                // The dropdown opens under the field, over the page.
+                .overlay(alignment: .topLeading) {
+                    if let open = menu.choicesFocus {
+                        SystemChoices(choices: menu.systemChoices, chosen: menu.chosenSystem, focus: open)
+                            .offset(y: dp(66))
+                    }
+                }
         }
     }
 
@@ -233,8 +241,8 @@ struct TVDevicePage: View {
     }
 }
 
-/// The account menu's *System* choice, as Android's `ChoiceField("System")` 280 dp wide: its
-/// label above a box naming the system (or "All systems"); left and right change it.
+/// The *System* choice, as Android's `ChoiceField("System")` 280 dp wide: its label above a box
+/// naming the system (or "All systems"); a click opens `SystemChoices` under it.
 private struct SystemField: View {
     let name: String
     let focused: Bool
@@ -243,10 +251,9 @@ private struct SystemField: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             TVMenuEyebrow(text: "System")
             HStack(spacing: dp(8)) {
-                if focused { Image(systemName: "chevron.left").font(.system(size: dp(12), weight: .semibold)) }
                 Text(name).font(.system(size: dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: focused ? "chevron.right" : "chevron.down").font(.system(size: dp(12), weight: .semibold))
-                    .foregroundStyle(focused ? .white : Sov.slate400)
+                Image(systemName: "chevron.down").font(.system(size: dp(13), weight: .semibold))
+                    .foregroundStyle(Sov.slate400)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, dp(12))
@@ -257,6 +264,45 @@ private struct SystemField: View {
         }
         .frame(width: dp(280))
         .accessibilityLabel("System: \(name)")
+    }
+}
+
+/// The *System* dropdown, as Android's `DropdownMenu` (and `TVDropdown`, the sorts' and filters'):
+/// "All systems", then each system, a tick on the one in force and the focused row lit. The
+/// menu's polling drives it (up and down, a click chooses, Back closes), not tvOS's focus.
+private struct SystemChoices: View {
+    let choices: [(id: String?, label: String)]
+    let chosen: String?
+    let focus: Int
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
+                        HStack(spacing: dp(12)) {
+                            ZStack {
+                                if choice.id == chosen { Image(systemName: "checkmark").font(.system(size: dp(12), weight: .bold)) }
+                            }
+                            .frame(width: dp(14))
+                            Text(choice.label).font(.system(size: dp(14))).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Sov.slate200)
+                        .padding(.horizontal, dp(12))
+                        .frame(height: dp(40))
+                        .background(i == focus ? Color.white.opacity(0.12) : .clear)
+                        .id(i)
+                    }
+                }
+                .padding(.vertical, dp(8))
+            }
+            .onChange(of: focus, initial: true) { _, new in proxy.scrollTo(new, anchor: .center) }
+        }
+        .frame(width: dp(280), height: min(CGFloat(choices.count) * dp(40) + dp(16), dp(420)))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12)))
+        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 }
 

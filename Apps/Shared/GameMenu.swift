@@ -160,6 +160,7 @@ final class GameMenu {
         page = .main
         focus = 0
         capture = nil
+        choicesFocus = nil
         watchers = [:]
         devices = controller.devices()
     }
@@ -174,6 +175,7 @@ final class GameMenu {
     private func show(_ next: Page) {
         page = next
         note = nil
+        choicesFocus = nil
         // On a TV the device page starts on its first button, as SovEmu.Android's (the scope is
         // above it, in the header).
         #if os(tvOS)
@@ -231,12 +233,19 @@ final class GameMenu {
             let mappings = shown
             let mapping = mappings.mapping(for: identity.id, in: scope)
             let family: ControllerFamily? = identity.isKeyboard ? nil : identity.family
+            #if os(tvOS)
+            // The TV's is Android's `ChoiceField`: a click opens its dropdown.
+            var rows = [
+                MenuItem(id: "scope", title: "System", detail: systemChoice, action: { [weak self] in self?.openChoices() }),
+            ]
+            #else
             var rows = [
                 MenuItem(
                     id: "scope", title: "System", detail: systemChoice,
                     action: { [weak self] in self?.stepSystem(1) },
                     adjust: { [weak self] delta in self?.stepSystem(delta) }),
             ]
+            #endif
             // Another system's mappings are loading: nothing to bind until they are in.
             if loading || loadError != nil {
                 rows.append(MenuItem(id: "back", title: "Back", action: { [weak self] in self?.show(.controllers) }))
@@ -346,6 +355,29 @@ final class GameMenu {
 
     /// The choice in force: nil for every system.
     var chosenSystem: String? { scope == .everySystem ? nil : system.id }
+
+    /// The *System* dropdown is open (the TV's), on this choice of `systemChoices`.
+    private(set) var choicesFocus: Int?
+
+    /// Opens the *System* dropdown on the choice in force.
+    private func openChoices() {
+        choicesFocus = systemChoices.firstIndex { $0.id == chosenSystem } ?? 0
+    }
+
+    /// An action while the dropdown is open: up and down move through it, a click chooses and
+    /// closes it, Back closes it, as Android's `DropdownMenu`.
+    private func performChoices(_ action: MenuAction, at index: Int) {
+        let choices = systemChoices
+        switch action {
+        case .up: choicesFocus = max(0, index - 1)
+        case .down: choicesFocus = min(choices.count - 1, index + 1)
+        case .left, .right: break
+        case .confirm:
+            choicesFocus = nil
+            if choices.indices.contains(index) { choose(choices[index].id) }
+        case .back: choicesFocus = nil
+        }
+    }
 
     /// Steps the *System* row through `systemChoices` (the phone's row; the TV opens a dropdown).
     private func stepSystem(_ delta: Int) {
@@ -493,6 +525,10 @@ final class GameMenu {
     }
 
     private func perform(_ action: MenuAction, _ rows: [MenuItem], close: () -> Void) {
+        if let choicesFocus {
+            performChoices(action, at: choicesFocus)
+            return
+        }
         guard !rows.isEmpty else {
             if action == .back || action == .confirm { back(close) }
             return
