@@ -347,7 +347,7 @@ private struct SystemChoices: View {
                         }
                         .foregroundStyle(Sov.slate200)
                         .padding(.horizontal, dp(12))
-                        .frame(height: dp(40))
+                        .frame(width: dp(280), height: dp(40))
                         .background(i == focus ? Color.white.opacity(0.12) : .clear)
                         .id(i)
                     }
@@ -357,6 +357,8 @@ private struct SystemChoices: View {
             .onChange(of: focus, initial: true) { _, new in proxy.scrollTo(new, anchor: .center) }
         }
         .frame(width: dp(280), height: min(CGFloat(choices.count) * dp(40) + dp(16), dp(420)))
+        // tvOS's scroll views don't clip: the lit row stays inside the box.
+        .clipShape(RoundedRectangle(cornerRadius: dp(12)))
         .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12)))
         .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.edge, lineWidth: dp(1)))
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
