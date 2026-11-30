@@ -131,7 +131,7 @@ public enum WireProtocol {
         }
 
         public struct Video: Equatable, Sendable, Decodable {
-            /// `vp8` (the only codec since SovEmu#336; the field stays for the next).
+            /// `vp8` or `vp9`.
             public var codec: String
             /// `libvpx`.
             public var encoder: String
