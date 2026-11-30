@@ -8,11 +8,9 @@ import VideoToolbox
 import WebRTC
 
 enum DeviceCapabilities {
-    /// The codecs this app declares, of those WebRTC decodes: VP8 only for now. It keeps up in
-    /// real time, while H.264 from a server without a GPU (x264) held frames back and was not
-    /// playable; declaring only VP8 keeps the server's `auto` from choosing H.264 for this app.
-    /// Add a codec here once it has been measured on a device.
-    private static let declared: Set<String> = ["VP8"]
+    /// The codecs this app declares, of those WebRTC decodes: VP9, the server's only codec
+    /// (SovEmu#348), which LiveKit's WebRTC decodes with libvpx on iOS and tvOS alike.
+    private static let declared: Set<String> = ["VP9"]
 
     /// The document, read on the main thread (`UIScreen`).
     @MainActor
