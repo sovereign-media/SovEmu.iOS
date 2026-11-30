@@ -306,7 +306,7 @@ extension WireProtocol {
 
     /// A codec's display name; one this app does not know shows as the worker names it.
     static func codecName(_ codec: String) -> String {
-        ["h264": "H.264", "vp8": "VP8", "opus": "Opus"][codec] ?? codec
+        ["h264": "H.264", "vp8": "VP8", "vp9": "VP9", "opus": "Opus"][codec] ?? codec
     }
 
     /// An encoder's display name; one this app does not know shows as the worker names it.
