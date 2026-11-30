@@ -67,6 +67,54 @@ struct Eyebrow: View {
     }
 }
 
+/// Text with a border round every letter, so it reads over any picture, as SovEmu.Android's
+/// `OutlinedText`: copies of the text in `outline`, `reach` points out on every side, under the
+/// text itself. Android strokes each letter `width` across and half shows, so `reach` is half
+/// its width.
+struct OutlinedText: View {
+    let text: String
+    var colour: Color = .white
+    let font: Font
+    var lineLimit: Int?
+    var lineSpacing: CGFloat = 0
+    var reach: CGFloat
+    var outline: Color = .black
+
+    /// Sixteen directions: few enough to draw each frame, enough that a diagonal leaves no gap.
+    private static let directions = (0..<16).map { i in
+        let angle = Double(i) * .pi / 8
+        return CGSize(width: cos(angle), height: sin(angle))
+    }
+
+    var body: some View {
+        let label = Text(text).font(font).lineSpacing(lineSpacing).lineLimit(lineLimit)
+        label.foregroundStyle(colour)
+            .background {
+                // Proposed the text's own size, so every copy wraps where the text does.
+                ZStack {
+                    ForEach(Self.directions.indices, id: \.self) { i in
+                        let d = Self.directions[i]
+                        label.foregroundStyle(outline).offset(x: d.width * reach, y: d.height * reach)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    /// Fades what this draws out towards its foot, as SovEmu.Android's `Modifier.fadeOut`: whole
+    /// down to `from` of its height, gone at the bottom, so whatever is behind it (the server's
+    /// background) shows through rather than an edge. A mask, never a gradient to a flat colour,
+    /// which leaves a seam over a background picture.
+    func fadeOut(from: CGFloat = 0.55) -> some View {
+        mask {
+            LinearGradient(stops: [.init(color: .black, location: from), .init(color: .clear, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
 /// A card's detail line with the game's release label (what tells it from same-titled games on
 /// its system: "Translation", "Rev 1") in amber, before the rest (`first`) or after it.
 func releaseLine(_ release: String?, _ line: String, first: Bool) -> Text {

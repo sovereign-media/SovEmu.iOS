@@ -2,8 +2,8 @@ import SovEmuKit
 import SwiftUI
 
 /// Home's panel for a game in "Continue playing", as the other clients': where the player left
-/// off (the auto save's screenshot), when, and Continue; Game details goes on to the game's own
-/// panel on its system's page (Start over, the other saves, the description).
+/// off (the auto save's screenshot), when, and Continue; Game details opens the game's own panel
+/// over Home in its place (Start over, the other saves, the description).
 struct ContinuePanel: View {
     let game: Game
     let system: SystemSummary?
@@ -18,13 +18,13 @@ struct ContinuePanel: View {
             VStack(alignment: .leading, spacing: 16) {
                 leftOff(short: short)
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SystemBadge(short: short, colour: system?.accent ?? Sov.accent)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(game.title).font(.system(size: 24, weight: .black)).foregroundStyle(.white)
-                            if let release = game.release {
-                                Text(release).font(.system(size: 14, weight: .medium)).foregroundStyle(Sov.amber200)
-                            }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(game.title).font(.system(size: 24, weight: .black)).foregroundStyle(.white)
+                        // The system's full name under the title, not its short name in a chip.
+                        Text(system?.name ?? game.system.uppercased())
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Sov.slate300).lineLimit(1)
+                        if let release = game.release {
+                            Text(release).font(.system(size: 14, weight: .medium)).foregroundStyle(Sov.amber200)
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {

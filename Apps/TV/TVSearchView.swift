@@ -1,5 +1,5 @@
 // Search on the TV, as SovEmu.Android's TV app (`feature-tv`'s `ui/Search.kt`): the page's
-// title, a field (Select opens tvOS's keyboard), the line saying how many, then the matching
+// title on the wordmark's line, a field (Select opens tvOS's keyboard), the line saying how many, then the matching
 // games as covers; one opens its system with its panel open. The asking is `SearchView`'s,
 // shared with the iPhone and iPad.
 import SovEmuKit
@@ -14,11 +14,14 @@ struct TVSearchView: View {
     /// Kept with the screen, so Back from a system shows the same results.
     @State private var query = ""
     @State private var results: Load<[Game]>?
+    @Environment(\.brandLine) private var brandLine
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16 * launchDp) {
+                // The heading on the wordmark's line; the field under it.
                 Text("Search").font(.system(size: 30 * launchDp, weight: .bold)).foregroundStyle(.white)
+                    .onBrandLine(brandLine, leading: 32 * launchDp, fallback: 40 * launchDp)
                 LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default)
                     .frame(maxWidth: 640 * launchDp)
                     .onChange(of: query) { _, typed in if typed.count > 100 { query = String(typed.prefix(100)) } }
@@ -26,7 +29,7 @@ struct TVSearchView: View {
                     .font(.system(size: 14 * launchDp))
                     .foregroundStyle(SearchView.isFailure(results) ? Sov.red300 : Sov.slate400)
             }
-            .padding(.top, 40 * launchDp).padding(.bottom, 8 * launchDp)
+            .padding(.bottom, 8 * launchDp)
             .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
             LazyVGrid(

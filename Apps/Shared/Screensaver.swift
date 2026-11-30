@@ -165,7 +165,6 @@ private struct InfoBar: View {
                 if game.thumb != nil {
                     RemoteImage(path: game.thumb, contentMode: .fit).frame(width: 36, height: 48).clipShape(RoundedRectangle(cornerRadius: 4))
                 }
-                SystemBadge(short: system?.short ?? game.system.uppercased(), colour: system?.accent ?? Sov.accent)
                 Text(game.title).font(.system(size: 20, weight: .bold)).foregroundStyle(.white).lineLimit(1)
                 if let system { Text(system.name).font(.system(size: 14)).foregroundStyle(Sov.slate400).lineLimit(1) }
                 if let date = formatReleaseDate(game.releaseDate) { Fact(symbol: "calendar", text: date) }
