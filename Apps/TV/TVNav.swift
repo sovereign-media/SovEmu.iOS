@@ -1,8 +1,8 @@
 // The signed-in TV app's frame, as SovEmu.Android's TV app (`Nav.kt`, after the web's SideNav):
 // the wordmark at the top left, and a floating dock on the left edge, icons at rest and labelled
 // pills while it has the focus: Home, Search, Systems (a menu of the systems with games, under
-// their makers) and the account (a menu of the app's settings, each system's display filter,
-// changing user or server, and signing out). Sizes are Android TV's in dp, times `dp` (Android lays a TV out on 1280 dp,
+// their makers) and the account (a menu of the app's settings, the controllers, each system's
+// display filter, changing user or server, and signing out). Sizes are Android TV's in dp, times `dp` (Android lays a TV out on 1280 dp,
 // the web client at 150%: 1.5 points each on a 1920-point screen).
 import SwiftUI
 import SovEmuKit
@@ -30,6 +30,10 @@ private enum DockMenu {
 struct MainView: View {
     @Environment(Library.self) private var library
     @Environment(\.api) private var api
+    @Environment(\.controller) private var controller
+    @Environment(AppSettings.self) private var settings
+    /// The account menu's *Controllers*, over everything while open.
+    @State private var controllersOpen = false
     /// The admin's background behind every screen (Android TV's `NavFrame`); none is the surface.
     @State private var background: String?
     @State private var section = TVSection.home
@@ -88,6 +92,19 @@ struct MainView: View {
         .animation(.easeOut(duration: 0.25), value: dimmed)
         .focusScope(scope)
         .ignoresSafeArea()
+        .fullScreenCover(isPresented: $controllersOpen) {
+            if let controller, let api {
+                TVControllerSettings(controller: controller, api: api, systems: library.systemList, settings: settings) {
+                    controllersOpen = false
+                }
+                // Only its own Back closes it: never tvOS's Back on the cover.
+                .interactiveDismissDisabled()
+            }
+        }
+        .onChange(of: controllersOpen) { _, open in
+            // Back on the account's entry, as Android returns to where the menu was opened.
+            if !open { docked = .account }
+        }
         .task(id: api?.baseURL) {
             // Without a background the surface shows, as when the admin chose none: nothing to report.
             background = try? await api?.background()
@@ -181,7 +198,10 @@ struct MainView: View {
                     section = .systems
                 }
             case .account:
-                AccountMenu(close: close) { menu = .displayFilters }
+                AccountMenu(close: close, openDisplayFilters: { menu = .displayFilters }, openControllers: {
+                    menu = nil
+                    controllersOpen = true
+                })
             case .displayFilters:
                 DisplayFiltersMenu()
             }
@@ -365,13 +385,15 @@ private struct SystemsMenu: View {
     }
 }
 
-/// The account's menu: the app's settings, changing user or server, and signing out.
+/// The account's menu, as Android TV's: Music, Screensaver, Controllers, Display filters, Change
+/// user or server, Sign out.
 private struct AccountMenu: View {
     @Environment(TVSession.self) private var session
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
     let close: () -> Void
     let openDisplayFilters: () -> Void
+    let openControllers: () -> Void
 
     var body: some View {
         DockMenuPane(heading: library.user.map { "Signed in as \($0.username)" } ?? "Signed in") {
@@ -385,9 +407,7 @@ private struct AccountMenu: View {
                 let at = choices.firstIndex(of: settings.screensaverMinutes) ?? 0
                 settings.screensaverMinutes = choices[(at + 1) % choices.count]
             }
-            MenuRow(label: settings.scanlines ? "Scan lines: on" : "Scan lines: off") { icon("line.3.horizontal") } action: {
-                settings.scanlines.toggle()
-            }
+            MenuRow(label: "Controllers") { icon("gamecontroller") } action: { openControllers() }
             MenuRow(label: "Display filters") { icon("tv") } action: { openDisplayFilters() }
             MenuRow(label: "Change user or server") { icon("person.2") } action: {
                 close()

@@ -90,6 +90,25 @@ final class GameMenu {
     /// Milliseconds on a monotonic clock, for `rebind`.
     @ObservationIgnored var nowMs: () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
+    // MARK: Outside a game
+
+    /// The account menu's *Controllers* (SovEmu.Android's `Route.Controllers`): the Controllers
+    /// page is the first, so Back and Done there close it.
+    @ObservationIgnored var controllersOnly = false
+    /// The systems whose mappings the device page can edit, chosen in its *System* row (Android's
+    /// `ChoiceField("System")`: "All systems", then each); empty in a game, whose system it is.
+    @ObservationIgnored var systems: [SystemSummary] = []
+    /// Another of `systems` was chosen: its mappings and controls are to load in place.
+    @ObservationIgnored var onSystem: (SystemSummary) -> Void = { _ in }
+    /// Saves and resets go through it when set (the account menu's), which reads back what is in
+    /// force; in a game they go straight to the server.
+    @ObservationIgnored var settings: ControllerSettingsModel?
+    /// The chosen system's mappings and controls are loading: Buttons waits, and the device page
+    /// says so.
+    var loading = false
+    /// Why the chosen system's controls could not be loaded.
+    var loadError: String?
+
     init(controller: Controller) {
         self.controller = controller
     }
@@ -160,10 +179,12 @@ final class GameMenu {
                     detail: device.identity.isKeyboard
                         ? "Player \(device.port + 1)"
                         : "\(device.identity.family.displayName) · Player \(device.port + 1)",
-                    action: { [weak self] in self?.show(.device(device.key)) },
+                    action: { [weak self] in if self?.loading == false { self?.show(.device(device.key)) } },
                     adjust: { [weak self] delta in self?.move(device, by: delta) })
             }
-            rows.append(MenuItem(id: "back", title: "Back", action: { [weak self] in self?.show(.main) }))
+            rows.append(MenuItem(id: "back", title: "Back", action: { [weak self] in
+                if self?.controllersOnly == true { close() } else { self?.show(.main) }
+            }))
             return rows
         case .device(let key):
             guard let device = devices.first(where: { $0.key == key }) else { return [] }
@@ -172,11 +193,21 @@ final class GameMenu {
             let mapping = mappings.mapping(for: identity.id, in: scope)
             let family: ControllerFamily? = identity.isKeyboard ? nil : identity.family
             var rows = [
-                MenuItem(
-                    id: "scope", title: "Mapping for", detail: scopeName(scope),
-                    action: { [weak self] in self?.toggleScope() },
-                    adjust: { [weak self] _ in self?.toggleScope() }),
+                systems.isEmpty
+                    ? MenuItem(
+                        id: "scope", title: "Mapping for", detail: scopeName(scope),
+                        action: { [weak self] in self?.toggleScope() },
+                        adjust: { [weak self] _ in self?.toggleScope() })
+                    : MenuItem(
+                        id: "scope", title: "System", detail: systemChoice,
+                        action: { [weak self] in self?.stepSystem(1) },
+                        adjust: { [weak self] delta in self?.stepSystem(delta) }),
             ]
+            // Another system's mappings are loading: nothing to bind until they are in.
+            if loading || loadError != nil {
+                rows.append(MenuItem(id: "back", title: "Back", action: { [weak self] in self?.show(.controllers) }))
+                return rows
+            }
             // The TV's device page is SovEmu.Android's: the player is chosen on the Controllers
             // page, not here.
             #if !os(tvOS)
@@ -276,6 +307,30 @@ final class GameMenu {
         note = nil
     }
 
+    /// What the *System* row shows: "All systems", or the system's full name.
+    var systemChoice: String {
+        if scope == .everySystem { return "All systems" }
+        return systems.first { $0.id == system.id }?.name ?? system.short
+    }
+
+    /// Steps the *System* row through "All systems" then each system, as Android's dropdown
+    /// offers them: this system's own or every system's mappings at once, another system's once
+    /// they load (`onSystem`).
+    private func stepSystem(_ delta: Int) {
+        let choices: [String?] = [nil] + systems.map(\.id)
+        let current: String? = scope == .everySystem ? nil : system.id
+        let at = choices.firstIndex(of: current) ?? 0
+        let next = choices[(at + delta % choices.count + choices.count) % choices.count]
+        note = nil
+        if next == nil {
+            scope = .everySystem
+        } else if next == system.id {
+            scope = .system(system.id)
+        } else if let chosen = systems.first(where: { $0.id == next }) {
+            onSystem(chosen)
+        }
+    }
+
     func startCapture(_ device: Controller.Device, _ button: RetroButton, label: String) {
         let held = controller.held()[device.key] ?? []
         let isKeyboard = device.identity.isKeyboard
@@ -299,8 +354,21 @@ final class GameMenu {
         controller.mappings = mappings.applying(mapping, for: id, in: scope)
         cancelCapture()
         revision += 1
-        guard let api else { return }
         let name = capture.identity.name
+        if let settings {
+            Task { @MainActor in
+                do {
+                    try await settings.save(mapping, for: id, name: name, in: scope)
+                    if let now = settings.state.mappings { self.controller.mappings = now }
+                    self.revision += 1
+                    self.note = "Saved"
+                } catch {
+                    self.say("Not saved: \(error.localizedDescription)")
+                }
+            }
+            return
+        }
+        guard let api else { return }
         Task { @MainActor in
             do {
                 // Saved in the scope, then both lists read back: what is in force may change.
@@ -316,8 +384,22 @@ final class GameMenu {
     /// Removes the user's own mapping in the scope, then uses what the server says is in force:
     /// their own for every system, a default for the model, else the built-in defaults.
     private func reset(_ identity: ControllerIdentity) {
-        guard let api else { return }
         let scope = scope
+        if let settings {
+            Task { @MainActor in
+                do {
+                    try await settings.reset(identity.id, in: scope)
+                    if let now = settings.state.mappings { self.controller.mappings = now }
+                    self.revision += 1
+                    // Android's words outside a game.
+                    self.say("Back to the defaults")
+                } catch {
+                    self.say("Not reset: \(error.localizedDescription)")
+                }
+            }
+            return
+        }
+        guard let api else { return }
         Task { @MainActor in
             do {
                 self.controller.mappings = try await self.controller.mappings.resetting(identity.id, in: scope, with: api)
@@ -410,7 +492,7 @@ final class GameMenu {
     private func back(_ close: () -> Void) {
         switch page {
         case .main: close()
-        case .controllers: show(.main)
+        case .controllers: if controllersOnly { close() } else { show(.main) }
         case .device: show(.controllers)
         }
     }

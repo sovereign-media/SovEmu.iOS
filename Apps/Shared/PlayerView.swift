@@ -117,6 +117,8 @@ struct PlayerView: View {
     let system: SystemSummary
     let game: Game
     let start: Start
+    /// The app's controllers (`RootView`'s): players chosen outside a game hold in it.
+    let controller: Controller
     let onExit: () -> Void
 
     @State private var session: SessionInfo?
@@ -154,7 +156,6 @@ struct PlayerView: View {
     /// The stats overlay's rows (nil while it is off or has no sample yet) and its graph.
     @State private var stats = StatsState()
     @State private var decoration: GameDecoration?
-    @State private var controller = Controller()
     @State private var gameMenu: GameMenu?
     /// The system's buttons and pad, and the controllers' diagrams, for remapping.
     @State private var controls: ControlsInfo?

@@ -1,7 +1,7 @@
-// The in-game menu's Controllers pages on a TV, as SovEmu.Android's `ControllersScreen`
-// (`Controllers.kt`: the device list, then one device's bindings beside the console's pad and the
-// player's controller) and its moulded `PadDiagram` (`Diagram.kt`), at 1.5 points to the dp. The
-// rows and their navigation are the shared `GameMenu`'s; this only draws them.
+// The Controllers pages on a TV, in a game's menu and from the account menu, as SovEmu.Android's
+// `ControllerSettings` (`Controllers.kt`: the device list, then one device's bindings beside the
+// console's pad and the player's controller) and its moulded `PadDiagram` (`Diagram.kt`), at 1.5
+// points to the dp. The rows and their navigation are the shared `GameMenu`'s; this only draws them.
 import SovEmuKit
 import SwiftUI
 
@@ -37,6 +37,8 @@ struct TVControllerList: View {
     let devices: [Controller.Device]
     let items: [MenuItem]
     let focus: Int
+    /// The system's mappings are loading: Buttons says so, and waits.
+    var loading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -44,8 +46,7 @@ struct TVControllerList: View {
                 Image(systemName: "gamecontroller").font(.system(size: dp(20))).foregroundStyle(Sov.accent)
                 Text("Controllers").font(.system(size: dp(22), weight: .bold)).foregroundStyle(.white)
             }
-            Text("Each controller is its own player; choose another for this session. A player is only ever one device. "
-                + "The keyboard is player 1 unless moved.")
+            Text("Any paired controller appears here.")
                 .font(.system(size: dp(13))).foregroundStyle(muted).lineSpacing(dp(5))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, dp(6)).padding(.bottom, dp(12))
@@ -75,7 +76,8 @@ struct TVControllerList: View {
                         .font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
                 }
                 Spacer(minLength: 0)
-                TVButtonLabel(title: "Buttons", symbol: "slider.horizontal.3", variant: .glass, focused: focused, large: false, wide: false)
+                TVButtonLabel(title: loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
+                              focused: focused, large: false, wide: false)
             }
             HStack(spacing: dp(6)) {
                 TVMenuEyebrow(text: "Player").padding(.trailing, dp(6))
@@ -133,6 +135,13 @@ struct TVDevicePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 header(scopeFocused: focusedId == "scope")
                 banner(rows: rows)
+                if menu.loading || menu.loadError != nil {
+                    // Another system chosen: its mappings load in place.
+                    Text(menu.loadError ?? "Loading \(menu.systemChoice)…").font(.system(size: dp(16)))
+                        .foregroundStyle(menu.loadError != nil ? Sov.amber200 : Sov.slate300)
+                        .padding(.vertical, dp(8))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
                 GeometryReader { area in
                     let w = area.size.width
                     let h = area.size.height
@@ -148,6 +157,7 @@ struct TVDevicePage: View {
                     } else {
                         bindingList(rows, focus: focus)
                     }
+                }
                 }
                 HStack(spacing: dp(8)) {
                     Spacer()
@@ -177,6 +187,9 @@ struct TVDevicePage: View {
                 }
             }
             Spacer(minLength: 0)
+            if !menu.systems.isEmpty {
+                SystemField(name: menu.systemChoice, focused: scopeFocused)
+            } else {
             HStack(spacing: dp(2)) {
                 ScopeChip(title: "This system (\(menu.system.short))", symbol: "gamecontroller", on: !menu.editsEverySystem,
                           focused: scopeFocused && !menu.editsEverySystem)
@@ -186,6 +199,7 @@ struct TVDevicePage: View {
             .padding(dp(4))
             .background(Sov.surface.opacity(0.9), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
+            }
         }
     }
 
@@ -228,6 +242,33 @@ struct TVDevicePage: View {
                 if items.indices.contains(new) { withAnimation { proxy.scrollTo(items[new].id, anchor: .center) } }
             }
         }
+    }
+}
+
+/// The account menu's *System* choice, as Android's `ChoiceField("System")` 280 dp wide: its
+/// label above a box naming the system (or "All systems"); left and right change it.
+private struct SystemField: View {
+    let name: String
+    let focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: dp(6)) {
+            TVMenuEyebrow(text: "System")
+            HStack(spacing: dp(8)) {
+                if focused { Image(systemName: "chevron.left").font(.system(size: dp(12), weight: .semibold)) }
+                Text(name).font(.system(size: dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: focused ? "chevron.right" : "chevron.down").font(.system(size: dp(12), weight: .semibold))
+                    .foregroundStyle(focused ? .white : Sov.slate400)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, dp(12))
+            .frame(height: dp(40))
+            .background(.white.opacity(focused ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: dp(8)))
+            .overlay(RoundedRectangle(cornerRadius: dp(8))
+                .strokeBorder(focused ? .white.opacity(0.6) : .white.opacity(0.1), lineWidth: dp(focused ? 2 : 1)))
+        }
+        .frame(width: dp(280))
+        .accessibilityLabel("System: \(name)")
     }
 }
 

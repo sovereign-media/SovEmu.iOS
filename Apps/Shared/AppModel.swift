@@ -145,4 +145,7 @@ struct PlayAction {
 
 extension EnvironmentValues {
     @Entry var playGame = PlayAction()
+    /// The app's controllers (`RootView`'s), for the account menu's *Controllers*; nil outside
+    /// the signed-in app.
+    @Entry var controller: Controller? = nil
 }

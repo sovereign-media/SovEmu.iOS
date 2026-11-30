@@ -55,7 +55,7 @@ struct LibraryTests {
 
     @Test func filtersCombine() {
         #expect(ids(index.query("", filters: GameFilters(played: .played), sort: .title)) == [2, 1])
-        #expect(ids(index.query("", filters: GameFilters(multiplayer: true), sort: .title)) == [5, 1])
+        #expect(ids(index.query("", filters: GameFilters(minPlayers: 2), sort: .title)) == [5, 1])
         #expect(ids(index.query("", filters: GameFilters(genres: ["Platform"]), sort: .title)) == [4, 3, 1])
         #expect(ids(index.query("", filters: GameFilters(favourites: true), sort: .title)) == [6])
         #expect(GameFilters(played: .unplayed, genres: ["RPG"]).count == 2)
@@ -68,9 +68,54 @@ struct LibraryTests {
         #expect(Array(ids(index.query("", filters: GameFilters(), sort: .plays)).prefix(3)) == [1, 2, 5])
     }
 
+    /// The new filters' games: ratings, ESRB ratings, play modes, series and themes.
+    private var rated: GameIndex {
+        GameIndex([
+            Game(id: 1, system: "nes", title: "A", rating: 0.9, esrb: .teen, modes: ["Single player", "Co-op"],
+                 series: ["Saga"]),
+            Game(id: 2, system: "nes", title: "B", rating: 0.5, esrb: .everyone, modes: ["Single player"]),
+            Game(id: 3, system: "nes", title: "C", rating: 0.8, esrb: .mature, series: ["Saga"], themes: ["Horror"]),
+            Game(id: 4, system: "nes", title: "D", players: "1-4"),
+        ])
+    }
+
+    @Test func theNewFiltersPickByRatingAgeAndLists() {
+        let rated = rated
+        #expect(ids(rated.query("", filters: GameFilters(minStars: 4), sort: .title)) == [1, 3])
+        #expect(ids(rated.query("", filters: GameFilters(esrb: [.teen, .everyone]), sort: .title)) == [1, 2])
+        #expect(ids(rated.query("", filters: GameFilters(modes: ["Co-op"]), sort: .title)) == [1])
+        #expect(ids(rated.query("", filters: GameFilters(series: ["Saga"]), sort: .title)) == [1, 3])
+        #expect(ids(rated.query("", filters: GameFilters(series: ["Saga"], themes: ["Horror"]), sort: .title)) == [3])
+        #expect(ids(rated.query("", filters: GameFilters(minPlayers: 3), sort: .title)) == [4])
+        // Themes and series are searched as well as filtered.
+        #expect(ids(rated.query("horror", filters: GameFilters(), sort: .title)) == [3])
+        // One per choice, one per value picked.
+        #expect(GameFilters(favourites: true, minStars: 4, esrb: [.teen], series: ["Saga", "Other"]).count == 5)
+    }
+
+    /// A game with no rating or no ESRB rating sorts after every one that has.
+    @Test func ratingAndAgeSortsPutTheUnknownLast() {
+        let rated = rated
+        #expect(ids(rated.query("", filters: GameFilters(), sort: .rating)) == [1, 3, 2, 4])
+        #expect(ids(rated.query("", filters: GameFilters(), sort: .age)) == [2, 1, 3, 4])
+    }
+
+    /// The drawer offers only what these games have, so each list is counted.
+    @Test func valuesAndRatingsAreCounted() {
+        let rated = rated
+        #expect(rated.esrbCounts.map(\.rating) == [.everyone, .teen, .mature])
+        #expect(rated.esrbCounts.map(\.count) == [1, 1, 1])
+        #expect(rated.valueCounts[.modes]?.map(\.value) == ["Single player", "Co-op"])
+        #expect(rated.valueCounts[.modes]?.map(\.count) == [2, 1])
+        #expect(rated.valueCounts[.series]?.map(\.value) == ["Saga"])
+        #expect(rated.valueCounts[.series]?.map(\.count) == [2])
+        #expect(rated.knowsRatings)
+        #expect(!index.knowsRatings)
+    }
+
     @Test func genresAreCountedMostCommonFirst() {
         let first = index.genreCounts.first
-        #expect(first?.genre == "Platform" && first?.count == 3)
+        #expect(first?.value == "Platform" && first?.count == 3)
         #expect(index.knowsPlayers)
         #expect(!GameIndex([game(1, "A")]).knowsPlayers)
     }

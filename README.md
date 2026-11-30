@@ -60,9 +60,10 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   Jump, the game count beside them; on the Apple TV it and Search's heading sit on the
   wordmark's line.
 - **A system's page:** the covers in a grid, sorted by title (natural order: Mega Man 2 before
-  10), recently played, release year or most played (remembered); Filters searches titles, makers
-  and genres and keeps favourites, played or not, two players or more, and genres; Jump goes to a
-  letter. A game's panel (beside the grid on an iPad, a sheet on an iPhone) shows its artwork and
+  10), recently played, release year, most played, highest rated or age rating (remembered);
+  Filters searches titles, makers, genres, series and themes and keeps played or not, favourites,
+  a number of players, a least rating, ESRB age ratings, genres, play modes, series and themes
+  (each offered only when some game has it); Jump goes to a letter. A game's panel (beside the grid on an iPad, a sheet on an iPhone) shows its artwork and
   video snap, its ESRB rating icon (from the server's decoration set, which an admin may replace), facts (rating out
   of 5, ways to play, series, themes) and description, Continue / Start over or Play, starting from any save by its
   picture, the favourite, its collections, and its soft patch (one button steps through the
@@ -71,9 +72,12 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
 - **The account tab:** music in the menus (on; it follows the silent switch; the server's tracks,
   streamed from their signed URLs, the app ships none), the screensaver
   (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an
-  iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on), CRT
-  scan lines over the menus (on), *Display filters* (each system's, below), and signing out. On
-  the Apple TV the same are in the dock's account menu.
+  iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on),
+  *Display filters* (each system's, below), and signing out; CRT scan lines are always drawn over
+  the menus. On the Apple TV the dock's account menu is Android TV's: Music, Screensaver,
+  *Controllers* (the in-game menu's Controllers pages outside a game, opened on the system last
+  chosen, a device's *System* row choosing another or all systems; players chosen there hold in
+  the next game), Display filters, Change user or server, Sign out.
 
 **Playing:**
 - **Starting a game:** a loading bar follows the server's start (`startProgress`, four times a

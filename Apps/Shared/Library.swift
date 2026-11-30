@@ -242,9 +242,10 @@ final class AppSettings {
     var music: Bool {
         didSet { defaults.set(music, forKey: "music") }
     }
-    /// CRT scan lines over the menus (on by default, as on Android).
-    var scanlines: Bool {
-        didSet { defaults.set(scanlines, forKey: "scanlines") }
+    /// The system the account menu's *Controllers* last showed, as on Android: it opens on it
+    /// again while it still has games.
+    var controllersSystem: String? {
+        didSet { defaults.set(controllersSystem, forKey: "controllersSystem") }
     }
     /// Minutes without input before the screensaver (0: never). Five on an iPad and an Apple TV, as
     /// on Android;
@@ -260,7 +261,7 @@ final class AppSettings {
         sort = GameSort(rawValue: defaults.string(forKey: "sort") ?? "") ?? .title
         stats = defaults.bool(forKey: "stats")
         music = defaults.object(forKey: "music") as? Bool ?? true
-        scanlines = defaults.object(forKey: "scanlines") as? Bool ?? true
+        controllersSystem = defaults.string(forKey: "controllersSystem")
         screensaverMinutes = defaults.object(forKey: "screensaver") as? Int
             ?? (UIDevice.current.userInterfaceIdiom == .phone ? 0 : 5)
     }
