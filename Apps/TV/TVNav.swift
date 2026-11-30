@@ -77,6 +77,11 @@ struct MainView: View {
                 .navScrim(dimmed)
                 .padding(.leading, 10 * dp)
                 .frame(maxHeight: .infinity)
+                // The dock's section is the whole column, not just the pill: Left from anything at
+                // the page's left edge reaches it, at any height, as Android's 2D search does
+                // (a top row of covers sits above the pill, outside a left press's beam).
+                .contentShape(Rectangle())
+                .focusSection()
                 .disabled(menu != nil || dimmed)
             if let menu { menuPanel(menu) }
         }
@@ -120,7 +125,7 @@ struct MainView: View {
             Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp).padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
             // Always there, signed in or not: signing out is the way to another server.
             let name = library.user?.username
-            entry(.account, symbol: nil, avatar: name.map(Self.initials), label: name ?? "Account", current: false) { menu = .account }
+            entry(.account, symbol: nil, avatar: name.map(initials), label: name ?? "Account", current: false) { menu = .account }
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
         .padding(2 * dp)
@@ -154,9 +159,6 @@ struct MainView: View {
         case .systems: .systems
         }
     }
-
-    /// The first two letters of a username, as the account's disc.
-    private static func initials(_ name: String) -> String { String(name.prefix(2)).uppercased() }
 
     // MARK: - The menus
 
@@ -285,8 +287,11 @@ private struct MenuRow<Leading: View>: View {
     let label: String
     var detail: String?
     var trailing: String?
+    /// The row the focus moves to as its menu opens (the menu's first), as Android's do.
+    var takesFocus = false
     @ViewBuilder let leading: () -> Leading
     let action: () -> Void
+    @FocusState private var focused: Bool
 
     var body: some View {
         Button(action: action) {
@@ -307,6 +312,13 @@ private struct MenuRow<Leading: View>: View {
             .frame(maxWidth: detail == nil ? .infinity : 320 * dp)
         }
         .buttonStyle(MenuRowStyle())
+        .focused($focused)
+        .task {
+            // The dock entry that opened the menu still has the focus: move it in.
+            guard takesFocus else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            focused = true
+        }
     }
 }
 
@@ -341,7 +353,8 @@ private struct SystemsMenu: View {
                     .font(.system(size: 11 * dp, weight: .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
                     .padding(.leading, 16 * dp).padding(.top, 8 * dp).padding(.bottom, 4 * dp)
                 ForEach(group.systems) { s in
-                    MenuRow(label: s.name, trailing: s.badge ?? String(s.gameCount)) {
+                    MenuRow(label: s.name, trailing: s.badge ?? String(s.gameCount),
+                            takesFocus: s.id == groups.first?.systems.first?.id) {
                         Circle().fill(s.accent).frame(width: 10 * dp, height: 10 * dp)
                     } action: {
                         pick(s)
@@ -362,7 +375,7 @@ private struct AccountMenu: View {
 
     var body: some View {
         DockMenuPane(heading: library.user.map { "Signed in as \($0.username)" } ?? "Signed in") {
-            MenuRow(label: settings.music ? "Music: on" : "Music: off") { icon("music.note") } action: {
+            MenuRow(label: settings.music ? "Music: on" : "Music: off", takesFocus: true) { icon("music.note") } action: {
                 settings.music.toggle()
             }
             MenuRow(label: settings.screensaverMinutes == 0 ? "Screensaver: off" : "Screensaver: after \(settings.screensaverMinutes) min") {
