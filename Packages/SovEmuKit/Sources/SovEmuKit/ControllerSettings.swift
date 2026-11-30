@@ -1,8 +1,10 @@
 import Foundation
 
 // The controller settings for one system at a time, after SovEmu.Android's ControllerSettings.kt
-// (`ControllerSettingsModel`): the account menu's *Controllers* on the Apple TV opens them on the
-// system last chosen, and choosing another loads its mappings and controls in place.
+// (`ControllerSettingsModel`), for both ways in on the Apple TV: the in-game menu's *Controllers*
+// opens them on the game's system, the account menu's on the system last chosen, and choosing
+// another loads its mappings and controls in place. In a game, `onChanged` has it read its own
+// mappings again after a save or reset, so the system shown never swaps the ones it plays with.
 
 /// What the controller settings ask the server; `SovEmuAPI` implements it.
 public protocol ControllerSettingsService: ControllerMappingService {

@@ -56,7 +56,8 @@ struct RootView: View {
         // not observed).
         .environment(\.api, model.api)
         .fullScreenCover(item: $playing) { request in
-            PlayerView(system: request.system, game: request.game, start: request.start, controller: controller) {
+            PlayerView(system: request.system, game: request.game, start: request.start, controller: controller,
+                       systems: library.systemList) {
                 playing = nil
             }
             .onDisappear { library.played(request.system.id) }

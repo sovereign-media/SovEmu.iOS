@@ -31,16 +31,17 @@ private struct DeviceMark: View {
 
 // MARK: - The device list
 
-/// Every connected device with its player (left and right change it, for this session) and its
-/// Buttons (a click opens them), then Done.
+/// Every connected device on its card, as Android's `DeviceList`: its name and kind, Identify (a
+/// controller's) and Buttons (a click opens them), then its player (for this session), and Done
+/// under them all. The menu's polling moves the focus (`GameMenu.controllerCards`).
 struct TVControllerList: View {
-    let devices: [Controller.Device]
+    let menu: GameMenu
     let items: [MenuItem]
-    let focus: Int
-    /// The system's mappings are loading: Buttons says so, and waits.
-    var loading = false
+
+    private var devices: [Controller.Device] { menu.devices }
 
     var body: some View {
+        let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
                 Image(systemName: "gamecontroller").font(.system(size: dp(20))).foregroundStyle(Sov.accent)
@@ -55,53 +56,103 @@ struct TVControllerList: View {
                     Text("No controller or keyboard connected.").font(.system(size: dp(14))).foregroundStyle(Sov.slate300)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, dp(8))
                 }
-                ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
-                    card(device, focused: items.indices.contains(focus) && focus == index && items[focus].id != "back")
+                ForEach(devices) { device in
+                    card(device, focusedId: focusedId)
                 }
             }
-            TVButtonLabel(title: "Done", symbol: "checkmark", focused: items.indices.contains(focus) && items[focus].id == "back")
+            TVButtonLabel(title: "Done", symbol: "checkmark", focused: focusedId == "back")
                 .padding(.top, dp(14))
         }
         .frame(width: dp(560))
         .controllersPanel()
     }
 
-    private func card(_ device: Controller.Device, focused: Bool) -> some View {
-        VStack(alignment: .leading, spacing: dp(10)) {
+    private func card(_ device: Controller.Device, focusedId: String?) -> some View {
+        let key = device.key
+        let pad = !device.identity.isKeyboard
+        return VStack(alignment: .leading, spacing: dp(10)) {
             HStack(spacing: dp(12)) {
                 DeviceMark()
                 VStack(alignment: .leading, spacing: 0) {
                     Text(device.identity.name).font(.system(size: dp(16), weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(device.identity.isKeyboard ? "Keyboard" : device.identity.family.displayName)
+                    // Its kind. Android adds how it is connected ("Xbox · USB"); tvOS doesn't say.
+                    Text(pad ? device.identity.family.displayName : "Keyboard")
                         .font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
                 }
                 Spacer(minLength: 0)
-                TVButtonLabel(title: loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
-                              focused: focused, large: false, wide: false)
+                if pad {
+                    TVButtonLabel(title: "Identify", symbol: "iphone.radiowaves.left.and.right", variant: .glass,
+                                  focused: focusedId == "identify:\(key)", large: false, wide: false)
+                }
+                TVButtonLabel(title: menu.loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
+                              focused: focusedId == "buttons:\(key)", large: false, wide: false)
+            }
+            if menu.cannotIdentify.contains(key) {
+                Text(Identify.unsupported(device.identity.name))
+                    .font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(6)) {
                 TVMenuEyebrow(text: "Player").padding(.trailing, dp(6))
                 ForEach(0..<WireProtocol.maxPorts, id: \.self) { port in
-                    PlayerToggle(number: port + 1, on: device.port == port)
+                    PlayerToggle(number: port + 1, on: device.port == port, focused: focusedId == "port:\(key):\(port)")
                 }
-                if focused {
-                    Text("◀ ▶ to change").font(.system(size: dp(12))).foregroundStyle(Sov.slate400).padding(.leading, dp(6))
+                if pad {
+                    Spacer(minLength: 0)
+                    TVButtonLabel(title: "Check latency", symbol: "speedometer", variant: .glass,
+                                  focused: focusedId == "latency:\(key)", large: false, wide: false)
                 }
             }
+            if let check = menu.checks[key] { LatencyPanel(state: check) }
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(
-            RoundedRectangle(cornerRadius: dp(12))
-                .strokeBorder(focused ? .white.opacity(0.6) : .white.opacity(0.08), lineWidth: dp(focused ? 2 : 1)))
+        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(.white.opacity(0.08), lineWidth: dp(1)))
     }
 }
 
-/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's.
+/// *Check latency*'s instruction or result, always with what the numbers can and can't say, as
+/// Android's `LatencyPanel`.
+private struct LatencyPanel: View {
+    let state: GameMenu.LatencyState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: dp(6)) {
+            switch state {
+            case .measuring:
+                Text(LatencyCheck.instruction).font(.system(size: dp(14))).foregroundStyle(.white)
+            case .noAnalog:
+                Text(LatencyCheck.noAnalog).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+            case .done(nil):
+                Text(LatencyCheck.tooFew).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+            case .done(let result?):
+                Text(result.summary).font(.system(size: dp(14), weight: .semibold)).lineSpacing(dp(5))
+                    .foregroundStyle(colour(result.verdict))
+                Text(result.detail).font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+            }
+            if state != .noAnalog {
+                Text(LatencyCheck.help).font(.system(size: dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func colour(_ verdict: LatencyCheck.Verdict) -> Color {
+        switch verdict {
+        case .good: .white
+        case .ok: Sov.slate300
+        case .slow: Sov.amber200
+        }
+    }
+}
+
+/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's, and
+/// ringed in white with the focus.
 private struct PlayerToggle: View {
     let number: Int
     let on: Bool
+    let focused: Bool
 
     var body: some View {
         HStack(spacing: dp(6)) {
@@ -111,8 +162,14 @@ private struct PlayerToggle: View {
         .foregroundStyle(.white)
         .padding(.horizontal, dp(12))
         .frame(height: dp(32))
-        .background(on ? Sov.accent : .clear, in: Capsule())
-        .overlay { if !on { Capsule().strokeBorder(.white.opacity(0.15), lineWidth: dp(1)) } }
+        .background(on ? Sov.accent : focused ? .white.opacity(0.1) : .clear, in: Capsule())
+        .overlay {
+            if focused {
+                Capsule().strokeBorder(.white.opacity(0.6), lineWidth: dp(2))
+            } else if !on {
+                Capsule().strokeBorder(.white.opacity(0.15), lineWidth: dp(1))
+            }
+        }
     }
 }
 
@@ -133,7 +190,8 @@ struct TVDevicePage: View {
         let diagrams = menu.diagrams(items)
         GeometryReader { screen in
             VStack(alignment: .leading, spacing: 0) {
-                header(scopeFocused: focusedId == "scope")
+                // Above what follows, so the System dropdown opens over it.
+                header(scopeFocused: focusedId == "scope").zIndex(1)
                 banner(rows: rows)
                 if menu.loading || menu.loadError != nil {
                     // Another system chosen: its mappings load in place.
@@ -187,19 +245,14 @@ struct TVDevicePage: View {
                 }
             }
             Spacer(minLength: 0)
-            if !menu.systems.isEmpty {
-                SystemField(name: menu.systemChoice, focused: scopeFocused)
-            } else {
-            HStack(spacing: dp(2)) {
-                ScopeChip(title: "This system (\(menu.system.short))", symbol: "gamecontroller", on: !menu.editsEverySystem,
-                          focused: scopeFocused && !menu.editsEverySystem)
-                ScopeChip(title: "All systems", symbol: "square.grid.2x2", on: menu.editsEverySystem,
-                          focused: scopeFocused && menu.editsEverySystem)
-            }
-            .padding(dp(4))
-            .background(Sov.surface.opacity(0.9), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
-            }
+            SystemField(name: menu.systemChoice, focused: scopeFocused || menu.choicesFocus != nil)
+                // The dropdown opens under the field, over the page.
+                .overlay(alignment: .topLeading) {
+                    if let open = menu.choicesFocus {
+                        SystemChoices(choices: menu.systemChoices, chosen: menu.chosenSystem, focus: open)
+                            .offset(y: dp(66))
+                    }
+                }
         }
     }
 
@@ -245,8 +298,8 @@ struct TVDevicePage: View {
     }
 }
 
-/// The account menu's *System* choice, as Android's `ChoiceField("System")` 280 dp wide: its
-/// label above a box naming the system (or "All systems"); left and right change it.
+/// The *System* choice, as Android's `ChoiceField("System")` 280 dp wide: its label above a box
+/// naming the system (or "All systems"); a click opens `SystemChoices` under it.
 private struct SystemField: View {
     let name: String
     let focused: Bool
@@ -255,10 +308,9 @@ private struct SystemField: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             TVMenuEyebrow(text: "System")
             HStack(spacing: dp(8)) {
-                if focused { Image(systemName: "chevron.left").font(.system(size: dp(12), weight: .semibold)) }
                 Text(name).font(.system(size: dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: focused ? "chevron.right" : "chevron.down").font(.system(size: dp(12), weight: .semibold))
-                    .foregroundStyle(focused ? .white : Sov.slate400)
+                Image(systemName: "chevron.down").font(.system(size: dp(13), weight: .semibold))
+                    .foregroundStyle(Sov.slate400)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, dp(12))
@@ -272,24 +324,44 @@ private struct SystemField: View {
     }
 }
 
-/// A scope's chip: quiet at rest, filled when it is the one in use, ringed when the row has the
-/// focus.
-private struct ScopeChip: View {
-    let title: String
-    let symbol: String
-    let on: Bool
-    let focused: Bool
+/// The *System* dropdown, as Android's `DropdownMenu` (and `TVDropdown`, the sorts' and filters'):
+/// "All systems", then each system, a tick on the one in force and the focused row lit. The
+/// menu's polling drives it (up and down, a click chooses, Back closes), not tvOS's focus.
+private struct SystemChoices: View {
+    let choices: [(id: String?, label: String)]
+    let chosen: String?
+    let focus: Int
 
     var body: some View {
-        HStack(spacing: dp(6)) {
-            Image(systemName: symbol).font(.system(size: dp(13)))
-            Text(title).font(.system(size: dp(14), weight: on ? .semibold : .regular)).lineLimit(1)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
+                        HStack(spacing: dp(12)) {
+                            ZStack {
+                                if choice.id == chosen { Image(systemName: "checkmark").font(.system(size: dp(12), weight: .bold)) }
+                            }
+                            .frame(width: dp(14))
+                            Text(choice.label).font(.system(size: dp(14))).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Sov.slate200)
+                        .padding(.horizontal, dp(12))
+                        .frame(width: dp(280), height: dp(40))
+                        .background(i == focus ? Color.white.opacity(0.12) : .clear)
+                        .id(i)
+                    }
+                }
+                .padding(.vertical, dp(8))
+            }
+            .onChange(of: focus, initial: true) { _, new in proxy.scrollTo(new, anchor: .center) }
         }
-        .foregroundStyle(on || focused ? .white : Sov.slate400)
-        .padding(.horizontal, dp(14))
-        .frame(height: dp(32))
-        .background(on ? .white.opacity(0.15) : .clear, in: Capsule())
-        .overlay { if focused { Capsule().strokeBorder(.white.opacity(0.6), lineWidth: dp(2)) } }
+        .frame(width: dp(280), height: min(CGFloat(choices.count) * dp(40) + dp(16), dp(420)))
+        // tvOS's scroll views don't clip: the lit row stays inside the box.
+        .clipShape(RoundedRectangle(cornerRadius: dp(12)))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12)))
+        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 }
 

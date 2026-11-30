@@ -76,8 +76,8 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   *Display filters* (each system's, below), and signing out; CRT scan lines are always drawn over
   the menus. On the Apple TV the dock's account menu is Android TV's: Music, Screensaver,
   *Controllers* (the in-game menu's Controllers pages outside a game, opened on the system last
-  chosen, a device's *System* row choosing another or all systems; players chosen there hold in
-  the next game), Display filters, Change user or server, Sign out.
+  chosen; players chosen there hold in the next game), Display filters, Change user or server,
+  Sign out.
 
 **Playing:**
 - **Starting a game:** a loading bar follows the server's start (`startProgress`, four times a
@@ -115,11 +115,22 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   position by default (bottom face = RetroPad B, right face = A).
 - **Players:** each controller is its own player, in the order they connect (a new one takes
   the lowest free player, a disconnected one frees it). The keyboard and the touch controls are
-  player 1.
-- **Remapping:** in-game menu → Controllers. Change a device's player (for this session), or
-  remap it for **this system** (its buttons by the console's own labels: a Mega Drive's A, B, C)
-  or for **all systems** (the sixteen RetroPad buttons), with the console's pad and your
-  controller drawn side by side and the chosen button lit on both. Pick a button and press the
+  player 1. On the Apple TV each controller's card on the Controllers page has **Identify**, as
+  on Android: it rumbles (GameController's haptics) and blinks its light bar and player lights,
+  once for each player number; a controller that can do neither says so. **Check latency**
+  times how often the controller reports while its stick or a trigger moves (each report's
+  GameController timestamp; Android's `LatencyCheck`, its thresholds and its words), says Good,
+  OK or Slow with the longest gap, and says what the numbers can't see; one with no analog stick
+  or trigger says it can't be checked, and Back cancels. A card names the controller's kind but
+  not how it is connected, which tvOS doesn't say.
+- **Remapping:** in-game menu → Controllers (or, on the Apple TV, the account menu's), one page
+  for both, as SovEmu.Android's `ControllerSettings`. Change a device's player (for this
+  session), or remap it, through its *System* choice, for **a system** (its buttons by the
+  console's own labels: a Mega Drive's A, B, C; in a game it opens on the game's, and every
+  system with games is offered) or for **all systems** (the sixteen RetroPad buttons). A save or
+  reset on any system's page has a game playing read its own mappings again, so choosing another
+  system never changes what the game plays with. The console's pad and your
+  controller are drawn side by side, the chosen button lit on both. Pick a button and press the
   input to bind (tap B/○/A or Escape to cancel; hold it to bind that button itself). Mappings
   are saved to your account per controller model and system, so they follow you to the other
   clients; the page says whether yours or a default is in force, and "Reset to defaults"

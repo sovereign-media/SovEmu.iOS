@@ -119,6 +119,8 @@ struct PlayerView: View {
     let start: Start
     /// The app's controllers (`RootView`'s): players chosen outside a game hold in it.
     let controller: Controller
+    /// Every system, for the Controllers page's choice (`controllerSystems`).
+    let systems: [SystemSummary]
     let onExit: () -> Void
 
     @State private var session: SessionInfo?
@@ -157,8 +159,9 @@ struct PlayerView: View {
     @State private var stats = StatsState()
     @State private var decoration: GameDecoration?
     @State private var gameMenu: GameMenu?
-    /// The system's buttons and pad, and the controllers' diagrams, for remapping.
-    @State private var controls: ControlsInfo?
+    /// The menu's Controllers: the mappings and controls of the system it shows (the game's, until
+    /// another is chosen there), made as the game starts.
+    @State private var controllerSettings: ControllerSettingsModel?
     /// The whole frame, stretched to the console's shape (the box it is in): never cropped.
     @State private var video = MetalVideoView(frame: .zero)
     /// How this system's picture is drawn: the user's choice, `SHARP` until it is known.
@@ -322,10 +325,13 @@ struct PlayerView: View {
         .task {
             // Controller navigation: poll about every frame while the menu is open.
             let menu = gameMenu ?? GameMenu(controller: controller)
-            menu.api = model.api
             menu.flash = { flash($0) }
-            if menu.system.id != system.id { menu.system = (system.id, system.short) }
-            menu.info = controls
+            menu.liveSystem = system.id
+            // Every system with games is offered, as on Android; the one chosen last stays shown
+            // when the menu opens again.
+            if let controllerSettings, menu.settings !== controllerSettings {
+                menu.attach(controllerSettings, systems: controllerSystems(systems, current: system.id))
+            }
             menu.open()
             gameMenu = menu
             while !Task.isCancelled {
@@ -340,7 +346,7 @@ struct PlayerView: View {
     @ViewBuilder private func tvMenu(_ gameMenu: GameMenu, _ items: [MenuItem]) -> some View {
         switch gameMenu.page {
         case .controllers:
-            TVControllerList(devices: gameMenu.devices, items: items, focus: gameMenu.focus)
+            TVControllerList(menu: gameMenu, items: items)
         case .device:
             TVDevicePage(menu: gameMenu, items: items)
         case .main:
@@ -669,6 +675,15 @@ struct PlayerView: View {
 
     // MARK: Starting and leaving
 
+    /// After a save or reset on the menu's Controllers page (whichever system it shows): reads
+    /// this game's mappings again, which the controllers then play with, as SovEmu.Android's
+    /// `readMappings`. Without an answer the mappings in use stay.
+    @MainActor private static func readMappings(controller: Controller, system: String, api: SovEmuAPI) {
+        Task { @MainActor in
+            if let now = try? await Mappings.fetch(system: system, with: api) { controller.mappings = now }
+        }
+    }
+
     /// Starts the session and keeps it connected. Leaving at any point (the view's task
     /// cancelled) ends it: nothing is made after that, and a stream already made is closed.
     private func begin() async {
@@ -701,7 +716,13 @@ struct PlayerView: View {
         Task { if let filters = try? await api.displayFilters() { apply(filters.filter(for: systemId)) } }
         async let config = try? api.config()
         async let mappings = try? Mappings.fetch(system: system.id, with: api)
-        async let info = try? api.controls(system: system.id)
+        // The menu's Controllers, on this game's system from the start, so the page opens with
+        // its controls loaded (SovEmu.Android's `PlayerViewModel.controllerSettings`).
+        let settingsModel = ControllerSettingsModel(service: api) { [controller, system] in
+            Self.readMappings(controller: controller, system: system.id, api: api)
+        }
+        controllerSettings = settingsModel
+        Task { await settingsModel.select(system.id) }
         // The peer connection is built while the game loads, off the main thread.
         let build = streamBuilder(api: api, iceServers: await config?.iceServers ?? [])
         var first: Task<Stream, Never>? = build()
@@ -718,7 +739,6 @@ struct PlayerView: View {
             // The mappings in force on this system (and on every system, for remapping); a
             // model without one, or no answer, uses the built-in defaults.
             controller.mappings = await mappings ?? Mappings(system: system.id)
-            controls = await info
             let started = try await task.value
             try Task.checkCancellation()
             if case .fromSlot(let slot) = how, slot != chosenSlot {
