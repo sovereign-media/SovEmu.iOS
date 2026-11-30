@@ -131,9 +131,9 @@ public enum WireProtocol {
         }
 
         public struct Video: Equatable, Sendable, Decodable {
-            /// `h264` or `vp8`.
+            /// `vp8` (the only codec since SovEmu#336; the field stays for the next).
             public var codec: String
-            /// `vaapi`, `nvenc`, `x264` or `libvpx`.
+            /// `libvpx`.
             public var encoder: String
             /// The encoder runs on a GPU.
             public var hardware: Bool
