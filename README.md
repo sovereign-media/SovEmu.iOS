@@ -1,8 +1,12 @@
 # SovEmu.iOS
 
-The iPhone and iPad client for [SovEmu](https://github.com/sovereign-media/SovEmu): sign in to a
-SovEmu server, pick a system and a game, and play it streamed over WebRTC with a game controller
-or the touch controller.
+The Apple TV client for [SovEmu](https://github.com/sovereign-media/SovEmu): sign in to a SovEmu
+server, pick a system and a game, and play it streamed over WebRTC with a game controller.
+
+**The iPhone and iPad app is paused.** Its code stays in `Apps/Mobile` and its target in
+`project.yml`, but CI doesn't build it and changes don't have to keep it building or working,
+since there's no device to test it on. Picking it up again starts with building the `SovEmu`
+scheme and fixing what has drifted.
 
 Checked out as a submodule of `SovEmu` (unpinned, `branch = main`); it builds on its own.
 
@@ -14,7 +18,7 @@ Checked out as a submodule of `SovEmu` (unpinned, `branch = main`); it builds on
 | `Packages/SovEmuKit` | Swift 6 package: the input wire protocol, the API client (Apollo iOS, its operations in `Sources/SovEmuKit/GraphQL/operations.graphql`, generated into `Generated/` from a copy of SovEmu's `schema.graphql`) and models, and the logic the screens draw (the game list's search, filters, sorts and A–Z jump; the start's progress bar; the button-to-frame measurement and the stats rows; several accounts and servers, *Who's watching?*, *Choose a server* and proxy headers), ported from SovEmu.Android's `core` with the same test cases. Its protocol tests use the same byte vectors as `SovEmu.Protocol`, `SovEmu.Web` and `SovEmu.Android`. |
 | `Apps/Shared` | What both apps draw alike: the player, the stream, controllers, the in-game menu's logic and the screens a TV and a phone share. |
 | `Apps/TV` | The Apple TV app (`SovEmuTV`), after SovEmu.Android's TV app: the dock, Home, a system's page and game panel, search, sign-in with several accounts and servers, and the in-game menu. |
-| `Apps/Mobile` | The iPhone and iPad app (`SovEmu`), after the Android app's screens: sign-in; Home, Search, Systems and the account as tabs (a sidebar on an iPad); a system's cover grid and game panel; the player (WebRTC: LiveKit's libwebrtc build, GameController input, touch controller); the screensaver and menu music. |
+| `Apps/Mobile` | Paused: the iPhone and iPad app (`SovEmu`), after the Android app's screens: sign-in; Home, Search, Systems and the account as tabs (a sidebar on an iPad); a system's cover grid and game panel; the player (WebRTC: LiveKit's libwebrtc build, GameController input, touch controller); the screensaver and menu music. |
 
 ## Building
 
@@ -25,7 +29,7 @@ scripts/codegen.sh           # after changing a .graphql document (scripts/sync-
 (cd Packages/SovEmuKit && swift test)
 scripts/fetch-webrtc.sh      # the pinned WebRTC xcframework, into Packages/WebRTC (gitignored)
 xcodegen generate
-open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmu -destination 'generic/platform=iOS Simulator' build
+open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic/platform=tvOS Simulator' build
 ```
 
 ## Using it
