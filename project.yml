@@ -24,6 +24,10 @@ packages:
   # 150.7871.09, pinned by SHA-256). Run that script before generating the project.
   WebRTC:
     path: Packages/WebRTC
+  # libvpx's VP9 decoder for the Apple TV app's own (SovEmu.iOS#68): a local package around the
+  # xcframework scripts/fetch-libvpx.sh downloads (pinned by SHA-256). Run that script too.
+  Libvpx:
+    path: Packages/Libvpx
 
 settings:
   base:
@@ -87,6 +91,8 @@ targets:
     dependencies:
       - package: SovEmuKit
       - package: WebRTC
+      - package: Libvpx
+        product: AppVp9
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: media.sovereign.sovemu.tv

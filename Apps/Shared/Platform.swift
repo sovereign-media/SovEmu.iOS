@@ -3,9 +3,21 @@
 // A TV has no navigation bar, no inspector and no touch: a panel slides in from the right over a
 // dimmed screen and takes the focus, as SovEmu.Android's TV side panels do, and Menu closes it.
 import SwiftUI
+import WebRTC
 #if os(tvOS)
 import GameController
 #endif
+
+/// The video decoders a stream uses (and the capabilities report): on a TV, VP9 is the app's own
+/// libvpx, on several threads and in 4:4:4 (`AppVideoDecoderFactory`, SovEmu.iOS#68); the paused
+/// iPhone and iPad app keeps WebRTC's.
+func videoDecoderFactory() -> RTCVideoDecoderFactory {
+    #if os(tvOS)
+    AppVideoDecoderFactory()
+    #else
+    RTCDefaultVideoDecoderFactory()
+    #endif
+}
 
 /// A size for a phone or tablet, or a TV's (seen from across a room, at 1920 points wide).
 func onTV(_ value: CGFloat, tv: CGFloat) -> CGFloat {

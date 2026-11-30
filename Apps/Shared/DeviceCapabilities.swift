@@ -8,25 +8,32 @@ import VideoToolbox
 import WebRTC
 
 enum DeviceCapabilities {
-    /// The codecs this app declares, of those WebRTC decodes: VP9, the server's only codec
-    /// (SovEmu#348), which LiveKit's WebRTC decodes with libvpx on iOS and tvOS alike.
+    /// The codecs this app declares, of those it decodes: VP9, the server's only codec
+    /// (SovEmu#348), which the Apple TV app decodes with its own libvpx (`AppVp9Decoder`) and the
+    /// iPhone and iPad app with LiveKit's WebRTC's.
     private static let declared: Set<String> = ["VP9"]
 
     /// The document, read on the main thread (`UIScreen`).
     @MainActor
     static func document() -> ClientCapabilities {
-        let decoders = RTCDefaultVideoDecoderFactory().supportedCodecs()
+        let decoders = videoDecoderFactory().supportedCodecs()
             .filter { declared.contains($0.name.uppercased()) }
             .map { decoder(for: $0.name) }
         return Capabilities.document(decoders, screen: screen())
     }
 
-    /// The decoder WebRTC's default factory makes for each codec it lists. H.264 and H.265 go to
+    /// The decoder the factory makes for each codec it lists. H.264 and H.265 go to
     /// VideoToolbox, in hardware where the device has it; WebRTC streams have no B-frames, so it
     /// hands each frame on as it is decoded. VP8 and VP9 are libvpx and AV1 dav1d, on the CPU,
-    /// also frame by frame.
+    /// also frame by frame; on a TV, VP9 is the app's own libvpx, named with its threads (the
+    /// first VP9 listed is profile 0, which the document keeps).
     private static func decoder(for name: String) -> DecoderChoice {
         switch name.uppercased() {
+        #if os(tvOS)
+        case "VP9":
+            DecoderChoice(codec: name, hardware: false, lowLatency: true,
+                          name: AppVp9.name(fullColour: false, threads: AppVp9Decoder.threads))
+        #endif
         case "H264":
             DecoderChoice(codec: name, hardware: VTIsHardwareDecodeSupported(kCMVideoCodecType_H264),
                           lowLatency: true, name: "VideoToolbox")
