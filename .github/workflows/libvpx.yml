@@ -1,0 +1,45 @@
+name: libvpx
+
+# Builds libvpx's VP9 decoder for the Apple TV app (scripts/build-libvpx.sh) and publishes
+# Libvpx.xcframework.zip as a release asset, which scripts/fetch-libvpx.sh downloads and pins by
+# SHA-256 (SovEmu.iOS#68). Built once per tag rather than on every clone or CI run.
+#
+# Tag `libvpx-<libvpx version>-<build>` on main (`libvpx-1.17.0-1`), after changing the script:
+# a new build of the same libvpx bumps <build>. Then put the release's SHA-256, printed by the
+# last step, into fetch-libvpx.sh with the new tag.
+
+on:
+  push:
+    tags: ["libvpx-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag's libvpx is the script's
+        run: |
+          version="$(sed -n 's/^VERSION=//p' scripts/build-libvpx.sh)"
+          case "$GITHUB_REF_NAME" in
+            "libvpx-$version-"[0-9]*) ;;
+            *) echo "tag $GITHUB_REF_NAME does not match libvpx $version" >&2; exit 1 ;;
+          esac
+
+      - name: Build
+        run: scripts/build-libvpx.sh "$RUNNER_TEMP/libvpx"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="$RUNNER_TEMP/libvpx/Libvpx.xcframework.zip"
+          sha="$(shasum -a 256 "$zip" | cut -d' ' -f1)"
+          printf 'libvpx %s VP9 decoder for tvOS (device, simulator) and macOS, built by scripts/build-libvpx.sh.\n\nSHA-256: `%s`\n' \
+            "$(sed -n 's/^VERSION=//p' scripts/build-libvpx.sh)" "$sha" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "$zip" --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest=false
+          echo "SHA256=$sha"
