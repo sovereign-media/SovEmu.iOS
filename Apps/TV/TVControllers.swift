@@ -187,19 +187,7 @@ struct TVDevicePage: View {
                 }
             }
             Spacer(minLength: 0)
-            if !menu.systems.isEmpty {
-                SystemField(name: menu.systemChoice, focused: scopeFocused)
-            } else {
-            HStack(spacing: dp(2)) {
-                ScopeChip(title: "This system (\(menu.system.short))", symbol: "gamecontroller", on: !menu.editsEverySystem,
-                          focused: scopeFocused && !menu.editsEverySystem)
-                ScopeChip(title: "All systems", symbol: "square.grid.2x2", on: menu.editsEverySystem,
-                          focused: scopeFocused && menu.editsEverySystem)
-            }
-            .padding(dp(4))
-            .background(Sov.surface.opacity(0.9), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
-            }
+            SystemField(name: menu.systemChoice, focused: scopeFocused)
         }
     }
 
@@ -269,27 +257,6 @@ private struct SystemField: View {
         }
         .frame(width: dp(280))
         .accessibilityLabel("System: \(name)")
-    }
-}
-
-/// A scope's chip: quiet at rest, filled when it is the one in use, ringed when the row has the
-/// focus.
-private struct ScopeChip: View {
-    let title: String
-    let symbol: String
-    let on: Bool
-    let focused: Bool
-
-    var body: some View {
-        HStack(spacing: dp(6)) {
-            Image(systemName: symbol).font(.system(size: dp(13)))
-            Text(title).font(.system(size: dp(14), weight: on ? .semibold : .regular)).lineLimit(1)
-        }
-        .foregroundStyle(on || focused ? .white : Sov.slate400)
-        .padding(.horizontal, dp(14))
-        .frame(height: dp(32))
-        .background(on ? .white.opacity(0.15) : .clear, in: Capsule())
-        .overlay { if focused { Capsule().strokeBorder(.white.opacity(0.6), lineWidth: dp(2)) } }
     }
 }
 

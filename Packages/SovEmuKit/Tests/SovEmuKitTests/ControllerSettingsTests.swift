@@ -101,6 +101,18 @@ struct ControllerSettingsTests {
         #expect(changed == 3)
     }
 
+    /// In a game, choosing another system on the Controllers page only shows its mappings: the
+    /// game is told (and reads its own mappings again) on a save or reset, never on a choice.
+    @Test func choosingAnotherSystemDoesNotTellTheGame() async {
+        let api = FakeMappings()
+        var changed = 0
+        let model = ControllerSettingsModel(service: api) { changed += 1 }
+        await model.select("md")
+        await model.select("snes")
+        #expect(model.state.system == "snes")
+        #expect(changed == 0)
+    }
+
     @Test func nothingIsSavedBeforeASystemHasLoaded() async throws {
         let api = FakeMappings()
         let model = ControllerSettingsModel(service: api)

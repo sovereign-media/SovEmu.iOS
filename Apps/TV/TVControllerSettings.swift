@@ -1,9 +1,10 @@
 // The account menu's *Controllers*: the controller settings outside a game, as SovEmu.Android's
 // `Route.Controllers` (SharedRoutes.kt, over `ControllerSettings` in Controllers.kt and
-// `ControllerSettingsViewModel`): the same pages as the in-game menu's Controllers
-// (`TVControllerList`, `TVDevicePage`), on the surface, opened on the system last chosen, with a
-// *System* row on a device's page to choose another (or all systems). Players chosen here hold in
-// the next game: the controllers are the app's (`RootView`'s), as Android's are the activity's.
+// `ControllerSettingsViewModel`): the same pages and the same `ControllerSettingsModel` as the
+// in-game menu's Controllers (`TVControllerList`, `TVDevicePage`), on the surface, opened on the
+// system last chosen, with a *System* field on a device's page to choose another (or all
+// systems). Players chosen here hold in the next game: the controllers are the app's
+// (`RootView`'s), as Android's are the activity's.
 import SovEmuKit
 import SwiftUI
 
@@ -64,44 +65,21 @@ struct TVControllerSettings: View {
     private func run() async {
         let offered = controllerSystems(systems, current: nil)
         let menu = GameMenu(controller: controller)
+        // No game is playing: nothing to tell of a save or reset (the next game reads its own).
         let model = ControllerSettingsModel(service: api)
-        menu.api = api
         menu.controllersOnly = true
-        menu.systems = offered
-        menu.settings = model
-        model.onState = { [weak menu, controller] state in
-            guard let menu else { return }
-            menu.loading = state.loading
-            menu.loadError = state.error
-            menu.info = state.controls
-            if let mappings = state.mappings { controller.mappings = mappings }
-        }
-        menu.onSystem = { [weak menu, weak model] chosen in
-            settings.controllersSystem = chosen.id
-            guard let menu, let model else { return }
-            select(chosen, menu: menu, model: model)
-        }
+        menu.attach(model, systems: offered) { [settings] chosen in settings.controllersSystem = chosen }
         menu.open()
         menu.showControllers()
         self.menu = menu
         self.model = model
-        if let id = controllerSystemToOpen(offered: offered.map(\.id), lastChosen: settings.controllersSystem),
-           let first = offered.first(where: { $0.id == id }) {
-            select(first, menu: menu, model: model)
+        if let id = controllerSystemToOpen(offered: offered.map(\.id), lastChosen: settings.controllersSystem) {
+            menu.select(id)
         }
         while !Task.isCancelled {
             menu.poll(main: [], close: onClose)
             try? await Task.sleep(for: .milliseconds(16))
         }
-    }
-
-    /// Shows `system`'s mappings, loading them in place.
-    private func select(_ system: SystemSummary, menu: GameMenu, model: ControllerSettingsModel) {
-        menu.system = (system.id, system.short)
-        menu.info = nil
-        menu.loading = true
-        menu.loadError = nil
-        Task { await model.select(system.id) }
     }
 
     /// An action from the remote, a moment later: a controller raises the same commands, and
