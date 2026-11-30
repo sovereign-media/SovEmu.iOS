@@ -23,7 +23,6 @@ struct AccountView: View {
                 } label: {
                     Label("Screensaver", systemImage: "play.rectangle")
                 }
-                Toggle(isOn: $settings.scanlines) { Label("Scan lines", systemImage: "line.3.horizontal") }
                 NavigationLink {
                     DisplayFiltersView()
                 } label: {

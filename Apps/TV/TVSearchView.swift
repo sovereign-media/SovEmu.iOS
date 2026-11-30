@@ -15,6 +15,10 @@ struct TVSearchView: View {
     @State private var query = ""
     @State private var results: Load<[Game]>?
     @Environment(\.brandLine) private var brandLine
+    @FocusState private var focus: LaunchFocus?
+    /// The field takes the focus once, as the section opens (Android's `initial`); coming back
+    /// from a result, the focus stays where tvOS restores it.
+    @State private var arrived = false
 
     var body: some View {
         ScrollView {
@@ -22,7 +26,8 @@ struct TVSearchView: View {
                 // The heading on the wordmark's line; the field under it.
                 Text("Search").font(.system(size: 30 * launchDp, weight: .bold)).foregroundStyle(.white)
                     .onBrandLine(brandLine, leading: 32 * launchDp, fallback: 40 * launchDp)
-                LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default)
+                LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default,
+                            focus: $focus, tag: .search)
                     .frame(maxWidth: 640 * launchDp)
                     .onChange(of: query) { _, typed in if typed.count > 100 { query = String(typed.prefix(100)) } }
                 Text(SearchView.summary(results) ?? " ")
@@ -50,9 +55,19 @@ struct TVSearchView: View {
         }
         .contentMargins(.horizontal, 32 * launchDp, for: .scrollContent)
         .scrollClipDisabled()
+        // As the system page's: the heading measures from the screen's top, where the wordmark is.
+        .ignoresSafeArea()
         // No fill of its own: the dock's frame draws the surface and the admin's background
         // behind every page, as Android TV's `NavFrame`.
         .toolbar(.hidden, for: .navigationBar)
         .task(id: query) { results = await SearchView.search(query, api: model.api) ?? results }
+        .task {
+            // Choosing Search in the dock lands in its field, as Android's: the dock still has
+            // the focus as the page appears.
+            guard !arrived else { return }
+            arrived = true
+            try? await Task.sleep(for: .milliseconds(150))
+            focus = .search
+        }
     }
 }

@@ -412,17 +412,17 @@ private struct FilterSheet: View {
                     }
                     if index.knowsPlayers {
                         section("Players") {
-                            TogglePill(on: filters.multiplayer, action: { filters.multiplayer.toggle() }) { Text("2 players or more") }
+                            TogglePill(on: filters.minPlayers != nil, action: { filters.minPlayers = filters.minPlayers == nil ? 2 : nil }) { Text("2 players or more") }
                         }
                     }
                     if !genres.isEmpty {
                         section("Genre") {
-                            ForEach(genres, id: \.genre) { entry in
-                                let isOn = filters.genres.contains(entry.genre)
+                            ForEach(genres, id: \.value) { entry in
+                                let isOn = filters.genres.contains(entry.value)
                                 TogglePill(on: isOn, action: {
-                                    if isOn { filters.genres.remove(entry.genre) } else { filters.genres.insert(entry.genre) }
+                                    if isOn { filters.genres.remove(entry.value) } else { filters.genres.insert(entry.value) }
                                 }) {
-                                    Text(entry.genre)
+                                    Text(entry.value)
                                     Text("\(entry.count)").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                                 }
                             }

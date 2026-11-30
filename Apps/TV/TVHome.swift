@@ -43,6 +43,8 @@ private struct TVHomeContent: View {
     /// What opened the details panel, for the focus to go back to when it closes.
     @State private var openedFrom: String?
     @FocusState private var focus: String?
+    /// How far the page has scrolled: the hero's copy fades with it.
+    @State private var scrolled: CGFloat = 0
 
     var body: some View {
         let systems = library.systemList.filter { $0.gameCount > 0 }
@@ -53,6 +55,7 @@ private struct TVHomeContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     TVHero(games: feed.featured, index: heroIndex, empty: systems.isEmpty, focused: heroFocused,
+                           copyOpacity: heroCopyOpacity(scrolled),
                            focus: $focus) { game, cell in openDetails(game, from: cell) }
                         .id(heroTop)
                     VStack(alignment: .leading, spacing: 40 * dp) {
@@ -81,6 +84,9 @@ private struct TVHomeContent: View {
             }
             .scrollClipDisabled()
             .ignoresSafeArea()
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                scrolled = y
+            }
             .onChange(of: focus) { _, now in
                 guard let now, now.hasPrefix("hero:"), let i = Int(now.dropFirst(5)) else { return }
                 // Arriving on a ticker cell shows its game.
@@ -198,6 +204,10 @@ extension View {
 /// changes game, Select opens the game's details, and *Press OK for details* shows over it while
 /// it has the focus. The ends are ends: nothing wraps round, and Left off the first cell leaves
 /// for the dock. The band is entered on the game showing, never the nearest cell.
+/// The hero copy's opacity for a page scrolled `y` points: whole at the top, gone at 160 dp, as
+/// Android's `fadesWithScroll`.
+private func heroCopyOpacity(_ y: CGFloat) -> Double { Double(min(1, max(0, 1 - y / (160 * dp)))) }
+
 private struct TVHero: View {
     @Environment(Library.self) private var library
     @Environment(\.focusDock) private var focusDock
@@ -206,6 +216,9 @@ private struct TVHero: View {
     let empty: Bool
     /// A ticker cell has the focus.
     let focused: Bool
+    /// The copy's opacity: it fades as the page scrolls, so it is gone before it slides under
+    /// the wordmark, as Android's (`fadesWithScroll`).
+    let copyOpacity: Double
     var focus: FocusState<String?>.Binding
     /// Opens a game's details; the key is the ticker cell the focus goes back to.
     let onDetails: (Game, String) -> Void
@@ -231,7 +244,7 @@ private struct TVHero: View {
             ZStack(alignment: .topLeading) {
                 // Under the dock: the page starts after it, the band's artwork does not.
                 TVHeroBackdrop(game: game, system: system).padding(.leading, -64 * dp)
-                copy(game, system)
+                copy(game, system).opacity(copyOpacity)
                 ticker(current)
             }
             .frame(maxWidth: .infinity).frame(height: heroHeight)

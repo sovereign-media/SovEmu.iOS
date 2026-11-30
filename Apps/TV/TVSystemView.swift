@@ -108,6 +108,14 @@ struct TVSystemView: View {
                 .scrollClipDisabled()
                 .ignoresSafeArea()
                 .defaultFocus($focus, shown.first.map { .game($0.id) })
+                .task(id: shown.first?.id) {
+                    // Arriving from the dock's Systems menu, the focus is still in the dock, where
+                    // `defaultFocus` never reaches: put it on the first game, as Android does.
+                    // Opened on a game, its panel has the focus instead.
+                    guard openFirst == nil, focus == nil, let first = shown.first else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    if focus == nil { focus = .game(first.id) }
+                }
                 .onChange(of: scrollTarget) { _, target in
                     guard let target else { return }
                     proxy.scrollTo(target, anchor: .top)
@@ -125,7 +133,8 @@ struct TVSystemView: View {
                 scrim(0.6)
                 TVFilterDrawer(index: index, query: $query, filters: $filters) {
                     filtersOpen = false
-                    refocus(.filters)
+                    // Back to the card it came from, as Android's (the chip only with no card yet).
+                    refocus(lastGame.map { .game($0) } ?? .filters)
                 }
                 .transition(.move(edge: .trailing))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -137,7 +146,7 @@ struct TVSystemView: View {
                             onCommit: { commitJump(shown, stops[at]) },
                             onCancel: {
                                 jump = nil
-                                refocus(.jump)
+                                refocus(lastGame.map { .game($0) } ?? .jump)
                             })
             }
         }

@@ -4,7 +4,7 @@ import Foundation
 // src/lib/games.ts and SovEmu.Android's GameList.kt, so the screen only draws what these return.
 
 public enum GameSort: String, CaseIterable, Sendable, Identifiable {
-    case title, recent, year, plays
+    case title, recent, year, plays, rating, age
 
     public var id: String { rawValue }
 
@@ -14,6 +14,8 @@ public enum GameSort: String, CaseIterable, Sendable, Identifiable {
         case .recent: "Recently played"
         case .year: "Release year"
         case .plays: "Most played"
+        case .rating: "Highest rated"
+        case .age: "Age rating"
         }
     }
 }
@@ -24,22 +26,91 @@ public enum PlayedFilter: String, Sendable {
 
 public struct GameFilters: Sendable, Equatable {
     public var played: PlayedFilter?
-    /// Only games for at least two players.
-    public var multiplayer: Bool
-    /// Only games in any of these genres.
-    public var genres: Set<String>
     /// Only this user's favourites.
     public var favourites: Bool
+    /// Only games for at least this many players.
+    public var minPlayers: Int?
+    /// Only games rated at least this many stars out of 5.
+    public var minStars: Double?
+    /// Only games with any of these ESRB ratings.
+    public var esrb: Set<EsrbRating>
+    /// Only games in any of these genres.
+    public var genres: Set<String>
+    /// Only games with any of these play modes ("Co-op" …).
+    public var modes: Set<String>
+    /// Only games in any of these series ("Castlevania" …).
+    public var series: Set<String>
+    /// Only games with any of these themes ("Horror" …).
+    public var themes: Set<String>
 
-    public init(played: PlayedFilter? = nil, multiplayer: Bool = false, genres: Set<String> = [], favourites: Bool = false) {
-        (self.played, self.multiplayer, self.genres, self.favourites) = (played, multiplayer, genres, favourites)
+    public init(
+        played: PlayedFilter? = nil, favourites: Bool = false, minPlayers: Int? = nil, minStars: Double? = nil,
+        esrb: Set<EsrbRating> = [], genres: Set<String> = [], modes: Set<String> = [], series: Set<String> = [],
+        themes: Set<String> = []
+    ) {
+        (self.played, self.favourites, self.minPlayers, self.minStars) = (played, favourites, minPlayers, minStars)
+        (self.esrb, self.genres, self.modes, self.series, self.themes) = (esrb, genres, modes, series, themes)
     }
 
-    /// How many filters are on, for the Filters chip.
+    /// How many filters are on, for the Filters chip: one per choice, one per value picked.
     public var count: Int {
-        (played != nil ? 1 : 0) + (multiplayer ? 1 : 0) + (favourites ? 1 : 0) + genres.count
+        (played != nil ? 1 : 0) + (favourites ? 1 : 0) + (minPlayers != nil ? 1 : 0) + (minStars != nil ? 1 : 0)
+            + esrb.count + ListFilter.allCases.reduce(0) { $0 + $1.selected(self).count }
     }
 }
+
+/// The filters that pick any number of a game's values, each with its own list of them, as the
+/// web's `LIST_FILTERS` and SovEmu.Android's `ListFilter`.
+public enum ListFilter: CaseIterable, Sendable, Hashable {
+    case genres, modes, series, themes
+
+    public var label: String {
+        switch self {
+        case .genres: "Genre"
+        case .modes: "Play modes"
+        case .series: "Series"
+        case .themes: "Themes"
+        }
+    }
+
+    /// The values picked for this filter.
+    public func selected(_ f: GameFilters) -> Set<String> {
+        switch self {
+        case .genres: f.genres
+        case .modes: f.modes
+        case .series: f.series
+        case .themes: f.themes
+        }
+    }
+
+    /// `f` with this filter's values set to `values`.
+    public func with(_ f: GameFilters, _ values: Set<String>) -> GameFilters {
+        var next = f
+        switch self {
+        case .genres: next.genres = values
+        case .modes: next.modes = values
+        case .series: next.series = values
+        case .themes: next.themes = values
+        }
+        return next
+    }
+
+    /// A game's values for this filter.
+    public func values(_ g: Game) -> [String] {
+        switch self {
+        case .genres: genresOf(g.genre)
+        case .modes: g.modes
+        case .series: g.series
+        case .themes: g.themes
+        }
+    }
+}
+
+/// The ESRB ratings from the youngest audience to the oldest, as the age sort and its filter list
+/// them.
+public let esrbOrder: [EsrbRating] = [
+    .earlyChildhood, .everyone, .everyone10Plus, .teen, .mature, .adultsOnly, .ratingPending,
+]
 
 /// A game's genres: the metadata lists them comma-separated ("Platform, Action").
 public func genresOf(_ genre: String?) -> [String] {
@@ -66,40 +137,62 @@ public func letterOf(_ title: String) -> String {
     return c
 }
 
-/// One system's games, indexed once: each game's folded search text, genres, players, year and
-/// letter are worked out here rather than on every keystroke or sort.
+/// One system's games, indexed once: each game's folded search text, list values, players, year
+/// and age rating are worked out here rather than on every keystroke or sort.
 public struct GameIndex: Sendable {
     private struct Entry: Sendable {
         let game: Game
         let text: String
-        let genres: [String]
+        let values: [ListFilter: [String]]
         let players: Int?
         let year: Int
         let played: Int64
+        let age: Int
     }
 
     public let games: [Game]
     private let entries: [Entry]
 
-    /// Every genre with its count, most common first: empty until game information is fetched.
-    public let genreCounts: [(genre: String, count: Int)]
+    /// Each `ListFilter`'s values with their counts, most common first: empty until game
+    /// information is fetched.
+    public let valueCounts: [ListFilter: [(value: String, count: Int)]]
+    /// The ESRB ratings the games have, youngest audience first, with how many have each.
+    public let esrbCounts: [(rating: EsrbRating, count: Int)]
     /// Whether any game says how many players it takes, so the players filter can do something.
     public let knowsPlayers: Bool
+    /// Whether any game has a rating, so the minimum-rating filter can do something.
+    public let knowsRatings: Bool
+
+    /// Every genre with its count, most common first.
+    public var genreCounts: [(value: String, count: Int)] { valueCounts[.genres] ?? [] }
 
     public init(_ games: [Game]) {
         self.games = games
         // In title order, worked out once (collation is the slow part): every other sort is
         // stable, so its ties stay in title order too.
         entries = games.map { g in
-            let words = [g.title, g.fileTitle, g.genre, g.developer, g.publisher].compactMap { $0 } + g.tags
+            let words = [g.title, g.fileTitle, g.genre, g.developer, g.publisher].compactMap { $0 } + g.tags + g.series
+                + g.themes
             return Entry(
-                game: g, text: fold(words.joined(separator: " ")), genres: genresOf(g.genre), players: maxPlayers(g.players),
-                year: Int(g.year ?? "") ?? 0, played: GameIndex.playedAt(g.lastPlayedAt))
+                game: g, text: fold(words.joined(separator: " ")),
+                values: Dictionary(uniqueKeysWithValues: ListFilter.allCases.map { ($0, $0.values(g)) }),
+                players: maxPlayers(g.players), year: Int(g.year ?? "") ?? 0, played: GameIndex.playedAt(g.lastPlayedAt),
+                age: g.esrb.flatMap { esrbOrder.firstIndex(of: $0) } ?? esrbOrder.count)
         }.sorted { GameIndex.titleOrder($0.game.title, $1.game.title) < 0 }
-        var counts: [String: Int] = [:]
-        for genre in entries.flatMap(\.genres) { counts[genre, default: 0] += 1 }
-        genreCounts = counts.map { ($0.key, $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.genre < $1.genre }
+        var lists: [ListFilter: [(value: String, count: Int)]] = [:]
+        for filter in ListFilter.allCases {
+            var counts: [String: Int] = [:]
+            for value in entries.flatMap({ $0.values[filter] ?? [] }) { counts[value, default: 0] += 1 }
+            lists[filter] = counts.map { ($0.key, $0.value) }
+                .sorted { $0.count != $1.count ? $0.count > $1.count : $0.value < $1.value }
+        }
+        valueCounts = lists
+        var ratings: [EsrbRating: Int] = [:]
+        for rating in games.compactMap(\.esrb) { ratings[rating, default: 0] += 1 }
+        esrbCounts = ratings.map { ($0.key, $0.value) }
+            .sorted { (esrbOrder.firstIndex(of: $0.rating) ?? esrbOrder.count) < (esrbOrder.firstIndex(of: $1.rating) ?? esrbOrder.count) }
         knowsPlayers = entries.contains { $0.players != nil }
+        knowsRatings = games.contains { $0.rating != nil }
     }
 
     /// The games matching every word of `query` and every filter, sorted by `sort` (ties by title).
@@ -108,9 +201,14 @@ public struct GameIndex: Sendable {
         let kept = entries.filter { e in
             if filters.played == .played && e.game.playCount == 0 { return false }
             if filters.played == .unplayed && e.game.playCount > 0 { return false }
-            if filters.multiplayer && (e.players ?? 1) < 2 { return false }
             if filters.favourites && !e.game.favourite { return false }
-            if !filters.genres.isEmpty && !filters.genres.contains(where: e.genres.contains) { return false }
+            if let least = filters.minPlayers, (e.players ?? 1) < least { return false }
+            if let stars = filters.minStars, (e.game.rating ?? -1) * 5 < stars - 0.001 { return false }
+            if !filters.esrb.isEmpty && !(e.game.esrb.map(filters.esrb.contains) ?? false) { return false }
+            for filter in ListFilter.allCases {
+                let picked = filter.selected(filters)
+                if !picked.isEmpty && !(e.values[filter] ?? []).contains(where: picked.contains) { return false }
+            }
             return words.allSatisfy { e.text.contains($0) }
         }
         // Swift's sort is not stable: the position breaks ties, keeping title order.
@@ -125,6 +223,13 @@ public struct GameIndex: Sendable {
             return x == y ? nil : x < y
         }
         case .plays: stable { $0.game.playCount == $1.game.playCount ? nil : $0.game.playCount > $1.game.playCount }
+        case .rating: stable { a, b in
+            // Unrated games last.
+            let (x, y) = (a.game.rating ?? -1, b.game.rating ?? -1)
+            return x == y ? nil : x > y
+        }
+        // Unrated games (and a rating a newer server adds) last.
+        case .age: stable { $0.age == $1.age ? nil : $0.age < $1.age }
         }
         return sorted.map(\.game)
     }

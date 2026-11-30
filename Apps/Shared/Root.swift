@@ -16,6 +16,9 @@ struct RootView: View {
     @State private var music = MenuMusic()
     /// The track that started last, for the toast: `key` new for each start.
     @State private var nowPlaying: (key: Int, track: MenuTrack)?
+    /// The controllers, for every game and for the account menu's *Controllers*: one for the
+    /// app's life, as SovEmu.Android's activity's, so a player chosen there holds in the games.
+    @State private var controller = Controller()
 
     var body: some View {
         ZStack {
@@ -26,9 +29,11 @@ struct RootView: View {
             } else {
                 MainView()
                     .environment(\.playGame, PlayAction { system, game, start in playing = PlayRequest(system: system, game: game, start: start) })
+                    .environment(\.controller, controller)
             }
-            // A CRT look over the menus; never over a game, whose stream is the console's own picture.
-            if settings.scanlines && playing == nil { Scanlines() }
+            // A CRT look over the menus, always, as on Android (which has no setting for it); never
+            // over a game, whose stream is the console's own picture.
+            if playing == nil { Scanlines() }
             if screensaver && model.signedIn && playing == nil {
                 ScreensaverView {
                     screensaver = false
@@ -51,7 +56,7 @@ struct RootView: View {
         // not observed).
         .environment(\.api, model.api)
         .fullScreenCover(item: $playing) { request in
-            PlayerView(system: request.system, game: request.game, start: request.start) {
+            PlayerView(system: request.system, game: request.game, start: request.start, controller: controller) {
                 playing = nil
             }
             .onDisappear { library.played(request.system.id) }
