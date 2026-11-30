@@ -1,15 +1,17 @@
-// *Identify* for one controller, as SovEmu.Android's `Controller.identify`
-// (common/stream/Controller.kt); the logic is SovEmuKit's `Identify`. The web client has none.
+// *Identify* and *Check latency* for one controller, as SovEmu.Android's `Controller.identify`,
+// `hasAnalog` and `startLatencyCheck` (common/stream/Controller.kt); the logic is SovEmuKit's
+// `Identify` and `LatencyCheck`. The web client has neither.
 import CoreHaptics
 import GameController
 import SovEmuKit
 
-/// Rumbles and blinks a controller, through GameController.
+/// Rumbles and blinks a controller, and times how often it reports, through GameController.
 @MainActor
 final class ControllerProbe {
     /// The haptic engines playing an *Identify*, kept until they finish (an engine let go stops).
     private var engines: [ObjectIdentifier: CHHapticEngine] = [:]
     private var blinking: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private var latency: LatencyRun?
 
     // MARK: Identify
 
@@ -73,16 +75,97 @@ final class ControllerProbe {
         return true
     }
 
-    /// Stops everything this started (the page closing): any light still blinking.
+    // MARK: Check latency
+
+    /// Whether the controller has an analog stick or trigger: only those report continuously while
+    /// moved, which `startLatencyCheck` times.
+    func hasAnalog(_ key: Controller.DeviceKey) -> Bool {
+        guard case .pad(let id) = key, let pad = Self.controller(id) else { return false }
+        let profile = pad.physicalInputProfile
+        return profile.dpads[GCInputLeftThumbstick] != nil || profile.dpads[GCInputRightThumbstick] != nil
+            || profile.buttons[GCInputLeftTrigger]?.isAnalog == true || profile.buttons[GCInputRightTrigger]?.isAnalog == true
+    }
+
+    /// Whether a check is running.
+    var checking: Controller.DeviceKey? { latency?.key }
+
+    /// Times how often the controller reports while its stick or a trigger is moved
+    /// (`LatencyCheck`), from each report's GameController timestamp: until 3 s after the first,
+    /// or 10 s without one. `onDone` runs on the main actor, with nil when there was too little
+    /// movement to tell. One check at a time: another start replaces it.
+    func startLatencyCheck(_ key: Controller.DeviceKey, onDone: @escaping @MainActor (LatencyCheck.Result?) -> Void) {
+        cancelLatencyCheck()
+        guard case .pad(let id) = key, let pad = Self.controller(id)?.extendedGamepad else { return }
+        let feed = LatencyFeed()
+        // The handler in place (the input pump's, during a game) keeps running alongside.
+        let previous = pad.valueChangedHandler
+        pad.valueChangedHandler = { profile, element in
+            previous?(profile, element)
+            guard Self.isAnalog(element, of: profile) else { return }
+            let at = profile.lastEventTimestamp
+            let now = ProcessInfo.processInfo.systemUptime
+            feed.add(Int64(at * 1000), ageMs: Int64(((now - at) * 1000).rounded()))
+        }
+        let begun = Self.nowMs()
+        let ticker = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100)) // Cancelled: the loop ends.
+                guard !Task.isCancelled else { return }
+                let check = feed.check
+                if check.over(nowMs: Self.nowMs(), begunMs: begun) {
+                    self?.cancelLatencyCheck()
+                    onDone(check.result())
+                    return
+                }
+            }
+        }
+        latency = LatencyRun(key: key, pad: pad, previous: previous, ticker: ticker)
+    }
+
+    /// Stops a check (Back while it runs, or the page closing), giving the controller its handler
+    /// back.
+    func cancelLatencyCheck() {
+        guard let run = latency else { return }
+        latency = nil
+        run.ticker.cancel()
+        run.pad.valueChangedHandler = run.previous
+    }
+
+    /// Stops everything this started (the page closing): a check, and any light still blinking.
     func stop() {
+        cancelLatencyCheck()
         blinking.values.forEach { $0.cancel() }
         blinking = [:]
     }
 
     // MARK: Helpers
 
+    private struct LatencyRun {
+        let key: Controller.DeviceKey
+        let pad: GCExtendedGamepad
+        let previous: GCExtendedGamepadValueChangedHandler?
+        let ticker: Task<Void, Never>
+    }
+
+    /// The reports, fed on GameController's handler queue and read on the main actor.
+    private final class LatencyFeed: @unchecked Sendable {
+        // Safe: `value` is only touched under `lock` (the handler queue writes, the main actor reads).
+        private let lock = NSLock()
+        private var value = LatencyCheck()
+
+        func add(_ ms: Int64, ageMs: Int64) { lock.withLock { value.add(ms, ageMs: ageMs) } }
+        var check: LatencyCheck { lock.withLock { value } }
+    }
+
+    /// A stick or an analog trigger (or one of a stick's axes): what moves on every report.
+    private nonisolated static func isAnalog(_ element: GCControllerElement, of pad: GCExtendedGamepad) -> Bool {
+        let analog: [GCControllerElement] = [pad.leftThumbstick, pad.rightThumbstick, pad.leftTrigger, pad.rightTrigger]
+        return analog.contains { $0 === element || $0 === element.collection }
+    }
+
     private static func controller(_ id: ObjectIdentifier) -> GCController? {
         GCController.controllers().first { ObjectIdentifier($0) == id }
     }
 
+    private nonisolated static func nowMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 }

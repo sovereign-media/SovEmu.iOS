@@ -117,8 +117,12 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   the lowest free player, a disconnected one frees it). The keyboard and the touch controls are
   player 1. On the Apple TV each controller's card on the Controllers page has **Identify**, as
   on Android: it rumbles (GameController's haptics) and blinks its light bar and player lights,
-  once for each player number; a controller that can do neither says so. A card names the
-  controller's kind but not how it is connected, which tvOS doesn't say.
+  once for each player number; a controller that can do neither says so. **Check latency**
+  times how often the controller reports while its stick or a trigger moves (each report's
+  GameController timestamp; Android's `LatencyCheck`, its thresholds and its words), says Good,
+  OK or Slow with the longest gap, and says what the numbers can't see; one with no analog stick
+  or trigger says it can't be checked, and Back cancels. A card names the controller's kind but
+  not how it is connected, which tvOS doesn't say.
 - **Remapping:** in-game menu → Controllers (or, on the Apple TV, the account menu's), one page
   for both, as SovEmu.Android's `ControllerSettings`. Change a device's player (for this
   session), or remap it, through its *System* choice, for **a system** (its buttons by the

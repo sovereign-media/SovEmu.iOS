@@ -97,12 +97,53 @@ struct TVControllerList: View {
                 ForEach(0..<WireProtocol.maxPorts, id: \.self) { port in
                     PlayerToggle(number: port + 1, on: device.port == port, focused: focusedId == "port:\(key):\(port)")
                 }
+                if pad {
+                    Spacer(minLength: 0)
+                    TVButtonLabel(title: "Check latency", symbol: "speedometer", variant: .glass,
+                                  focused: focusedId == "latency:\(key)", large: false, wide: false)
+                }
             }
+            if let check = menu.checks[key] { LatencyPanel(state: check) }
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
         .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(.white.opacity(0.08), lineWidth: dp(1)))
+    }
+}
+
+/// *Check latency*'s instruction or result, always with what the numbers can and can't say, as
+/// Android's `LatencyPanel`.
+private struct LatencyPanel: View {
+    let state: GameMenu.LatencyState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: dp(6)) {
+            switch state {
+            case .measuring:
+                Text(LatencyCheck.instruction).font(.system(size: dp(14))).foregroundStyle(.white)
+            case .noAnalog:
+                Text(LatencyCheck.noAnalog).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+            case .done(nil):
+                Text(LatencyCheck.tooFew).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+            case .done(let result?):
+                Text(result.summary).font(.system(size: dp(14), weight: .semibold)).lineSpacing(dp(5))
+                    .foregroundStyle(colour(result.verdict))
+                Text(result.detail).font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+            }
+            if state != .noAnalog {
+                Text(LatencyCheck.help).font(.system(size: dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func colour(_ verdict: LatencyCheck.Verdict) -> Color {
+        switch verdict {
+        case .good: .white
+        case .ok: Sov.slate300
+        case .slow: Sov.amber200
+        }
     }
 }
 

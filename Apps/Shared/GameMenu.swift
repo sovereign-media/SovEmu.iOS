@@ -117,10 +117,23 @@ final class GameMenu {
     @ObservationIgnored var liveSystem: String?
     /// A rebinding shown before its save has been read back (Android's page keeps its `mapping`).
     @ObservationIgnored private var edited: Mappings?
-    /// *Identify* on the Controllers page.
+    /// *Identify* and *Check latency* on the Controllers page.
     @ObservationIgnored let probe = ControllerProbe()
     /// Controllers *Identify* could neither rumble nor light up on this device: each says why.
     private(set) var cannotIdentify: Set<Controller.DeviceKey> = []
+    /// Each controller's *Check latency*, while it runs and once it has said (Android's `checks`).
+    private(set) var checks: [Controller.DeviceKey: LatencyState] = [:]
+
+    /// Where one controller's *Check latency* is, as Android's `LatencyUi`.
+    enum LatencyState: Equatable {
+        case measuring
+        case noAnalog
+        /// Finished: nil when there was too little movement to time.
+        case done(LatencyCheck.Result?)
+    }
+
+    /// The controller whose check is running.
+    var checking: Controller.DeviceKey? { checks.first { $0.value == .measuring }?.key }
     /// The chosen system's mappings and controls are loading: Buttons waits, and the device page
     /// says so.
     var loading = false
@@ -177,6 +190,7 @@ final class GameMenu {
 
     func markClosed() {
         closedAt = Date()
+        cancelLatencyCheck()
         probe.stop()
     }
 
@@ -186,6 +200,13 @@ final class GameMenu {
     }
 
     private func show(_ next: Page) {
+        // Leaving the Controllers page stops a check and forgets what its cards said, as
+        // Android's `DeviceList` going away.
+        if next != page {
+            cancelLatencyCheck()
+            checks = [:]
+            cannotIdentify = []
+        }
         page = next
         note = nil
         choicesFocus = nil
@@ -208,7 +229,8 @@ final class GameMenu {
 
     #if os(tvOS)
     /// The TV's Controllers page, as Android's `DeviceList`: each device's card in two lines, its
-    /// Identify (not the keyboard's) and Buttons, then its players, and Done under them all.
+    /// Identify (not the keyboard's) and Buttons, then its players and Check latency (not the
+    /// keyboard's), and Done under them all.
     private func controllerCards(close: @escaping () -> Void) -> [MenuItem] {
         var rows: [MenuItem] = []
         for (i, device) in devices.enumerated() {
@@ -226,6 +248,11 @@ final class GameMenu {
                 rows.append(MenuItem(id: "port:\(key):\(port)", title: "\(port + 1)", action: { [weak self] in
                     self?.move(device, by: port - device.port)
                 }, line: bottom, x: 0.2 + Double(port) * 0.08))
+            }
+            if pad {
+                rows.append(MenuItem(id: "latency:\(key)", title: "Check latency", action: { [weak self] in
+                    self?.checkLatency(device)
+                }, line: bottom, x: 1))
             }
         }
         rows.append(MenuItem(id: "back", title: "Done", action: { [weak self] in
@@ -397,6 +424,25 @@ final class GameMenu {
         }
     }
 
+    /// *Check latency*, as Android's: a controller with no analog stick or trigger says it can't
+    /// be checked; otherwise its reports are timed (one controller at a time), and the result
+    /// shown on its card.
+    private func checkLatency(_ device: Controller.Device) {
+        let key = device.key
+        if !probe.hasAnalog(key) {
+            checks[key] = .noAnalog
+        } else if checking == nil {
+            checks[key] = .measuring
+            probe.startLatencyCheck(key) { [weak self] result in self?.checks[key] = .done(result) }
+        }
+    }
+
+    /// Stops a running check and forgets it (Back while it runs, or leaving the page).
+    private func cancelLatencyCheck() {
+        probe.cancelLatencyCheck()
+        if let checking { checks[checking] = nil }
+    }
+
     private func move(_ device: Controller.Device, by delta: Int) {
         let port = (device.port + delta + WireProtocol.maxPorts) % WireProtocol.maxPorts
         controller.setPort(device.key, port)
@@ -548,6 +594,9 @@ final class GameMenu {
             let before = page
             for input in pressed.sorted() {
                 guard let action = MenuAction.of(input) else { continue }
+                // The controller being checked is moving its stick for the check: only its Back
+                // reaches the page (Android gives the check its motion events alone).
+                if key == checking, action != .back { continue }
                 let echo = isEcho(action, polled: true)
                 inputTrace("poll: \(input) -> \(action)\(echo ? " (echo, dropped)" : "")")
                 if echo { continue }
@@ -589,6 +638,11 @@ final class GameMenu {
     private func perform(_ action: MenuAction, _ rows: [MenuItem], close: () -> Void) {
         if let choicesFocus {
             performChoices(action, at: choicesFocus)
+            return
+        }
+        // Back while a check runs cancels it, as Android's `BackHandler`.
+        if action == .back, checking != nil {
+            cancelLatencyCheck()
             return
         }
         guard !rows.isEmpty else {
