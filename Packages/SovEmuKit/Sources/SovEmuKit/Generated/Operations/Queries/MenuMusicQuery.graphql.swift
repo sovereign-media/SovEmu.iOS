@@ -49,12 +49,13 @@ extension SovEmuGraphQL {
           MenuMusicQuery.Data.MenuMusic.self
         ] }
 
-        /// Its id in URLs, from its file's name: `007`, `green-hill-zone-masato-nakamura`.
+        /// Its id in URLs, from its file's name: `guitar-skanks-sovemu`, `green-hill-zone-masato-nakamura`.
         var id: String { __data["id"] }
         /// The track (MP3 or M4A): a URL signed for this user, served with range requests.
         var url: String { __data["url"] }
         /// From the file's name: "Green Hill Zone" from `Green Hill Zone(Masato Nakamura).mp3`,
-        /// underscores read as spaces; "Title theme" from `title-theme.mp3`.
+        /// underscores read as spaces. Without the brackets, the name as it is: `title-theme.mp3`
+        /// is "title-theme".
         var title: String { __data["title"] }
         /// From the file's name, in brackets at its end: "Masato Nakamura". Null without one.
         var artist: String? { __data["artist"] }
