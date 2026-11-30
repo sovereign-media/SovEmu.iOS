@@ -8,12 +8,10 @@ import SwiftUI
 /// Opened on a game from another screen (`openFirst`: Home, Search), closing that game's panel
 /// goes back there rather than to this grid: the panel was what was asked for.
 struct SystemView: View {
-    @Environment(AppModel.self) private var model
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var size
-    @Environment(\.playGame) private var play
     let system: SystemSummary
     let openFirst: Int64?
 
@@ -21,11 +19,7 @@ struct SystemView: View {
     @State private var filters = GameFilters()
     @State private var filtersOpen = false
     @State private var jumpOpen = false
-    @State private var collectionsOpen = false
     @State private var openId: Int64?
-    @State private var notice: String?
-    @State private var slots: [SaveSlot] = []
-    @State private var patches: [GamePatch] = []
     @State private var scrollTarget: Int64?
 
     var body: some View {
@@ -50,42 +44,10 @@ struct SystemView: View {
         .onAppear { if openId == nil, let openFirst { openId = openFirst } }
         .sidePanel(isPresented: Binding(get: { openId != nil }, set: { if !$0 { closePanel() } })) {
             if let index = load.value, let game = index.games.first(where: { $0.id == openId }) {
-                GamePanel(
-                    game: game, system: system, slots: slots, patches: patches, notice: notice,
-                    onPlay: { start in play(system, game, start) },
-                    onFavourite: {
-                        Task { notice = await library.setFavourite(game, !game.favourite).map { "Could not change favourites: \($0)" } }
-                    },
-                    onCollections: { collectionsOpen = true },
-                    onPatch: { patch in
-                        Task { notice = await library.setPatch(game, patch).map { "Could not change the patch: \($0)" } }
-                    },
-                    onClose: closePanel)
-                    .sheet(isPresented: $collectionsOpen) {
-                        CollectionsSheet(game: game).presentationDetents([.medium, .large])
-                    }
+                GamePanelHost(game: game, system: system, onClose: closePanel)
             } else {
                 ProgressView()
             }
-        }
-        .task(id: openId) {
-            // The panel's patches, and its saves after a pause (moving quickly through games does
-            // not ask for each).
-            patches = []
-            slots = []
-            notice = nil
-            guard let id = openId, let api = model.api else { return }
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            async let p = try? api.patches(gameId: id)
-            async let s = try? api.saves(gameId: id)
-            patches = await p ?? []
-            slots = await s ?? []
-        }
-        .onChange(of: library.games(system.id).value?.games.first(where: { $0.id == openId })?.patch) {
-            // A patched game's saves are its own: they change with the patch.
-            guard let id = openId, let api = model.api else { return }
-            Task { slots = (try? await api.saves(gameId: id)) ?? [] }
         }
     }
 
@@ -142,20 +104,22 @@ struct SystemView: View {
         }
     }
 
-    /// The system, its count and the chips beside it.
+    /// The system's name in the middle of the space before the chips, and the count beside the
+    /// chips that change it; on a narrow screen the chips go under the name.
     private func header(shown: Int?, total: Int?, index: GameIndex?, jump: Bool = false) -> some View {
-        let title = HStack(spacing: 12) {
-            SystemBadge(short: system.short, colour: system.accent, large: true)
-            Text(system.name).font(.system(size: 30, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        let title = Text(system.name).font(.system(size: 30, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
+        let controls = HStack(spacing: 16) {
             if let total, let shown {
                 Text(shown == total ? "\(total) games" : "\(shown) of \(total)").font(.system(size: 14)).foregroundStyle(Sov.slate400)
+                    .fixedSize()
+                chips(filterCount: filterCount, jump: jump)
             }
         }
-        let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         return VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
-                HStack { title; Spacer(minLength: 16); if total != nil { chips(filterCount: filterCount, jump: jump) } }
-                VStack(alignment: .leading, spacing: 16) { title; if total != nil { chips(filterCount: filterCount, jump: jump) } }
+                HStack(spacing: 16) { title.frame(maxWidth: .infinity, alignment: .center); controls }
+                VStack(alignment: .leading, spacing: 16) { title; controls }
             }
             if system.biosMissing {
                 Label("BIOS missing: games will not start", systemImage: "cpu")

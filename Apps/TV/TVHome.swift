@@ -1,14 +1,20 @@
-// Home on a TV, as SovEmu.Android's TV app (`Home.kt`): a hero of featured games over their
-// artwork, moving on by itself, then rows of games to continue, favourites, systems, recently
-// added and top rated games and each collection. A "Continue playing" card opens a panel here;
-// any other game card opens the game's panel on its system's page; the hero's Play starts at
-// once. Sizes are Android's in dp, times `dp`.
+// Home on a TV, as SovEmu.Android's TV app (`Home.kt`): a hero of featured games (Sovereign's TV
+// hero, Sovereign.Android's `HeroCarousel`), then rows of games to continue, favourites, systems,
+// recently added and top rated games and each collection. A game opens its panel here, over Home:
+// from the hero's ticker, from any row's card, and from Game details on a "Continue playing" card,
+// which first opens a panel of where the player left off. A system card opens its page. Sizes
+// are Android's in dp, times `dp`.
 import SwiftUI
 import SovEmuKit
 
+/// The hero band's height: the first row sits on screen under it (Sovereign's 630 of 1080).
+private let heroHeight: CGFloat = 420 * dp
+
+/// The hero's place in the page, to scroll back to.
+private let heroTop = "hero"
+
 struct TVHomeView: View {
     @Environment(Library.self) private var library
-    @Binding var path: [Route]
 
     var body: some View {
         Group {
@@ -16,7 +22,7 @@ struct TVHomeView: View {
             case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
                 Text(message).foregroundStyle(Sov.red300).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .ready(let feed): TVHomeContent(feed: feed, path: $path)
+            case .ready(let feed): TVHomeContent(feed: feed)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -27,53 +33,78 @@ private struct TVHomeContent: View {
     @Environment(Library.self) private var library
     @Environment(\.playGame) private var play
     let feed: HomeFeed
-    @Binding var path: [Route]
+    /// The featured game showing: the band's copy and its artwork follow it.
+    @State private var heroIndex = 0
     /// The "Continue playing" game whose panel is open.
     @State private var resumeId: Int64?
-    /// The panel Game details closed, to open again on coming back to Home.
-    @State private var reopen: Int64?
+    /// The game whose details panel is open over Home, as it was when it opened (shown while
+    /// neither its system's list nor the feed has a newer copy).
+    @State private var opened: Game?
+    /// What opened the details panel, for the focus to go back to when it closes.
+    @State private var openedFrom: String?
     @FocusState private var focus: String?
 
     var body: some View {
         let systems = library.systemList.filter { $0.gameCount > 0 }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                TVHero(games: feed.featured, empty: systems.isEmpty, focus: $focus)
-                VStack(alignment: .leading, spacing: 40 * dp) {
-                    if !feed.recent.isEmpty {
-                        TVHomeRow(title: "Continue playing", symbol: "clock.arrow.circlepath") {
-                            ForEach(feed.recent) { g in
-                                TVGameCard(game: g, wide: true, focus: $focus, key: "recent:\(g.id)") { resumeId = g.id }
+        let heroFocused = focus?.hasPrefix("hero:") ?? false
+        let details = detailsGame
+        let held = heroFocused || details != nil || resumeId != nil
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TVHero(games: feed.featured, index: heroIndex, empty: systems.isEmpty, focused: heroFocused,
+                           focus: $focus) { game, cell in openDetails(game, from: cell) }
+                        .id(heroTop)
+                    VStack(alignment: .leading, spacing: 40 * dp) {
+                        if !feed.recent.isEmpty {
+                            TVHomeRow(title: "Continue playing", symbol: "clock.arrow.circlepath") {
+                                ForEach(feed.recent) { g in
+                                    TVGameCard(game: g, wide: true, focus: $focus, key: "recent:\(g.id)") { resumeId = g.id }
+                                }
                             }
                         }
-                    }
-                    games("Favourites", "heart", "favourite", feed.favourites)
-                    if !systems.isEmpty {
-                        TVHomeRow(title: "Systems", symbol: "gamecontroller") {
-                            ForEach(systems) { s in TVSystemCard(system: s, focus: $focus) }
+                        games("Favourites", "heart", "favourite", feed.favourites)
+                        if !systems.isEmpty {
+                            TVHomeRow(title: "Systems", symbol: "gamecontroller") {
+                                ForEach(systems) { s in TVSystemCard(system: s, focus: $focus) }
+                            }
+                        }
+                        games("Recently added", "sparkles", "added", feed.added)
+                        games("Top rated", "star", "rated", feed.topRated)
+                        ForEach(feed.collections.filter { !$0.games.isEmpty }) { c in
+                            games(c.name, "folder", "collection:\(c.id)", c.games)
                         }
                     }
-                    games("Recently added", "sparkles", "added", feed.added)
-                    games("Top rated", "star", "rated", feed.topRated)
-                    ForEach(feed.collections.filter { !$0.games.isEmpty }) { c in
-                        games(c.name, "folder", "collection:\(c.id)", c.games)
-                    }
+                    .padding(.top, 8 * dp)
                 }
-                .offset(y: -32 * dp)
+                .padding(.bottom, 112 * dp)
             }
-            .padding(.bottom, 112 * dp)
+            .scrollClipDisabled()
+            .ignoresSafeArea()
+            .onChange(of: focus) { _, now in
+                guard let now, now.hasPrefix("hero:"), let i = Int(now.dropFirst(5)) else { return }
+                // Arriving on a ticker cell shows its game.
+                heroIndex = i
+                // The hero is the top of the page: focusing it shows all of it, after tvOS's own
+                // scroll to the focus, which would leave the band's copy above the screen.
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(heroTop, anchor: .top) } }
+            }
         }
-        .scrollClipDisabled()
-        .ignoresSafeArea()
         .task {
-            // The hero's Play has the focus at first (the top card where there is no hero), as
-            // on SovEmu.Android's TV app; the dock opens only when it is gone to.
-            if focus == nil { focus = feed.featured.isEmpty ? feed.recent.first.map { "recent:\($0.id)" } : "hero" }
+            // The game showing on the hero's ticker has the focus at first (the top card where
+            // there is no hero), as on SovEmu.Android's TV app; the dock opens only when it is
+            // gone to.
+            if focus == nil {
+                focus = feed.featured.isEmpty ? feed.recent.first.map { "recent:\($0.id)" } : "hero:\(heroIndex)"
+            }
         }
-        .onAppear {
-            guard let id = reopen else { return }
-            reopen = nil
-            resumeId = id
+        .task(id: [heroIndex, feed.featured.count, held ? 1 : 0]) {
+            // Moving on by itself: never while held, and never past the last game.
+            guard let next = HeroCarousel.next(after: heroIndex, count: feed.featured.count, held: held) else { return }
+            // A cancelled sleep is a change of game or of focus: this task starts again for it.
+            try? await Task.sleep(for: HeroCarousel.advance)
+            guard !Task.isCancelled else { return }
+            heroIndex = next
         }
         .tvContinuePanel(
             game: resumeGame, system: resumeGame.flatMap { library.system($0.system) },
@@ -81,23 +112,53 @@ private struct TVHomeContent: View {
                 if let game = resumeGame, let system = library.system(game.system) { play(system, game, start) }
             },
             onDetails: {
-                guard let game = resumeGame, let system = library.system(game.system) else { return }
-                reopen = game.id
+                // The game's own panel in this one's place, here over Home; closing it comes back
+                // to the card.
+                guard let game = resumeGame else { return }
                 resumeId = nil
-                path.append(.system(system, open: game.id))
+                openDetails(game, from: "recent:\(game.id)")
             },
             onClose: closeResume)
+        .tvGamePanel(game: details, system: details.flatMap { library.system($0.system) }, onClose: closeDetails)
     }
 
     private var resumeGame: Game? { feed.recent.first { $0.id == resumeId } }
 
-    /// A row of game cards that open the game's panel on its system's page.
+    /// The open game, as its system's list has it once loaded (a favourite or a patch shows at
+    /// once there), else the feed's copy, else the one it opened with (a game the feed no longer
+    /// shows, unfavourited from the Favourites row, keeps its panel).
+    private var detailsGame: Game? {
+        guard let opened else { return nil }
+        return library.games(opened.system).value?.games.first { $0.id == opened.id } ?? feed.game(opened.id) ?? opened
+    }
+
+    /// A row of game cards that open the game's panel here.
     @ViewBuilder private func games(_ title: String, _ symbol: String, _ key: String, _ games: [Game]) -> some View {
         if !games.isEmpty {
             TVHomeRow(title: title, symbol: symbol) {
-                ForEach(games) { g in TVGameCard(game: g, wide: false, focus: $focus, key: "\(key):\(g.id)") }
+                ForEach(games) { g in
+                    TVGameCard(game: g, wide: false, focus: $focus, key: "\(key):\(g.id)") {
+                        openDetails(g, from: "\(key):\(g.id)")
+                    }
+                }
             }
         }
+    }
+
+    /// Opens `game`'s details over Home; `from` is the focus key to come back to.
+    private func openDetails(_ game: Game, from: String) {
+        // Its system's list, so a change made in the panel shows without waiting for Home.
+        library.want(game.system)
+        openedFrom = from
+        opened = game
+    }
+
+    /// Closes the details panel; the focus goes back to what opened it.
+    private func closeDetails() {
+        guard opened != nil else { return }
+        opened = nil
+        let back = openedFrom
+        DispatchQueue.main.async { focus = back }
     }
 
     /// Closes the Continue panel; the focus goes back to its card.
@@ -108,21 +169,50 @@ private struct TVHomeContent: View {
     }
 }
 
+extension View {
+    /// A game's panel over Home while `game` is set, as the system page's: the screen dimmed
+    /// behind it, the panel sliding in from the right with the focus (the page behind cannot take
+    /// it), and Menu closing it (`onClose` should send the focus back to what opened it).
+    fileprivate func tvGamePanel(game: Game?, system: SystemSummary?, onClose: @escaping () -> Void) -> some View {
+        disabled(game != nil)
+            .overlay(alignment: .trailing) {
+                ZStack(alignment: .trailing) {
+                    if let game, let system {
+                        Color.black.opacity(0.6).transition(.opacity)
+                        TVGamePanelHost(game: game, system: system, onClose: onClose)
+                            .transition(.move(edge: .trailing))
+                    }
+                }
+                .ignoresSafeArea()
+            }
+            .animation(.easeOut(duration: 0.25), value: game?.id)
+            .dimsNav(game != nil)
+    }
+}
+
 // MARK: - The hero
 
-/// Featured games one at a time over their artwork, moving on by itself every 9 s.
+/// The hero, after Sovereign's TV hero: featured games one at a time over their artwork, the copy
+/// at the top (the title, the system's full name, the byline, the description) and no buttons.
+/// The band's one control is the ticker at its bottom right, a cell per game: moving along it
+/// changes game, Select opens the game's details, and *Press OK for details* shows over it while
+/// it has the focus. The ends are ends: nothing wraps round, and Left off the first cell leaves
+/// for the dock. The band is entered on the game showing, never the nearest cell.
 private struct TVHero: View {
     @Environment(Library.self) private var library
-    @Environment(\.playGame) private var play
+    @Environment(\.focusDock) private var focusDock
     let games: [Game]
+    let index: Int
     let empty: Bool
+    /// A ticker cell has the focus.
+    let focused: Bool
     var focus: FocusState<String?>.Binding
-    @State private var index = 0
+    /// Opens a game's details; the key is the ticker cell the focus goes back to.
+    let onDetails: (Game, String) -> Void
 
     var body: some View {
-        let box = Rectangle().fill(.clear).aspectRatio(16 / 6.3, contentMode: .fit).frame(maxWidth: .infinity)
         if games.isEmpty {
-            box.overlay {
+            ZStack {
                 RadialGradient(colors: [Color(hex: 0x1E2A4A), Sov.surface], center: .center, startRadius: 0, endRadius: 700)
                 VStack(spacing: 12 * dp) {
                     Image(systemName: "gamecontroller").font(.system(size: 40 * dp)).foregroundStyle(Sov.slate500)
@@ -133,62 +223,96 @@ private struct TVHero: View {
                 }
                 .padding(32 * dp)
             }
+            .frame(maxWidth: .infinity).frame(height: heroHeight)
         } else {
-            let game = games[min(index, games.count - 1)]
+            let current = HeroCarousel.step(index, by: 0, count: games.count)
+            let game = games[current]
             let system = library.system(game.system)
-            box.overlay {
-                ZStack(alignment: .bottomLeading) {
-                    TVSlide(game: game, system: system).id(game.id).transition(.opacity)
-                    LinearGradient(stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .black.opacity(0.35), location: 0.5), .init(color: .clear, location: 1)],
-                                   startPoint: .leading, endPoint: .trailing)
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.3), location: 0.7), .init(color: .black, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                    VStack { Spacer(); LinearGradient(colors: [.clear, Sov.surface], startPoint: .top, endPoint: .bottom).frame(height: 96 * dp) }
-                    VStack(alignment: .leading, spacing: 0) {
-                        TVBadge(short: system?.short ?? game.system.uppercased(), colour: system?.accent ?? Sov.accent)
-                        Text(game.title)
-                            .font(.system(size: 44 * dp, weight: .black)).foregroundStyle(.white).lineLimit(2)
-                            .padding(.top, 12 * dp)
-                        if !game.byline.isEmpty {
-                            Text(game.byline).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300).padding(.top, 8 * dp)
-                        }
-                        if let description = game.description {
-                            Text(description).font(.system(size: 14 * dp)).lineSpacing(7 * dp).foregroundStyle(Sov.slate300)
-                                .lineLimit(3).padding(.top, 12 * dp)
-                        }
-                        Button {
-                            if let system { play(system, game, .ask) }
-                        } label: {
-                            Label("Play", systemImage: "play.fill")
-                        }
-                        .buttonStyle(TVButtonStyle(variant: .light))
-                        .focused(focus, equals: "hero")
-                        .padding(.top, 20 * dp)
-                    }
-                    .frame(maxWidth: 672 * dp, alignment: .leading)
-                    .padding(.horizontal, 48 * dp)
-                    .padding(.bottom, 64 * dp)
-                    if games.count > 1 {
-                        HStack(spacing: 6 * dp) {
-                            ForEach(games.indices, id: \.self) { i in
-                                Capsule().fill(.white.opacity(i == index ? 1 : 0.4))
-                                    .frame(width: (i == index ? 20 : 8) * dp, height: 8 * dp)
-                            }
-                        }
-                        .padding(24 * dp)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.7), value: index)
+            ZStack(alignment: .topLeading) {
+                // Under the dock: the page starts after it, the band's artwork does not.
+                TVHeroBackdrop(game: game, system: system).padding(.leading, -64 * dp)
+                copy(game, system)
+                ticker(current)
             }
-            .clipped()
-            .task(id: index) {
-                guard games.count > 1 else { return }
-                try? await Task.sleep(for: .seconds(9))
-                guard !Task.isCancelled else { return }
-                index = (index + 1) % games.count
+            .frame(maxWidth: .infinity).frame(height: heroHeight)
+        }
+    }
+
+    /// The title on one line, the system's full name, the byline and four lines of description,
+    /// every line outlined so it reads over any picture.
+    private func copy(_ game: Game, _ system: SystemSummary?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            OutlinedText(text: game.title, font: .system(size: 44 * dp, weight: .black), lineLimit: 1, reach: 2 * dp)
+            if let system {
+                OutlinedText(text: system.name, font: .system(size: 20 * dp, weight: .semibold), lineLimit: 1, reach: 1.5 * dp)
+                    .padding(.top, 4 * dp)
+            }
+            if !game.byline.isEmpty {
+                OutlinedText(text: game.byline, colour: Sov.slate300, font: .system(size: 16 * dp), lineLimit: 1, reach: 1.5 * dp)
+                    .padding(.top, 8 * dp)
+            }
+            if let description = game.description {
+                OutlinedText(text: description, colour: Sov.slate200, font: .system(size: 18 * dp), lineLimit: 4,
+                             lineSpacing: 9 * dp, reach: 1.5 * dp)
+                    .padding(.top, 12 * dp)
             }
         }
+        .frame(maxWidth: 800 * dp, alignment: .leading)
+        .padding(.leading, 48 * dp).padding(.top, 64 * dp).padding(.trailing, 48 * dp)
+    }
+
+    /// The hint over the ticker, bottom right: the band's one control and what it does.
+    private func ticker(_ current: Int) -> some View {
+        VStack(alignment: .trailing, spacing: 4 * dp) {
+            OutlinedText(text: "Press OK for details", font: .system(size: 18 * dp, weight: .medium), reach: 1.5 * dp)
+                // Faded rather than removed, so the ticker does not move as the focus arrives.
+                .opacity(focused ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: focused)
+            // A cell even for one game: the band's only control, so the game is always reachable.
+            HStack(spacing: 12 * dp) {
+                ForEach(games.indices, id: \.self) { i in
+                    Button { onDetails(games[i], "hero:\(i)") } label: { EmptyView() }
+                        .buttonStyle(TickerCellStyle(current: i == current))
+                        .focused(focus, equals: "hero:\(i)")
+                        // Coming in from outside, only the game showing can take the focus, so the
+                        // band is entered on it (the nearest cell would change the game on the way
+                        // in); once in, Left and Right move along every cell.
+                        .disabled(!focused && i != current)
+                        .onMoveCommand { direction in
+                            // Left off the first cell is the dock's, named: the nearest thing on
+                            // the left may be a card under it, a row down.
+                            if i == 0, direction == .left { focusDock?() }
+                        }
+                        .accessibilityLabel("Go to slide \(i + 1)")
+                }
+            }
+            .focusSection()
+        }
+        .padding(.trailing, 48 * dp).padding(.bottom, 16 * dp)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+    }
+}
+
+/// The hero's artwork for `game`: dimmed so the copy reads, dark under the copy on the left, and
+/// faded into the page at its foot (whatever the page's background is) rather than ending in an
+/// edge. Changing game cross-fades.
+private struct TVHeroBackdrop: View {
+    let game: Game
+    let system: SystemSummary?
+
+    var body: some View {
+        ZStack {
+            TVSlide(game: game, system: system).id(game.id).transition(.opacity)
+            // The page's colour over the whole picture.
+            Sov.surface.opacity(0.45)
+            // Under the copy: dark at the left edge, gone by the middle.
+            LinearGradient(stops: [.init(color: .black.opacity(0.8), location: 0), .init(color: .clear, location: 0.55)],
+                           startPoint: .leading, endPoint: .trailing)
+        }
+        .animation(.easeInOut(duration: 0.7), value: game.id)
+        .frame(maxWidth: .infinity).frame(height: heroHeight)
+        .clipped()
+        .fadeOut(from: 0.6)
     }
 }
 
@@ -206,9 +330,30 @@ private struct TVSlide: View {
                 RemoteImage(path: thumb).blur(radius: 24).opacity(0.5).scaleEffect(1.1)
                 RemoteImage(path: game.cover ?? thumb, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8 * dp))
-                    .containerRelativeFrame(.vertical) { h, _ in h * 0.7 }
+                    .frame(height: heroHeight * 0.7)
                     .padding(.trailing, 64 * dp)
             }
+        }
+    }
+}
+
+/// One ticker cell, Sovereign's: a bar that is the focus mark itself (the accent while focused),
+/// white for the game showing, faint for the rest.
+private struct TickerCellStyle: ButtonStyle {
+    let current: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Cell(current: current) }
+
+    private struct Cell: View {
+        let current: Bool
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            Capsule()
+                .fill(focused ? Sov.accent : current ? Color.white : Color.white.opacity(0.3))
+                .frame(width: 28 * dp, height: 6 * dp)
+                .frame(width: 28 * dp, height: 24 * dp)
+                .contentShape(Rectangle())
         }
     }
 }
@@ -245,27 +390,23 @@ struct TVGameCard: View {
     let wide: Bool
     var focus: FocusState<String?>.Binding
     let key: String
-    /// What opening it does instead of the game's panel on its system's page.
-    var onOpen: (() -> Void)?
+    /// Opens the game: its details over Home, or the Continue row's panel.
+    let onOpen: () -> Void
     @State private var covered = false
 
     var body: some View {
         let system = library.system(game.system)
         let short = system?.short ?? game.system.uppercased()
         VStack(alignment: .leading, spacing: 8 * dp) {
-            Group {
-                if let onOpen {
-                    Button(action: onOpen) { picture(system, short) }
-                } else {
-                    NavigationLink(value: system.map { Route.system($0, open: game.id) }) { picture(system, short) }
-                }
-            }
-            .buttonStyle(TVFocusCardStyle())
-            .focused(focus, equals: key)
+            Button(action: onOpen) { picture(system, short) }
+                .buttonStyle(TVFocusCardStyle())
+                .focused(focus, equals: key)
             VStack(alignment: .leading, spacing: 0) {
                 Text(game.title).font(.system(size: 14 * dp, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
                 let ago = wide ? game.lastPlayedAt.map { " · " + formatAgo(GameIndex.playedAt($0), now: Int64(Date().timeIntervalSince1970)) } ?? "" : ""
-                releaseLine(game.release, short + ago, first: false).font(.system(size: 12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
+                releaseLine(game.release, (system?.name ?? short) + ago, first: false)
+                    .font(.system(size: 12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
         }
@@ -412,17 +553,5 @@ private struct TVButtonLabelStyle: LabelStyle {
             configuration.icon.font(.system(size: 14 * dp))
             configuration.title
         }
-    }
-}
-
-/// The system's coloured badge ("SNES").
-struct TVBadge: View {
-    let short: String
-    let colour: Color
-
-    var body: some View {
-        Text(short).font(.system(size: 12 * dp, weight: .black)).foregroundStyle(.white)
-            .padding(.horizontal, 8 * dp).padding(.vertical, 2 * dp)
-            .background(colour, in: RoundedRectangle(cornerRadius: 6 * dp))
     }
 }

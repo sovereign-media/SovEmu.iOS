@@ -6,7 +6,7 @@ import SwiftUI
 
 
 /// Where the player left off (the auto save's screenshot), when, and Continue, which takes the
-/// focus; Game details goes on to the game's own panel on its system's page (Start over, the other
+/// focus; Game details opens the game's own panel over Home in its place (Start over, the other
 /// saves, the description). Menu closes it.
 ///
 /// Drawn as a whole side panel (448 dp on the right, full height): put it over the page, beside a
@@ -27,10 +27,12 @@ struct TVContinuePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16 * dp) {
                     VStack(alignment: .leading, spacing: 0) {
-                        TVSystemBadge(short: short, colour: system?.accent ?? Sov.accent)
                         Text(game.title).font(.system(size: 24 * dp, weight: .black)).foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 10 * dp)
+                        // The system's full name under the title, not its short name in a chip.
+                        Text(system?.name ?? game.system.uppercased())
+                            .font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.slate300)
+                            .lineLimit(1).padding(.top, 4 * dp)
                         if let release = game.release {
                             Text(release).font(.system(size: 14 * dp, weight: .medium)).foregroundStyle(Sov.amber200)
                                 .padding(.top, 4 * dp)

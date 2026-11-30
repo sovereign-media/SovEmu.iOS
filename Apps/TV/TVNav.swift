@@ -43,6 +43,8 @@ struct MainView: View {
     @Namespace private var scope
     /// What a page has open over it (a panel, a drawer), which dims the dock with the page.
     @State private var navDim = NavDim()
+    /// The wordmark's line, which a page's header shares; nil until it is laid out.
+    @State private var brandLine: BrandLine?
 
     var body: some View {
         let dimmed = navDim.dimmed
@@ -56,13 +58,21 @@ struct MainView: View {
                 .prefersDefaultFocus(in: scope)
                 .disabled(menu != nil)
                 .environment(navDim)
+                .environment(\.brandLine, brandLine)
+                .environment(\.focusDock, FocusDock { docked = entry(for: section) })
             // The page's scrim stops at its edge: the dock's column, the wordmark and the dock
             // dim with it, as the web's scrim covers its side nav.
             Color.black.opacity(dimmed ? navScrimAlpha : 0)
                 .frame(width: 64 * dp)
                 .frame(maxHeight: .infinity)
                 .allowsHitTesting(false)
-            Wordmark().navScrim(dimmed).padding(16 * dp)
+            Wordmark()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { box in
+                    // In the page's coordinates: it starts after the dock's column, at the top.
+                    brandLine = BrandLine(end: box.maxX - 64 * dp, middle: box.midY)
+                }
+                .navScrim(dimmed)
+                .padding(16 * dp)
             dock
                 .navScrim(dimmed)
                 .padding(.leading, 10 * dp)
@@ -84,7 +94,7 @@ struct MainView: View {
     @ViewBuilder private var page: some View {
         switch section {
         case .home:
-            NavigationStack(path: $home) { TVHomeView(path: $home).routes().backToDock(home.isEmpty) { docked = .home } }
+            NavigationStack(path: $home) { TVHomeView().routes().backToDock(home.isEmpty) { docked = .home } }
         case .search:
             NavigationStack(path: $search) { TVSearchView(path: $search).routes().backToDock(search.isEmpty) { docked = .search } }
         case .systems:
@@ -134,6 +144,15 @@ struct MainView: View {
 
     private func go(_ to: TVSection) {
         section = to
+    }
+
+    /// The dock entry lit for a section: where the dock is entered by name.
+    private func entry(for section: TVSection) -> DockEntry {
+        switch section {
+        case .home: .home
+        case .search: .search
+        case .systems: .systems
+        }
     }
 
     /// The first two letters of a username, as the account's disc.
@@ -458,6 +477,71 @@ extension View {
     /// on SovEmu.Android's TV app.
     @ViewBuilder fileprivate func backToDock(_ atRoot: Bool, _ toDock: @escaping () -> Void) -> some View {
         if atRoot { onExitCommand(perform: toDock) } else { self }
+    }
+}
+
+// MARK: - The wordmark's line
+
+/// The wordmark's line, in a page's own coordinates: it ends `end` from the page's left edge (the
+/// dock's column is not the page's), and its middle is `middle` from the top. As SovEmu.Android's
+/// `BrandLine`.
+struct BrandLine: Equatable {
+    var end: CGFloat
+    var middle: CGFloat
+}
+
+extension EnvironmentValues {
+    /// The wordmark's line for the page; nil where there is no wordmark.
+    @Entry var brandLine: BrandLine?
+    /// Puts the focus on the dock, for a page to name as where a press goes (Left off the first
+    /// of something whose nearest neighbour on the left is not the dock), as SovEmu.Android's
+    /// `LocalDockFocus`; nil where there is no dock.
+    @Entry var focusDock: FocusDock?
+}
+
+/// Puts the focus on the dock's current entry.
+struct FocusDock {
+    let action: @MainActor () -> Void
+
+    @MainActor func callAsFunction() { action() }
+}
+
+extension View {
+    /// Puts a header on the wordmark's line, as SovEmu.Android's `Modifier.onBrandLine`: after it
+    /// by `gap`, centred on it. `leading` is how far the header already sits from the page's left
+    /// edge (its list's padding). With no line yet, it sits `fallback` from the top instead.
+    @ViewBuilder func onBrandLine(_ line: BrandLine?, leading: CGFloat, gap: CGFloat = 24 * dp, fallback: CGFloat) -> some View {
+        if let line {
+            OnBrandLine(start: max(0, line.end + gap - leading), middle: line.middle) { self }
+        } else {
+            padding(.top, fallback)
+        }
+    }
+}
+
+/// The header moved along to start after the wordmark, and down so its middle is the wordmark's.
+/// Its full height stays below the top it is placed at, so nothing under it moves into the
+/// wordmark.
+private struct OnBrandLine: Layout {
+    let start: CGFloat
+    let middle: CGFloat
+
+    private func measure(_ subview: LayoutSubview, width: CGFloat?) -> (size: CGSize, top: CGFloat) {
+        let size = subview.sizeThatFits(ProposedViewSize(width: width.map { max(0, $0 - start) }, height: nil))
+        return (size, max(0, middle - size.height / 2))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let subview = subviews.first else { return .zero }
+        let (size, top) = measure(subview, width: proposal.width)
+        return CGSize(width: size.width + start, height: size.height + top)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let subview = subviews.first else { return }
+        let (size, top) = measure(subview, width: bounds.width)
+        subview.place(at: CGPoint(x: bounds.minX + start, y: bounds.minY + top),
+                      proposal: ProposedViewSize(width: max(0, bounds.width - start), height: size.height))
     }
 }
 

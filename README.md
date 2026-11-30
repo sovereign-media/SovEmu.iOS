@@ -15,7 +15,7 @@ Checked out as a submodule of `SovEmu` (unpinned, `branch = main`); it builds on
 | Path | What |
 |---|---|
 | `project.yml` | The Xcode project's source of truth (XcodeGen). `SovEmu.xcodeproj` is generated and gitignored. |
-| `Packages/SovEmuKit` | Swift 6 package: the input wire protocol, the API client (Apollo iOS, its operations in `Sources/SovEmuKit/GraphQL/operations.graphql`, generated into `Generated/` from a copy of SovEmu's `schema.graphql`) and models, and the logic the screens draw (the game list's search, filters, sorts and A–Z jump; the start's progress bar; the button-to-frame measurement and the stats rows; several accounts and servers, *Who's watching?*, *Choose a server* and proxy headers), ported from SovEmu.Android's `core` with the same test cases. Its protocol tests use the same byte vectors as `SovEmu.Protocol`, `SovEmu.Web` and `SovEmu.Android`. |
+| `Packages/SovEmuKit` | Swift 6 package: the input wire protocol, the API client (Apollo iOS, its operations in `Sources/SovEmuKit/GraphQL/operations.graphql`, generated into `Generated/` from a copy of SovEmu's `schema.graphql`) and models, and the logic the screens draw (the game list's search, filters, sorts and A–Z jump; Home's hero; the start's progress bar; the button-to-frame measurement and the stats rows; several accounts and servers, *Who's watching?*, *Choose a server* and proxy headers), ported from SovEmu.Android's `core` with the same test cases. Its protocol tests use the same byte vectors as `SovEmu.Protocol`, `SovEmu.Web` and `SovEmu.Android`. |
 | `Packages/Libvpx` | libvpx's VP9 decoder (`Libvpx.xcframework`, fetched by `scripts/fetch-libvpx.sh`) and `AppVp9`, the C over it: the Apple TV app decodes VP9 itself, on up to four threads and in 4:4:4, as the Android app does. Its tests decode real frames on the host. |
 | `Apps/Shared` | What both apps draw alike: the player, the stream, controllers, the in-game menu's logic and the screens a TV and a phone share. |
 | `Apps/TV` | The Apple TV app (`SovEmuTV`), after SovEmu.Android's TV app: the dock, Home, a system's page and game panel, search, sign-in with several accounts and servers, and the in-game menu. |
@@ -47,10 +47,18 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
    LAN address), with UDP 50000-50009 open.
 
 **Browsing:**
-- **Home:** a hero of featured games (moving on every 9 s; swipe to change), then rows: Continue
-  playing (where you left off, from the auto save's picture), Favourites, Systems, Recently
-  added, Top rated, and one per collection. A card opens the game's panel on its system's page; the hero's
-  Play starts at once (asking Continue or Start over when there is an auto save).
+- **Home:** a hero of featured games, then rows: Continue playing (where you left off, from the
+  auto save's picture), Favourites, Systems, Recently added, Top rated, and one per collection.
+  The hero moves on every 9 s, stops at the last game and never wraps round, and holds still
+  while a panel is open. On the Apple TV it is Sovereign's TV hero: a band with the title, the
+  system, the byline and the description at its top, and a ticker at its bottom right (moving
+  along it changes game, Select opens its details, and it holds still while it has the focus);
+  on an iPhone or iPad, swipe to change and Details opens it. A game's details (the same panel
+  as its system page's) open over Home, from the hero, any row's card and Continue playing's
+  Game details; a system card opens its page.
+- **The headers:** a system page's name sits in the middle of the space before Sort, Filters and
+  Jump, the game count beside them; on the Apple TV it and Search's heading sit on the
+  wordmark's line.
 - **A system's page:** the covers in a grid, sorted by title (natural order: Mega Man 2 before
   10), recently played, release year or most played (remembered); Filters searches titles, makers
   and genres and keeps favourites, played or not, two players or more, and genres; Jump goes to a

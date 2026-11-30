@@ -341,21 +341,6 @@ struct TVFact: View {
     }
 }
 
-/// The system's coloured badge ("NES"), at TV size.
-struct TVSystemBadge: View {
-    let short: String
-    let colour: Color
-    var large = false
-
-    var body: some View {
-        Text(short)
-            .font(.system(size: (large ? 14 : 12) * dp, weight: .black))
-            .foregroundStyle(.white)
-            .padding(.horizontal, (large ? 10 : 8) * dp).padding(.vertical, (large ? 4 : 2) * dp)
-            .background(colour, in: RoundedRectangle(cornerRadius: (large ? 8 : 6) * dp))
-    }
-}
-
 // MARK: - Panels and drawers
 
 /// A panel's close mark over its picture's top-right corner. Not focusable: Menu closes a panel on

@@ -19,10 +19,9 @@ enum TVSystemFocus: Hashable {
 /// Opened on a game from another screen (`openFirst`: Home, Search), the grid scrolls to it and
 /// its panel opens; closing the panel lands on its card, as from any other game.
 struct TVSystemView: View {
-    @Environment(AppModel.self) private var model
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
-    @Environment(\.playGame) private var play
+    @Environment(\.brandLine) private var brandLine
     let system: SystemSummary
     let openFirst: Int64?
 
@@ -30,15 +29,9 @@ struct TVSystemView: View {
     @State private var filters = GameFilters()
     @State private var filtersOpen = false
     @State private var sortOpen = false
-    @State private var collectionsOpen = false
-    /// Counts the collections drawer's closings: each sends the focus back to the panel's button.
-    @State private var backToCollections = 0
     @State private var openId: Int64?
     @State private var started = false
     @State private var jump: Int?
-    @State private var notice: String?
-    @State private var slots: [SaveSlot] = []
-    @State private var patches: [GamePatch] = []
     @State private var scrollTarget: Int64?
     /// The game card last focused, for the focus to go back to after an overlay.
     @State private var lastGame: Int64?
@@ -57,7 +50,8 @@ struct TVSystemView: View {
             switch load {
             case .loading:
                 header(shown: nil, total: nil, jump: nil, blocked: true)
-                    .padding(.horizontal, 32 * dp).padding(.top, 40 * dp)
+                    .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
+                    .padding(.horizontal, 32 * dp)
                     .ignoresSafeArea()
             case .failed(let message):
                 Text(message).font(.system(size: 14 * dp)).foregroundStyle(Sov.red300)
@@ -72,25 +66,6 @@ struct TVSystemView: View {
             guard !started else { return }
             started = true
             openId = openFirst
-        }
-        .task(id: openId) {
-            // The panel's patches, and its saves after a pause (moving quickly through games does
-            // not ask for each).
-            patches = []
-            slots = []
-            notice = nil
-            guard let id = openId, let api = model.api else { return }
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            async let p = try? api.patches(gameId: id)
-            async let s = try? api.saves(gameId: id)
-            patches = await p ?? []
-            slots = await s ?? []
-        }
-        .onChange(of: load.value?.games.first(where: { $0.id == openId })?.patch) {
-            // A patched game's saves are its own: they change with the patch.
-            guard let id = openId, let api = model.api else { return }
-            Task { slots = (try? await api.saves(gameId: id)) ?? [] }
         }
         .onChange(of: focus) { _, now in
             if case .game(let id) = now { lastGame = id }
@@ -111,7 +86,9 @@ struct TVSystemView: View {
                     VStack(alignment: .leading, spacing: 24 * dp) {
                         header(shown: shown.count, total: index.games.count,
                                jump: canJump ? { openJump(shown, stops) } : nil, blocked: blocked)
-                            .padding(.top, 40 * dp).padding(.bottom, 8 * dp)
+                            // Beside the wordmark, on its line.
+                            .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
+                            .padding(.bottom, 8 * dp)
                             .zIndex(1)
                         if shown.isEmpty { empty(index) }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 152 * dp), spacing: 16 * dp, alignment: .top)],
@@ -184,17 +161,13 @@ struct TVSystemView: View {
 
     // MARK: - The header
 
-    /// The system, its count and the chips beside it.
+    /// The system's name in the middle of the space between the wordmark and the chips, and the
+    /// count beside the chips that change it.
     private func header(shown: Int?, total: Int?, jump: (() -> Void)?, blocked: Bool) -> some View {
         let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         return HStack(alignment: .center, spacing: 16 * dp) {
             HStack(spacing: 12 * dp) {
-                TVSystemBadge(short: system.short, colour: system.accent, large: true)
                 Text(system.name).font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                if let total, let shown {
-                    Text(shown == total ? "\(total) games" : "\(shown) of \(total)")
-                        .font(.system(size: 14 * dp)).foregroundStyle(Sov.slate400).fixedSize()
-                }
                 if system.biosMissing {
                     HStack(spacing: 6 * dp) {
                         Image(systemName: "cpu").font(.system(size: 13 * dp))
@@ -206,27 +179,31 @@ struct TVSystemView: View {
                     .fixedSize()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if total != nil {
-                TVChipStrip {
-                    TVChip(title: settings.sort.label, symbol: "arrow.up.arrow.down") { sortOpen = true }
-                        .focused($focus, equals: .sort)
-                        .disabled(blocked)
-                        .dropdownBelow(gap: 12 * dp) { if sortOpen { sortMenu } }
-                    TVChipDivider()
-                    TVChip(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: "slider.horizontal.3",
-                           on: filterCount > 0) { filtersOpen = true }
-                        .focused($focus, equals: .filters)
-                        .disabled(blocked)
-                    // Kept in place outside title order, dimmed: letters only mean something in
-                    // title order.
-                    if let jump {
-                        TVChip(title: "Jump", symbol: "character.book.closed", action: jump)
-                            .focused($focus, equals: .jump)
-                            .disabled(blocked || settings.sort != .title)
+            .frame(maxWidth: .infinity, alignment: .center)
+            if let total, let shown {
+                HStack(spacing: 16 * dp) {
+                    Text(shown == total ? "\(total) games" : "\(shown) of \(total)")
+                        .font(.system(size: 14 * dp)).foregroundStyle(Sov.slate400).fixedSize()
+                    TVChipStrip {
+                        TVChip(title: settings.sort.label, symbol: "arrow.up.arrow.down") { sortOpen = true }
+                            .focused($focus, equals: .sort)
+                            .disabled(blocked)
+                            .dropdownBelow(gap: 12 * dp) { if sortOpen { sortMenu } }
+                        TVChipDivider()
+                        TVChip(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: "slider.horizontal.3",
+                               on: filterCount > 0) { filtersOpen = true }
+                            .focused($focus, equals: .filters)
+                            .disabled(blocked)
+                        // Kept in place outside title order, dimmed: letters only mean something in
+                        // title order.
+                        if let jump {
+                            TVChip(title: "Jump", symbol: "character.book.closed", action: jump)
+                                .focused($focus, equals: .jump)
+                                .disabled(blocked || settings.sort != .title)
+                        }
                     }
+                    .focusSection()
                 }
-                .focusSection()
             }
         }
         .frame(minHeight: 42 * dp)
@@ -250,35 +227,11 @@ struct TVSystemView: View {
 
     // MARK: - The panel
 
-    private func panel(_ game: Game) -> some View {
-        ZStack(alignment: .trailing) {
-            scrim(0.6)
-            TVGamePanel(
-                game: game, system: system, slots: slots, patches: patches, notice: notice,
-                backToCollections: backToCollections,
-                onPlay: { start in play(system, game, start) },
-                onFavourite: {
-                    Task { notice = await library.setFavourite(game, !game.favourite).map { "Could not change favourites: \($0)" } }
-                },
-                onCollections: { collectionsOpen = true },
-                onPatch: { patch in
-                    Task { notice = await library.setPatch(game, patch).map { "Could not change the patch: \($0)" } }
-                },
-                onClose: closePanel)
-                .disabled(collectionsOpen)
-                .transition(.move(edge: .trailing))
-            if collectionsOpen {
-                scrim(0.6)
-                TVCollectionsDrawer(game: game) {
-                    collectionsOpen = false
-                    backToCollections += 1
-                }
-                .transition(.move(edge: .trailing))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-        .ignoresSafeArea()
-        .animation(.easeOut(duration: 0.25), value: collectionsOpen)
+    /// The game's panel over the grid, its saves, patches and collections drawer with it.
+    @ViewBuilder private func panel(_ game: Game) -> some View {
+        scrim(0.6)
+        TVGamePanelHost(game: game, system: system, onClose: closePanel)
+            .transition(.move(edge: .trailing))
     }
 
     private func closePanel() {
