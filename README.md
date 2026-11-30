@@ -115,7 +115,10 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   position by default (bottom face = RetroPad B, right face = A).
 - **Players:** each controller is its own player, in the order they connect (a new one takes
   the lowest free player, a disconnected one frees it). The keyboard and the touch controls are
-  player 1.
+  player 1. On the Apple TV each controller's card on the Controllers page has **Identify**, as
+  on Android: it rumbles (GameController's haptics) and blinks its light bar and player lights,
+  once for each player number; a controller that can do neither says so. A card names the
+  controller's kind but not how it is connected, which tvOS doesn't say.
 - **Remapping:** in-game menu → Controllers (or, on the Apple TV, the account menu's), one page
   for both, as SovEmu.Android's `ControllerSettings`. Change a device's player (for this
   session), or remap it, through its *System* choice, for **a system** (its buttons by the

@@ -31,16 +31,17 @@ private struct DeviceMark: View {
 
 // MARK: - The device list
 
-/// Every connected device with its player (left and right change it, for this session) and its
-/// Buttons (a click opens them), then Done.
+/// Every connected device on its card, as Android's `DeviceList`: its name and kind, Identify (a
+/// controller's) and Buttons (a click opens them), then its player (for this session), and Done
+/// under them all. The menu's polling moves the focus (`GameMenu.controllerCards`).
 struct TVControllerList: View {
-    let devices: [Controller.Device]
+    let menu: GameMenu
     let items: [MenuItem]
-    let focus: Int
-    /// The system's mappings are loading: Buttons says so, and waits.
-    var loading = false
+
+    private var devices: [Controller.Device] { menu.devices }
 
     var body: some View {
+        let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
                 Image(systemName: "gamecontroller").font(.system(size: dp(20))).foregroundStyle(Sov.accent)
@@ -55,53 +56,62 @@ struct TVControllerList: View {
                     Text("No controller or keyboard connected.").font(.system(size: dp(14))).foregroundStyle(Sov.slate300)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, dp(8))
                 }
-                ForEach(Array(devices.enumerated()), id: \.offset) { index, device in
-                    card(device, focused: items.indices.contains(focus) && focus == index && items[focus].id != "back")
+                ForEach(devices) { device in
+                    card(device, focusedId: focusedId)
                 }
             }
-            TVButtonLabel(title: "Done", symbol: "checkmark", focused: items.indices.contains(focus) && items[focus].id == "back")
+            TVButtonLabel(title: "Done", symbol: "checkmark", focused: focusedId == "back")
                 .padding(.top, dp(14))
         }
         .frame(width: dp(560))
         .controllersPanel()
     }
 
-    private func card(_ device: Controller.Device, focused: Bool) -> some View {
-        VStack(alignment: .leading, spacing: dp(10)) {
+    private func card(_ device: Controller.Device, focusedId: String?) -> some View {
+        let key = device.key
+        let pad = !device.identity.isKeyboard
+        return VStack(alignment: .leading, spacing: dp(10)) {
             HStack(spacing: dp(12)) {
                 DeviceMark()
                 VStack(alignment: .leading, spacing: 0) {
                     Text(device.identity.name).font(.system(size: dp(16), weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(device.identity.isKeyboard ? "Keyboard" : device.identity.family.displayName)
+                    // Its kind. Android adds how it is connected ("Xbox · USB"); tvOS doesn't say.
+                    Text(pad ? device.identity.family.displayName : "Keyboard")
                         .font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
                 }
                 Spacer(minLength: 0)
-                TVButtonLabel(title: loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
-                              focused: focused, large: false, wide: false)
+                if pad {
+                    TVButtonLabel(title: "Identify", symbol: "iphone.radiowaves.left.and.right", variant: .glass,
+                                  focused: focusedId == "identify:\(key)", large: false, wide: false)
+                }
+                TVButtonLabel(title: menu.loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
+                              focused: focusedId == "buttons:\(key)", large: false, wide: false)
+            }
+            if menu.cannotIdentify.contains(key) {
+                Text(Identify.unsupported(device.identity.name))
+                    .font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(6)) {
                 TVMenuEyebrow(text: "Player").padding(.trailing, dp(6))
                 ForEach(0..<WireProtocol.maxPorts, id: \.self) { port in
-                    PlayerToggle(number: port + 1, on: device.port == port)
-                }
-                if focused {
-                    Text("◀ ▶ to change").font(.system(size: dp(12))).foregroundStyle(Sov.slate400).padding(.leading, dp(6))
+                    PlayerToggle(number: port + 1, on: device.port == port, focused: focusedId == "port:\(key):\(port)")
                 }
             }
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(
-            RoundedRectangle(cornerRadius: dp(12))
-                .strokeBorder(focused ? .white.opacity(0.6) : .white.opacity(0.08), lineWidth: dp(focused ? 2 : 1)))
+        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(.white.opacity(0.08), lineWidth: dp(1)))
     }
 }
 
-/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's.
+/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's, and
+/// ringed in white with the focus.
 private struct PlayerToggle: View {
     let number: Int
     let on: Bool
+    let focused: Bool
 
     var body: some View {
         HStack(spacing: dp(6)) {
@@ -111,8 +121,14 @@ private struct PlayerToggle: View {
         .foregroundStyle(.white)
         .padding(.horizontal, dp(12))
         .frame(height: dp(32))
-        .background(on ? Sov.accent : .clear, in: Capsule())
-        .overlay { if !on { Capsule().strokeBorder(.white.opacity(0.15), lineWidth: dp(1)) } }
+        .background(on ? Sov.accent : focused ? .white.opacity(0.1) : .clear, in: Capsule())
+        .overlay {
+            if focused {
+                Capsule().strokeBorder(.white.opacity(0.6), lineWidth: dp(2))
+            } else if !on {
+                Capsule().strokeBorder(.white.opacity(0.15), lineWidth: dp(1))
+            }
+        }
     }
 }
 

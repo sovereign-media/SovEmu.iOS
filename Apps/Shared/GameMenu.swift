@@ -25,6 +25,12 @@ struct MenuItem: Identifiable {
     var isOn: Bool?
     /// The one in force of a set of choices (a display filter), marked with a check.
     var checked = false
+    /// On a page laid out in lines of controls side by side (the TV's controller cards, after
+    /// Android's), the line it is on: up and down go to the nearest control on the line above or
+    /// below, and left and right along its own line, as Compose's focus moves there.
+    var line: Int?
+    /// Where it sits across its line, 0 (left) to 1 (right), for finding the nearest above or below.
+    var x = 0.0
 }
 
 /// The in-game menu's pages and the controller-driven navigation through them: the D-pad (or
@@ -111,6 +117,10 @@ final class GameMenu {
     @ObservationIgnored var liveSystem: String?
     /// A rebinding shown before its save has been read back (Android's page keeps its `mapping`).
     @ObservationIgnored private var edited: Mappings?
+    /// *Identify* on the Controllers page.
+    @ObservationIgnored let probe = ControllerProbe()
+    /// Controllers *Identify* could neither rumble nor light up on this device: each says why.
+    private(set) var cannotIdentify: Set<Controller.DeviceKey> = []
     /// The chosen system's mappings and controls are loading: Buttons waits, and the device page
     /// says so.
     var loading = false
@@ -165,7 +175,10 @@ final class GameMenu {
         devices = controller.devices()
     }
 
-    func markClosed() { closedAt = Date() }
+    func markClosed() {
+        closedAt = Date()
+        probe.stop()
+    }
 
     func showControllers() {
         devices = controller.devices()
@@ -183,9 +196,44 @@ final class GameMenu {
             focus = 1
             return
         }
+        // The Controllers page starts on the first device's player, as Android's (Done with none).
+        if next == .controllers {
+            let first = devices.first.map { "port:\($0.key):\($0.port)" } ?? "back"
+            focus = controllerCards(close: {}).firstIndex { $0.id == first } ?? 0
+            return
+        }
         #endif
         focus = 0
     }
+
+    #if os(tvOS)
+    /// The TV's Controllers page, as Android's `DeviceList`: each device's card in two lines, its
+    /// Identify (not the keyboard's) and Buttons, then its players, and Done under them all.
+    private func controllerCards(close: @escaping () -> Void) -> [MenuItem] {
+        var rows: [MenuItem] = []
+        for (i, device) in devices.enumerated() {
+            let key = device.key
+            let pad = !device.identity.isKeyboard
+            let top = i * 2, bottom = i * 2 + 1
+            if pad {
+                rows.append(MenuItem(id: "identify:\(key)", title: "Identify", action: { [weak self] in self?.identify(device) },
+                                     line: top, x: 0.8))
+            }
+            rows.append(MenuItem(id: "buttons:\(key)", title: loading ? "Loading…" : "Buttons", action: { [weak self] in
+                if self?.loading == false { self?.show(.device(key)) }
+            }, line: top, x: 1))
+            for port in 0..<WireProtocol.maxPorts {
+                rows.append(MenuItem(id: "port:\(key):\(port)", title: "\(port + 1)", action: { [weak self] in
+                    self?.move(device, by: port - device.port)
+                }, line: bottom, x: 0.2 + Double(port) * 0.08))
+            }
+        }
+        rows.append(MenuItem(id: "back", title: "Done", action: { [weak self] in
+            if self?.controllersOnly == true { close() } else { self?.show(.main) }
+        }, line: devices.count * 2, x: 0.5))
+        return rows
+    }
+    #endif
 
     /// Says something on the device page (and as a toast).
     private func say(_ text: String) {
@@ -214,6 +262,9 @@ final class GameMenu {
         case .main:
             return main
         case .controllers:
+            #if os(tvOS)
+            return controllerCards(close: close)
+            #else
             var rows = devices.map { device in
                 MenuItem(
                     id: "\(device.key)", title: device.identity.name,
@@ -227,6 +278,7 @@ final class GameMenu {
                 if self?.controllersOnly == true { close() } else { self?.show(.main) }
             }))
             return rows
+            #endif
         case .device(let key):
             guard let device = devices.first(where: { $0.key == key }) else { return [] }
             let identity = device.identity
@@ -334,6 +386,16 @@ final class GameMenu {
     }
 
     // MARK: Actions
+
+    /// *Identify*: pulses the controller once for each player number; one that can neither rumble
+    /// nor light up says so, rather than do nothing.
+    private func identify(_ device: Controller.Device) {
+        if probe.identify(device.key, port: device.port) {
+            cannotIdentify.remove(device.key)
+        } else {
+            cannotIdentify.insert(device.key)
+        }
+    }
 
     private func move(_ device: Controller.Device, by delta: Int) {
         let port = (device.port + delta + WireProtocol.maxPorts) % WireProtocol.maxPorts
@@ -533,6 +595,10 @@ final class GameMenu {
             if action == .back || action == .confirm { back(close) }
             return
         }
+        if rows.indices.contains(focus), let line = rows[focus].line, rows[focus].adjust == nil, action != .confirm, action != .back {
+            moveAcross(action, from: line, rows)
+            return
+        }
         switch action {
         case .up: focus = max(0, focus - 1)
         case .down: focus = min(rows.count - 1, focus + 1)
@@ -540,6 +606,26 @@ final class GameMenu {
         case .right: rows[focus].adjust?(1)
         case .confirm: if rows[focus].enabled { rows[focus].action() }
         case .back: back(close)
+        }
+    }
+
+    /// A move on a page of lines (`MenuItem.line`): along the line, or to the nearest control on
+    /// the next line up or down. Nothing there, the focus stays.
+    private func moveAcross(_ action: MenuAction, from line: Int, _ rows: [MenuItem]) {
+        let here = rows[focus]
+        switch action {
+        case .left, .right:
+            let along = rows.indices.filter { rows[$0].line == line }.sorted { rows[$0].x < rows[$1].x }
+            guard let at = along.firstIndex(of: focus) else { return }
+            let next = at + (action == .left ? -1 : 1)
+            if along.indices.contains(next) { focus = along[next] }
+        case .up, .down:
+            let lines = Set(rows.compactMap(\.line))
+            let target = action == .up ? lines.filter { $0 < line }.max() : lines.filter { $0 > line }.min()
+            guard let target else { return }
+            let nearest = rows.indices.filter { rows[$0].line == target }.min { abs(rows[$0].x - here.x) < abs(rows[$1].x - here.x) }
+            if let nearest { focus = nearest }
+        case .confirm, .back: break
         }
     }
 

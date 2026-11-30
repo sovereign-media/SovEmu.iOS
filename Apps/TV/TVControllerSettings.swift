@@ -35,7 +35,7 @@ struct TVControllerSettings: View {
                 case .device:
                     TVDevicePage(menu: menu, items: items)
                 default:
-                    TVControllerList(devices: menu.devices, items: items, focus: menu.focus, loading: menu.loading)
+                    TVControllerList(menu: menu, items: items)
                 }
             }
             // The menus' scan lines, over this page too.
@@ -58,6 +58,8 @@ struct TVControllerSettings: View {
         }
         .onTapGesture { remote(.confirm) }
         .task { await run() }
+        // A light still blinking goes back to what it showed.
+        .onDisappear { menu?.markClosed() }
     }
 
     /// Opens on the device list and the system last chosen, then polls the controllers about

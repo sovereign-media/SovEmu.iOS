@@ -346,7 +346,7 @@ struct PlayerView: View {
     @ViewBuilder private func tvMenu(_ gameMenu: GameMenu, _ items: [MenuItem]) -> some View {
         switch gameMenu.page {
         case .controllers:
-            TVControllerList(devices: gameMenu.devices, items: items, focus: gameMenu.focus, loading: gameMenu.loading)
+            TVControllerList(menu: gameMenu, items: items)
         case .device:
             TVDevicePage(menu: gameMenu, items: items)
         case .main:
