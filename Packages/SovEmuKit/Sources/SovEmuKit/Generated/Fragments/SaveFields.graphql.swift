@@ -7,7 +7,7 @@
 extension SovEmuGraphQL {
   nonisolated struct SaveFields: SovEmuGraphQL.SelectionSet, Fragment {
     static var fragmentDefinition: StaticString {
-      #"fragment SaveFields on SaveSlot { __typename slot savedAt screenshotUrl }"#
+      #"fragment SaveFields on SaveSlot { __typename slot savedAt screenshotUrl screenshotAspect }"#
     }
 
     let __data: DataDict
@@ -19,6 +19,7 @@ extension SovEmuGraphQL {
       .field("slot", Int.self),
       .field("savedAt", Double.self),
       .field("screenshotUrl", String?.self),
+      .field("screenshotAspect", Double?.self),
     ] }
     static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
       SaveFields.self
@@ -31,6 +32,10 @@ extension SovEmuGraphQL {
     /// The screen when it was saved, if there is one: a URL signed for this user that changes
     /// with each save.
     var screenshotUrl: String? { __data["screenshotUrl"] }
+    /// The shape to show the screenshot at, width over height, as the player shows the game: 4:3
+    /// for a console, the picture's own for a handheld. The picture is the core's frame as it
+    /// drew it (256×224 for a SNES), so a client stretches it to this shape. Null without one.
+    var screenshotAspect: Double? { __data["screenshotAspect"] }
   }
 
 }

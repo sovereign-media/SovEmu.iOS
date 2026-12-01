@@ -66,7 +66,7 @@ extension SystemSummary {
 
 extension SaveSlot {
     init(_ f: SovEmuGraphQL.SaveFields) {
-        self.init(slot: f.slot, savedAt: f.savedAt, screenshotUrl: f.screenshotUrl)
+        self.init(slot: f.slot, savedAt: f.savedAt, screenshotUrl: f.screenshotUrl, screenshotAspect: f.screenshotAspect)
     }
 }
 
@@ -83,7 +83,8 @@ extension Game {
             autoSave: f.autoSave.map { SaveSlot($0.fragments.saveFields) }, imageSmall: f.imageSmall, cover: f.cover,
             // A rating a newer server adds is no rating.
             esrb: f.esrb.flatMap { EsrbRating(rawValue: $0.name) }, esrbBadgeUrl: f.esrbBadgeUrl,
-            modes: f.modes, series: f.series, themes: f.themes, genres: f.genres)
+            modes: f.modes, series: f.series, themes: f.themes, genres: f.genres,
+            imageAspect: f.imageAspect, thumbAspect: f.thumbAspect)
     }
 }
 

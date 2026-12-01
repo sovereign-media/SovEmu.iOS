@@ -456,7 +456,7 @@ struct PlayerView: View {
                     id: "slot\(row.slot)", title: row.label,
                     detail: row.save.map { "Saved " + formatAgo(Int64($0.savedAt), now: now) } ?? "Empty",
                     action: { saving ? save(to: row.slot) : load(from: row.slot) },
-                    image: row.save?.screenshotUrl ?? "", enabled: row.enabled)
+                    image: row.save?.screenshotUrl ?? "", imageAspect: row.save?.screenshotAspect, enabled: row.enabled)
             } + back
         case .disc:
             #if os(tvOS)

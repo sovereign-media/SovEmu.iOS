@@ -307,10 +307,13 @@ struct TVCoverCard: View {
                         Text(game.title).font(.system(size: 14 * dp, weight: .bold)).foregroundStyle(.white.opacity(0.8))
                             .lineLimit(4).multilineTextAlignment(.center).padding(12 * dp)
                     }
-                    // Art of another shape than the system's boxes is shown whole, not cut.
+                    // Art of another shape than the system's boxes is shown whole, not cut. The
+                    // server gives the art's shape; art it has not measured yet is measured once
+                    // it loads.
+                    let artAspect = (game.thumb != nil ? game.thumbAspect : game.imageAspect) ?? imageAspect
                     RemoteImage(
                         path: game.thumb ?? game.imageSmall,
-                        contentMode: artFills(imageAspect ?? 0, cardAspect) ? .fill : .fit,
+                        contentMode: artFills(artAspect ?? 0, cardAspect) ? .fill : .fit,
                         shape: $imageAspect
                     ) { loaded = $0 }
                 }

@@ -8,9 +8,14 @@ public struct SaveSlot: Codable, Sendable, Hashable {
     public let slot: Int
     public let savedAt: Double
     public let screenshotUrl: String?
+    /// The shape to show the screenshot at, width over height (4:3 for a console, the frame's own
+    /// for a handheld); nil when the server does not say. The picture is the core's raw frame
+    /// (256×224 for a SNES), so it is stretched to this, never shown at its pixels' shape.
+    public let screenshotAspect: Double?
 
-    public init(slot: Int, savedAt: Double, screenshotUrl: String? = nil) {
+    public init(slot: Int, savedAt: Double, screenshotUrl: String? = nil, screenshotAspect: Double? = nil) {
         (self.slot, self.savedAt, self.screenshotUrl) = (slot, savedAt, screenshotUrl)
+        self.screenshotAspect = screenshotAspect
     }
 
 }
@@ -46,6 +51,10 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
     public let cover: String?
     public let thumb: String?
     public let video: String?
+    /// The shapes (width over height) of the screenshot (`image`, `imageSmall`) and the box art
+    /// (`thumb`, `cover`); nil when the server has not measured them yet.
+    public let imageAspect: Double?
+    public let thumbAspect: Double?
     public let description: String?
     /// `YYYY-MM-DD`, `YYYY-MM` or `YYYY`.
     public let releaseDate: String?
@@ -87,8 +96,10 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
         publisher: String? = nil, genre: String? = nil, players: String? = nil, rating: Double? = nil, discs: Int = 1,
         partKind: PartKind? = nil, favourite: Bool = false, release: String? = nil, patch: String? = nil,
         autoSave: SaveSlot? = nil, imageSmall: String? = nil, cover: String? = nil, esrb: EsrbRating? = nil,
-        esrbBadgeUrl: String? = nil, modes: [String] = [], series: [String] = [], themes: [String] = [], genres: [String] = []
+        esrbBadgeUrl: String? = nil, modes: [String] = [], series: [String] = [], themes: [String] = [], genres: [String] = [],
+        imageAspect: Double? = nil, thumbAspect: Double? = nil
     ) {
+        (self.imageAspect, self.thumbAspect) = (imageAspect, thumbAspect)
         (self.esrb, self.esrbBadgeUrl) = (esrb, esrbBadgeUrl)
         (self.modes, self.series, self.themes, self.genres) = (modes, series, themes, genres)
         (self.imageSmall, self.cover) = (imageSmall, cover)

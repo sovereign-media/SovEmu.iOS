@@ -66,21 +66,22 @@ struct TVContinuePanel: View {
         .onChange(of: game.id) { DispatchQueue.main.async { first = true } }
     }
 
-    /// The auto save's screenshot, whole (letterboxed in a 16:9 frame) and on black like a TV; the
-    /// game's artwork if there is none.
+    /// The auto save's screenshot, at the shape the player shows it (SovEmu.Web's `LeftOff`); the
+    /// game's artwork in a 16:9 frame if there is none.
+    @ViewBuilder
     private func leftOff(short: String) -> some View {
-        ZStack {
-            Color.black
-            if let shot = game.autoSave?.screenshotUrl {
-                RemoteImage(path: shot, contentMode: .fit, pixelated: true)
-            } else {
+        if let save = game.autoSave, let shot = save.screenshotUrl {
+            let aspect = save.screenshotAspect ?? 4 / 3
+            SaveShot(path: shot, aspect: aspect).aspectRatio(aspect, contentMode: .fit)
+        } else {
+            ZStack {
                 Rectangle().fill(tile(system?.accent ?? Sov.accent))
                 Text(short).font(.system(size: 60 * dp, weight: .black)).foregroundStyle(.white.opacity(0.8))
                 RemoteImage(path: game.image ?? game.cover ?? game.thumb, contentMode: game.image != nil ? .fill : .fit)
             }
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipped()
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .clipped()
     }
 }
 

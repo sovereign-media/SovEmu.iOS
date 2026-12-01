@@ -155,7 +155,8 @@ struct APITests {
             """).0.games(system: "nes")
         let game = try #require(games.first)
         #expect(game.id == 7 && game.tags == ["USA", "Rev 1"] && game.size == 40976)
-        #expect(game.autoSave == SaveSlot(slot: 0, savedAt: 1_700_000_000, screenshotUrl: "/media/s.png"))
+        #expect(game.autoSave == SaveSlot(slot: 0, savedAt: 1_700_000_000, screenshotUrl: "/media/s.png", screenshotAspect: 1.25))
+        #expect(game.imageAspect == nil && game.thumbAspect == nil, "art the server has not measured yet")
         #expect(game.partKind == .disc, "a kind a newer server adds is drawn as a disc")
         #expect(game.esrb == nil, "a rating a newer server adds is no rating")
 
@@ -378,10 +379,10 @@ struct APITests {
         let defaults = """
             {"id":\(id),"system":"nes","title":"Alter Ego","fileTitle":null,"tags":["USA","Rev 1"],"path":"Alter Ego.nes",
              "size":40976.0,"lastPlayedAt":null,"playCount":0,"image":null,"imageSmall":null,"cover":null,"thumb":null,
-             "video":null,"description":null,"releaseDate":null,"developer":null,"publisher":null,"genre":null,"genres":[],
+             "video":null,"imageAspect":null,"thumbAspect":null,"description":null,"releaseDate":null,"developer":null,"publisher":null,"genre":null,"genres":[],
              "players":null,"rating":null,"esrb":null,"esrbBadgeUrl":null,"modes":[],"series":[],"themes":[],"discs":1,
              "partKind":null,"favourite":false,"release":null,"patch":null,
-             "autoSave":{"slot":0,"savedAt":1700000000,"screenshotUrl":"/media/s.png"}}
+             "autoSave":{"slot":0,"savedAt":1700000000,"screenshotUrl":"/media/s.png","screenshotAspect":1.25}}
             """
         func object(_ json: String) -> [String: Any] {
             (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]) ?? [:]

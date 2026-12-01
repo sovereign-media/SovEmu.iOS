@@ -7,7 +7,7 @@
 extension SovEmuGraphQL {
   nonisolated struct GameFields: SovEmuGraphQL.SelectionSet, Fragment {
     static var fragmentDefinition: StaticString {
-      #"fragment GameFields on Game { __typename id system title fileTitle tags path size lastPlayedAt playCount image: mediaUrl(kind: IMAGE, width: 1600) imageSmall: mediaUrl(kind: IMAGE, width: 480) cover: mediaUrl(kind: THUMB, width: 800) thumb: mediaUrl(kind: THUMB, width: 400) video: mediaUrl(kind: VIDEO) description releaseDate developer publisher genre genres players rating esrb esrbBadgeUrl modes series themes discs partKind favourite release patch autoSave { __typename ...SaveFields } }"#
+      #"fragment GameFields on Game { __typename id system title fileTitle tags path size lastPlayedAt playCount image: mediaUrl(kind: IMAGE, width: 1600) imageSmall: mediaUrl(kind: IMAGE, width: 480) cover: mediaUrl(kind: THUMB, width: 800) thumb: mediaUrl(kind: THUMB, width: 400) video: mediaUrl(kind: VIDEO) imageAspect: mediaAspect(kind: IMAGE) thumbAspect: mediaAspect(kind: THUMB) description releaseDate developer publisher genre genres players rating esrb esrbBadgeUrl modes series themes discs partKind favourite release patch autoSave { __typename ...SaveFields } }"#
     }
 
     let __data: DataDict
@@ -42,6 +42,8 @@ extension SovEmuGraphQL {
         "width": 400
       ]),
       .field("mediaUrl", alias: "video", String?.self, arguments: ["kind": "VIDEO"]),
+      .field("mediaAspect", alias: "imageAspect", Double?.self, arguments: ["kind": "IMAGE"]),
+      .field("mediaAspect", alias: "thumbAspect", Double?.self, arguments: ["kind": "THUMB"]),
       .field("description", String?.self),
       .field("releaseDate", String?.self),
       .field("developer", String?.self),
@@ -111,6 +113,14 @@ extension SovEmuGraphQL {
     /// to the grid copies are made on (16 px steps, from 144), and a picture narrower than it is
     /// not enlarged. Without it, the original. Videos are always the original.
     var video: String? { __data["video"] }
+    /// The shape of a kind of its artwork, width over height, so its card can take that shape
+    /// before the picture loads. Null when it has none of that kind, for a video, and for a
+    /// picture not measured yet (the library check measures it).
+    var imageAspect: Double? { __data["imageAspect"] }
+    /// The shape of a kind of its artwork, width over height, so its card can take that shape
+    /// before the picture loads. Null when it has none of that kind, for a video, and for a
+    /// picture not measured yet (the library check measures it).
+    var thumbAspect: Double? { __data["thumbAspect"] }
     var description: String? { __data["description"] }
     /// `YYYY-MM-DD`, `YYYY-MM` or `YYYY`.
     var releaseDate: String? { __data["releaseDate"] }
@@ -175,6 +185,10 @@ extension SovEmuGraphQL {
       /// The screen when it was saved, if there is one: a URL signed for this user that changes
       /// with each save.
       var screenshotUrl: String? { __data["screenshotUrl"] }
+      /// The shape to show the screenshot at, width over height, as the player shows the game: 4:3
+      /// for a console, the picture's own for a handheld. The picture is the core's frame as it
+      /// drew it (256×224 for a SNES), so a client stretches it to this shape. Null without one.
+      var screenshotAspect: Double? { __data["screenshotAspect"] }
 
       struct Fragments: FragmentContainer {
         let __data: DataDict
