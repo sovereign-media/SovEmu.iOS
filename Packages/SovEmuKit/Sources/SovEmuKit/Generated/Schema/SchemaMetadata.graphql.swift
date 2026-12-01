@@ -31,6 +31,7 @@ extension SovEmuGraphQL {
       "Background": SovEmuGraphQL.Objects.Background,
       "Binding": SovEmuGraphQL.Objects.Binding,
       "BootstrapConfig": SovEmuGraphQL.Objects.BootstrapConfig,
+      "BuildInfoNode": SovEmuGraphQL.Objects.BuildInfoNode,
       "Cheat": SovEmuGraphQL.Objects.Cheat,
       "ClientConfig": SovEmuGraphQL.Objects.ClientConfig,
       "Collection": SovEmuGraphQL.Objects.Collection,
@@ -55,6 +56,7 @@ extension SovEmuGraphQL {
       "SystemDisplayFilter": SovEmuGraphQL.Objects.SystemDisplayFilter,
       "SystemStick": SovEmuGraphQL.Objects.SystemStick,
       "User": SovEmuGraphQL.Objects.User,
+      "UserDetails": SovEmuGraphQL.Objects.UserDetails,
       "Viewer": SovEmuGraphQL.Objects.Viewer
     ]
 

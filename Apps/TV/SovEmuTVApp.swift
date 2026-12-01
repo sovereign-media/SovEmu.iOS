@@ -1,6 +1,6 @@
 // The Apple TV app: SovEmu.Android's TV app (`:apps:androidtv`, `:common:feature-tv`) drawn
 // the tvOS way, over SovEmuKit and Apps/Shared (the same screens as the iPhone and iPad app
-// wherever a TV shows them alike). Its own here: sign-in, the sidebar and the account menu.
+// wherever a TV shows them alike). Its own here: sign-in, the sidebar and the Account screen.
 import SwiftUI
 import SovEmuKit
 

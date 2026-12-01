@@ -132,7 +132,7 @@ final class TVSession {
         return [.signIn()]
     }
 
-    // MARK: - For the account menu
+    // MARK: - For the Account screen
 
     /// *Change user or server*: *Who's watching?* over the app, the account signed in now marked;
     /// choosing it, or Back, goes back to the app as it was.

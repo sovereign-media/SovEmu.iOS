@@ -8,7 +8,7 @@ import SwiftUI
 
 struct ConnectView: View {
     @Environment(TVSession.self) private var session
-    /// Opened from the account menu: the account signed in now is marked, and choosing it, or
+    /// Opened from the Account screen: the account signed in now is marked, and choosing it, or
     /// Back at the bottom, goes back to the app.
     var fromAccount = false
     @State private var stack: [LaunchPage] = []

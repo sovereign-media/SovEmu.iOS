@@ -1,4 +1,4 @@
-// The Controllers pages on a TV, in a game's menu and from the account menu, as SovEmu.Android's
+// The Controllers pages on a TV, in a game's menu and from the Account screen, as SovEmu.Android's
 // `ControllerSettings` (`Controllers.kt`: the device list, then one device's bindings beside the
 // console's pad and the player's controller) and its moulded `PadDiagram` (`Diagram.kt`), at 1.5
 // points to the dp. The rows and their navigation are the shared `GameMenu`'s; this only draws them.

@@ -9,10 +9,10 @@ public enum LaunchText {
     public static let whoIsWatching = "Who's watching?"
     public static let addUser = "Add user"
 
-    /// The account menu's way into the picker: it stands for switching user and server.
+    /// The Account screen's way into the picker: it stands for switching user and server.
     public static let changeUserOrServer = "Change user or server"
 
-    /// Under the current account's tile on the picker opened from the account menu.
+    /// Under the current account's tile on the picker opened from the Account screen.
     public static let signedInNow = "Signed in now"
 
     /// The title of the sign-in form `Add user` opens.

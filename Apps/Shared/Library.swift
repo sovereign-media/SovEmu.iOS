@@ -242,7 +242,7 @@ final class AppSettings {
     var music: Bool {
         didSet { defaults.set(music, forKey: "music") }
     }
-    /// The system the account menu's *Controllers* last showed, as on Android: it opens on it
+    /// The system the Account screen's *Controllers* last showed, as on Android: it opens on it
     /// again while it still has games.
     var controllersSystem: String? {
         didSet { defaults.set(controllersSystem, forKey: "controllersSystem") }

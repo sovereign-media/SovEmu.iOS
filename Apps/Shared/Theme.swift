@@ -14,6 +14,8 @@ enum Sov {
     static let slate500 = Color(hex: 0x64748B)
     static let slate950 = Color(hex: 0x020617)
     static let red300 = Color(hex: 0xFCA5A5)
+    static let red400 = Color(hex: 0xF87171)
+    static let red700 = Color(hex: 0xB91C1C)
     static let amber200 = Color(hex: 0xFDE68A)
 }
 

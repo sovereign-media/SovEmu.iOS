@@ -42,7 +42,7 @@ struct MenuItem: Identifiable {
 /// buttons, by its own label, by pressing an input on that device, with the system's pad and the
 /// player's controller drawn side by side. Its mappings are a `ControllerSettingsModel`'s, as
 /// SovEmu.Android's `ControllerSettings` (both ways in: a game's menu, on the game's system, and
-/// the account menu's): saved to the server per model and system, read back after each save or
+/// the Account screen's): saved to the server per model and system, read back after each save or
 /// reset; players are for this session only.
 @MainActor
 @Observable
@@ -101,13 +101,13 @@ final class GameMenu {
 
     // MARK: The controller settings
 
-    /// The account menu's *Controllers* (SovEmu.Android's `Route.Controllers`): the Controllers
+    /// The Account screen's *Controllers* (SovEmu.Android's `Route.Controllers`): the Controllers
     /// page is the first, so Back and Done there close it.
     @ObservationIgnored var controllersOnly = false
     /// The systems whose mappings the device page can edit, chosen in its *System* field (Android's
     /// `ChoiceField("System")`: "All systems", then each): `controllerSystems`.
     @ObservationIgnored private(set) var systems: [SystemSummary] = []
-    /// Another of `systems` was chosen (the account menu remembers it).
+    /// Another of `systems` was chosen (the Account screen remembers it).
     @ObservationIgnored private var onSystem: (String) -> Void = { _ in }
     /// The mappings and controls of the system shown (SovEmu.Android's `ControllerSettingsModel`):
     /// saves and resets go through it, and it reads back what is in force. In a game it is the

@@ -114,6 +114,29 @@ struct APITests {
         #expect(none == nil)
     }
 
+    /// The Account screen's Profile reads one query: the user's own facts and the server's build,
+    /// passed on as the server sends them (the words are `AccountFacts`'s).
+    @Test func readsTheAccount() async throws {
+        let (api, bodies) = api("""
+            {"data":{"me":{"user":{"username":"ada","role":"ADMIN"},"joinedAt":"2026-01-02 03:04:05",
+             "gamesPlayed":7,"starts":19,"lastPlayedAt":null,"saveBytes":3565158.0,"saveFiles":12},
+             "buildInfo":{"version":"0.1.0-rc.1","revision":"0123456789abcdef","startedAt":1764600000.5}}}
+            """)
+        let account = try await api.account()
+        #expect(account == AccountInfo(
+            username: "ada", role: .admin, joinedAt: "2026-01-02 03:04:05", gamesPlayed: 7, starts: 19,
+            lastPlayedAt: nil, saveBytes: 3_565_158, saveFiles: 12,
+            server: ServerBuild(version: "0.1.0-rc.1", revision: "0123456789abcdef", startedAt: 1_764_600_000.5)))
+        #expect(try bodies.only()["operationName"] as? String == "Account")
+        // A role a newer server adds grants nothing more than viewing.
+        let newer = try await self.api("""
+            {"data":{"me":{"user":{"username":"kid","role":"GUEST"},"joinedAt":null,"gamesPlayed":0,"starts":0,
+             "lastPlayedAt":null,"saveBytes":0,"saveFiles":0},
+             "buildInfo":{"version":"0.1.0","revision":null,"startedAt":0}}}
+            """).0.account()
+        #expect(newer.role == .viewer && newer.server.revision == nil)
+    }
+
     /// The menus play the server's tracks, at full URLs on this server: the app ships none, and a
     /// player cannot open a path.
     @Test func readsTheMenuMusic() async throws {

@@ -31,6 +31,9 @@ packages:
 
 settings:
   base:
+    # The app's version, in its Info.plist (CFBundleShortVersionString and CFBundleVersion); the
+    # commit beside it is stamped by scripts/stamp-build.sh (the TV target's "Stamp build
+    # provenance" phase). The Account screen shows both: `0.1.0 (abc1234)`.
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 
@@ -108,9 +111,24 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "SovEmu streams games from your SovEmu server on the local network."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
+        # The stamp below runs git and writes the built Info.plist: outside the script sandbox.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      # Writes the commit into the built Info.plist (SovEmuGitSha): GITHUB_SHA in CI, else git's
+      # HEAD (-dirty with uncommitted changes). Its input is the processed Info.plist, so it runs
+      # after Xcode writes it and before signing.
+      - name: Stamp build provenance
+        script: '"$SRCROOT/scripts/stamp-build.sh"'
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     info:
       path: Apps/TV/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The commit, written by scripts/stamp-build.sh into the built app; empty unstamped.
+        SovEmuGitSha: ""
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         # A controller moves focus in the menus as the Siri Remote does; while a game plays, the

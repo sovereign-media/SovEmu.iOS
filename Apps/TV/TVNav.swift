@@ -1,9 +1,10 @@
 // The signed-in TV app's frame, as SovEmu.Android's TV app (`Nav.kt`, after the web's SideNav):
 // the wordmark at the top left, and a floating dock on the left edge, icons at rest and labelled
 // pills while it has the focus: Home, Search, Systems (a menu of the systems with games, under
-// their makers) and the account (a menu of the app's settings, the controllers, each system's
-// display filter, changing user or server, and signing out). Sizes are Android TV's in dp, times `dp` (Android lays a TV out on 1280 dp,
-// the web client at 150%: 1.5 points each on a 1920-point screen).
+// their makers) and the account (the Account screen, `TVAccount.swift`: the profile, the app's
+// settings, changing user or server, and signing out). Sizes are Android TV's in dp, times `dp`
+// (Android lays a TV out on 1280 dp, the web client at 150%: 1.5 points each on a 1920-point
+// screen).
 import SwiftUI
 import SovEmuKit
 
@@ -12,7 +13,7 @@ let dp: CGFloat = 1.5
 
 /// Which section a page belongs to, lit in the dock.
 enum TVSection: Hashable {
-    case home, search, systems
+    case home, search, systems, account
 }
 
 /// A dock entry, for the focus.
@@ -20,20 +21,9 @@ private enum DockEntry: Hashable {
     case home, search, systems, account
 }
 
-/// The menu open beside the dock.
-private enum DockMenu {
-    case systems, account
-    /// The account's *Display filters*, which goes back to the account's menu.
-    case displayFilters
-}
-
 struct MainView: View {
     @Environment(Library.self) private var library
     @Environment(\.api) private var api
-    @Environment(\.controller) private var controller
-    @Environment(AppSettings.self) private var settings
-    /// The account menu's *Controllers*, over everything while open.
-    @State private var controllersOpen = false
     /// The admin's background behind every screen (Android TV's `NavFrame`); none is the surface.
     @State private var background: String?
     @State private var section = TVSection.home
@@ -42,7 +32,8 @@ struct MainView: View {
     /// The system the Systems section shows, chosen from its menu, and the way back inside it.
     @State private var system: SystemSummary?
     @State private var systems: [Route] = []
-    @State private var menu: DockMenu?
+    /// The Systems menu, open beside the dock.
+    @State private var systemsOpen = false
     @FocusState private var docked: DockEntry?
     @Namespace private var scope
     /// What a page has open over it (a panel, a drawer), which dims the dock with the page.
@@ -60,7 +51,7 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .focusSection()
                 .prefersDefaultFocus(in: scope)
-                .disabled(menu != nil)
+                .disabled(systemsOpen)
                 .environment(navDim)
                 .environment(\.brandLine, brandLine)
                 .environment(\.focusDock, FocusDock { docked = entry(for: section) })
@@ -86,25 +77,12 @@ struct MainView: View {
                 // (a top row of covers sits above the pill, outside a left press's beam).
                 .contentShape(Rectangle())
                 .focusSection()
-                .disabled(menu != nil || dimmed)
-            if let menu { menuPanel(menu) }
+                .disabled(systemsOpen || dimmed)
+            if systemsOpen { systemsMenu }
         }
         .animation(.easeOut(duration: 0.25), value: dimmed)
         .focusScope(scope)
         .ignoresSafeArea()
-        .fullScreenCover(isPresented: $controllersOpen) {
-            if let controller, let api {
-                TVControllerSettings(controller: controller, api: api, systems: library.systemList, settings: settings) {
-                    controllersOpen = false
-                }
-                // Only its own Back closes it: never tvOS's Back on the cover.
-                .interactiveDismissDisabled()
-            }
-        }
-        .onChange(of: controllersOpen) { _, open in
-            // Back on the account's entry, as Android returns to where the menu was opened.
-            if !open { docked = .account }
-        }
         .task(id: api?.baseURL) {
             // Without a background the surface shows, as when the admin chose none: nothing to report.
             background = try? await api?.background()
@@ -128,6 +106,8 @@ struct MainView: View {
                 .backToDock(systems.isEmpty) { docked = .systems }
             }
             .id(system?.id)
+        case .account:
+            TVAccountView().backToDock(true) { docked = .account }
         }
     }
 
@@ -138,11 +118,13 @@ struct MainView: View {
         return VStack(spacing: 4 * dp) {
             entry(.home, symbol: "house", label: "Home", current: section == .home) { go(.home) }
             entry(.search, symbol: "magnifyingglass", label: "Search", current: section == .search) { go(.search) }
-            entry(.systems, symbol: "gamecontroller", label: "Systems", current: section == .systems) { menu = .systems }
+            entry(.systems, symbol: "gamecontroller", label: "Systems", current: section == .systems) { systemsOpen = true }
             Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp).padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
-            // Always there, signed in or not: signing out is the way to another server.
+            // Always there, signed in or not: signing out is the way to another server. It opens
+            // the Account screen, where the settings are.
             let name = library.user?.username
-            entry(.account, symbol: nil, avatar: name.map(initials), label: name ?? "Account", current: false) { menu = .account }
+            entry(.account, symbol: nil, avatar: name.map(initials), label: name ?? "Account",
+                  current: section == .account) { go(.account) }
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
         .padding(2 * dp)
@@ -174,42 +156,26 @@ struct MainView: View {
         case .home: .home
         case .search: .search
         case .systems: .systems
+        case .account: .account
         }
     }
 
-    // MARK: - The menus
+    // MARK: - The Systems menu
 
-    @ViewBuilder private func menuPanel(_ which: DockMenu) -> some View {
-        let close = {
-            if which == .displayFilters {
-                menu = .account
-                return
-            }
-            menu = nil
-            docked = which == .systems ? .systems : .account
-        }
-        Group {
-            switch which {
-            case .systems:
-                SystemsMenu(systems: library.systemList) { picked in
-                    menu = nil
-                    system = picked
-                    systems = []
-                    section = .systems
-                }
-            case .account:
-                AccountMenu(close: close, openDisplayFilters: { menu = .displayFilters }, openControllers: {
-                    menu = nil
-                    controllersOpen = true
-                })
-            case .displayFilters:
-                DisplayFiltersMenu()
-            }
+    private var systemsMenu: some View {
+        SystemsMenu(systems: library.systemList) { picked in
+            systemsOpen = false
+            system = picked
+            systems = []
+            section = .systems
         }
         .padding(.leading, (10 + 56) * dp)
         .frame(maxHeight: .infinity)
         .focusSection()
-        .onExitCommand(perform: close)
+        .onExitCommand {
+            systemsOpen = false
+            docked = .systems
+        }
     }
 }
 
@@ -227,8 +193,10 @@ private struct DockLabel: View {
         HStack(spacing: 0) {
             ZStack {
                 if let avatar {
+                    // On the current pill (the accent) the disc is lighter, so it still shows.
                     Text(avatar).font(.system(size: 10 * dp, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 28 * dp, height: 28 * dp).background(Sov.accent, in: Circle())
+                        .frame(width: 28 * dp, height: 28 * dp)
+                        .background(current ? Color.white.opacity(0.25) : Sov.accent, in: Circle())
                 } else if let symbol {
                     Image(systemName: symbol).font(.system(size: 18 * dp, weight: .regular))
                         .foregroundStyle(current || focused ? .white : Sov.slate400)
@@ -281,8 +249,9 @@ private struct Wordmark: View {
 
 // MARK: - Menus
 
-/// A menu pane beside the dock: the web's dropdown (panel colour, edge, heading).
-private struct DockMenuPane<Content: View>: View {
+/// A menu pane beside the dock (and the Account screen's Display filters): the web's dropdown
+/// (panel colour, edge, heading).
+struct DockMenuPane<Content: View>: View {
     let heading: String
     @ViewBuilder let content: () -> Content
 
@@ -303,7 +272,7 @@ private struct DockMenuPane<Content: View>: View {
 
 /// A menu row: an icon, the label (a detail under it, smaller, for a setting's trade-off), and a
 /// count or status at the end.
-private struct MenuRow<Leading: View>: View {
+struct MenuRow<Leading: View>: View {
     let label: String
     var detail: String?
     var trailing: String?
@@ -382,117 +351,6 @@ private struct SystemsMenu: View {
                 }
             }
         }
-    }
-}
-
-/// The account's menu, as Android TV's: Music, Screensaver, Controllers, Display filters, Change
-/// user or server, Sign out.
-private struct AccountMenu: View {
-    @Environment(TVSession.self) private var session
-    @Environment(Library.self) private var library
-    @Environment(AppSettings.self) private var settings
-    let close: () -> Void
-    let openDisplayFilters: () -> Void
-    let openControllers: () -> Void
-
-    var body: some View {
-        DockMenuPane(heading: library.user.map { "Signed in as \($0.username)" } ?? "Signed in") {
-            MenuRow(label: settings.music ? "Music: on" : "Music: off", takesFocus: true) { icon("music.note") } action: {
-                settings.music.toggle()
-            }
-            MenuRow(label: settings.screensaverMinutes == 0 ? "Screensaver: off" : "Screensaver: after \(settings.screensaverMinutes) min") {
-                icon("play")
-            } action: {
-                let choices = AppSettings.screensaverChoices
-                let at = choices.firstIndex(of: settings.screensaverMinutes) ?? 0
-                settings.screensaverMinutes = choices[(at + 1) % choices.count]
-            }
-            MenuRow(label: "Controllers") { icon("gamecontroller") } action: { openControllers() }
-            MenuRow(label: "Display filters") { icon("tv") } action: { openDisplayFilters() }
-            MenuRow(label: "Change user or server") { icon("person.2") } action: {
-                close()
-                session.changeUserOrServer()
-            }
-            MenuRow(label: "Sign out") { icon("rectangle.portrait.and.arrow.right") } action: {
-                close()
-                Task { await session.signOut() }
-            }
-        }
-    }
-
-    private func icon(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 16 * dp)).foregroundStyle(Sov.slate300)
-    }
-}
-
-/// The account's *Display filters*: every system with games and how it is drawn; a system opens
-/// the six filters in the spec's order, the one in force checked, and choosing one keeps it on the
-/// server for every client (SovEmu's docs/DISPLAY_FILTERS.md). Back from the filters returns to
-/// the systems, on the system that was open.
-private struct DisplayFiltersMenu: View {
-    @Environment(Library.self) private var library
-    @Environment(\.api) private var api
-    @State private var settings = DisplayFilterSettings()
-    /// The system whose filter is being chosen; nil while the systems are listed.
-    @State private var editing: SystemSummary?
-    @FocusState private var focused: String?
-
-    var body: some View {
-        Group {
-            if let system = editing {
-                filters(for: system).onExitCommand { close(system) }
-            } else {
-                systems
-            }
-        }
-        .task { await settings.load(api) }
-    }
-
-    private var systems: some View {
-        DockMenuPane(heading: "Display filters") {
-            if let error = settings.error { note(error) }
-            if let filters = settings.filters {
-                ForEach(library.systemList.filter { $0.gameCount > 0 }) { s in
-                    MenuRow(label: s.name, trailing: filters.filter(for: s.id).label) {
-                        Circle().fill(s.accent).frame(width: 10 * dp, height: 10 * dp)
-                    } action: {
-                        editing = s
-                        focused = filters.filter(for: s.id).rawValue
-                    }
-                    .focused($focused, equals: s.id)
-                }
-            } else if settings.error == nil {
-                note("Loading…")
-            }
-        }
-    }
-
-    private func filters(for system: SystemSummary) -> some View {
-        let current = settings.filters?.filter(for: system.id) ?? .fallback
-        return DockMenuPane(heading: system.name) {
-            ForEach(DisplayFilter.allCases, id: \.self) { filter in
-                MenuRow(label: filter.label) {
-                    if filter == current {
-                        Image(systemName: "checkmark").font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.accent)
-                    }
-                } action: {
-                    Task { await settings.set(filter, for: system.id, api: api) }
-                    close(system)
-                }
-                .focused($focused, equals: filter.rawValue)
-            }
-        }
-    }
-
-    /// Back to the systems, the focus on the one that was open.
-    private func close(_ system: SystemSummary) {
-        editing = nil
-        focused = system.id
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
-            .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
     }
 }
 

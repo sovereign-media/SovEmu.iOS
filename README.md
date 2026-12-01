@@ -75,10 +75,13 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an
   iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on),
   *Display filters* (each system's, below), and signing out; CRT scan lines are always drawn over
-  the menus. On the Apple TV the dock's account menu is Android TV's: Music, Screensaver,
-  *Controllers* (the in-game menu's Controllers pages outside a game, opened on the system last
-  chosen; players chosen there hold in the next game), Display filters, Change user or server,
-  Sign out.
+  the menus. On the Apple TV the dock's account entry opens the **Account** screen, with two
+  tabs. *Profile*: the avatar, name and role, *Change user or server* and *Sign out*, beside a
+  panel of facts: the account's (member since, games played, last played, saves) and this
+  device's (the device, the app's version with its commit, the server, its version and uptime).
+  *Settings*: Music, Screensaver, *Controllers* (the in-game menu's Controllers pages outside a
+  game, opened on the system last chosen; players chosen there hold in the next game) and
+  Display filters.
 
 **Playing:**
 - **Starting a game:** a loading bar follows the server's start (`startProgress`, four times a
@@ -124,7 +127,7 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   OK or Slow with the longest gap, and says what the numbers can't see; one with no analog stick
   or trigger says it can't be checked, and Back cancels. A card names the controller's kind but
   not how it is connected, which tvOS doesn't say.
-- **Remapping:** in-game menu → Controllers (or, on the Apple TV, the account menu's), one page
+- **Remapping:** in-game menu → Controllers (or, on the Apple TV, the Account screen's Settings), one page
   for both, as SovEmu.Android's `ControllerSettings`. Change a device's player (for this
   session), or remap it, through its *System* choice, for **a system** (its buttons by the
   console's own labels: a Mega Drive's A, B, C; in a game it opens on the game's, and every

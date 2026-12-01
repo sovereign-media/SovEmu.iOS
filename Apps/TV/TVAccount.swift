@@ -1,0 +1,585 @@
+// The TV's Account screen, which the dock's account entry opens: a header with the title and two
+// tabs, Profile (who is signed in, with Change user or server and Sign out, beside a panel of
+// facts about the account and this device) and Settings (music, the screensaver, the controllers
+// and each system's display filter). As SovEmu.Android's TV `AccountScreen` and SovEmu.Web's
+// `routes/account.tsx`; the words are SovEmuKit's `AccountFacts`. Sizes are points on the
+// 1920-point screen.
+import SovEmuKit
+import SwiftUI
+
+/// The Account screen's tabs.
+enum AccountTab: Hashable, CaseIterable {
+    case profile, settings
+
+    var label: String {
+        switch self {
+        case .profile: "Profile"
+        case .settings: "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .profile: "person.crop.circle"
+        case .settings: "gearshape"
+        }
+    }
+}
+
+/// What can hold the focus on the Account screen.
+private enum AccountFocus: Hashable {
+    case tab(AccountTab)
+    case changeUser, signOut
+    case music, screensaver, controllers, displayFilters
+}
+
+struct TVAccountView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(TVSession.self) private var session
+    @Environment(Library.self) private var library
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.api) private var api
+    @Environment(\.controller) private var controller
+    @Environment(\.brandLine) private var brandLine
+    @State private var tab = AccountTab.profile
+    @State private var load = AccountLoad.loading
+    @State private var controllersOpen = false
+    @State private var displayFiltersOpen = false
+    @FocusState private var focus: AccountFocus?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            header
+            pane
+                .padding(.top, 132)
+        }
+        .padding(.horizontal, 32 * dp)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
+        // Selecting a tab is moving onto it, as tvOS's own tab bars do.
+        .onChange(of: focus) { _, now in
+            if case .tab(let chosen) = now { tab = chosen }
+        }
+        // Read again on each visit: games played and saves change with every game.
+        .task(id: api?.baseURL) { await read() }
+        .task {
+            // Arriving from the dock, the focus is still on its entry: put it on the selected tab,
+            // as the other sections move it into their pages.
+            try? await Task.sleep(for: .milliseconds(150))
+            if focus == nil { focus = .tab(tab) }
+        }
+    }
+
+    private func read() async {
+        guard let api else {
+            load = .failed
+            return
+        }
+        load = .loading
+        do {
+            load = .loaded(try await api.account())
+        } catch is CancellationError {
+            // The screen went away: nothing to show.
+        } catch {
+            load = .failed
+        }
+    }
+
+    // MARK: - The header
+
+    /// The title on the wordmark's line, the tabs centred over the page on the same line. The tab
+    /// strip is a focus section that hands the focus to the selected tab, so Up from anywhere in
+    /// a pane lands on it, never on whichever tab is nearer.
+    private var header: some View {
+        ZStack(alignment: .topLeading) {
+            Text("Account").font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white)
+                .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
+            HStack(spacing: 12) {
+                ForEach(AccountTab.allCases, id: \.self) { item in
+                    Button { tab = item } label: {
+                        Label(item.label, systemImage: item.symbol)
+                            .font(.system(size: 24, weight: .semibold))
+                            .padding(.horizontal, 30)
+                            .frame(height: 60)
+                    }
+                    .buttonStyle(AccountTabStyle(selected: tab == item))
+                    .focused($focus, equals: .tab(item))
+                }
+            }
+            .padding(6)
+            .background(Sov.surface.opacity(0.9), in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 2))
+            .focusSection()
+            .defaultFocus($focus, .tab(tab))
+            .frame(maxWidth: .infinity)
+            .padding(.top, max(0, (brandLine?.middle ?? 54) - 36))
+        }
+    }
+
+    // MARK: - The panes
+
+    @ViewBuilder private var pane: some View {
+        switch tab {
+        case .profile:
+            profile
+                .focusSection()
+                .defaultFocus($focus, .changeUser)
+        case .settings:
+            settingsPane
+                .focusSection()
+                .defaultFocus($focus, .music)
+        }
+    }
+
+    // MARK: Profile
+
+    private var profile: some View {
+        HStack(alignment: .top, spacing: 60) {
+            identity
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                facts(AccountFacts(load, now: context.date))
+            }
+        }
+    }
+
+    /// The avatar, the name and the role, then the account's two buttons. No panel: the facts
+    /// beside it are the screen's one.
+    private var identity: some View {
+        let user = library.user
+        let loaded: AccountInfo? = if case .loaded(let info) = load { info } else { nil }
+        let name = user?.username ?? loaded?.username
+        let role = user?.role ?? loaded?.role
+        return VStack(spacing: 0) {
+            Text(name.map(initials) ?? "")
+                .font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 180, height: 180)
+                .background(Sov.accent, in: Circle())
+                .padding(12)
+                .overlay(Circle().strokeBorder(Sov.accent, lineWidth: 6))
+            Text(name ?? AccountFormat.loading)
+                .font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
+                .lineLimit(1).truncationMode(.tail)
+                .padding(.top, 30)
+            if let role {
+                RolePill(role: role).padding(.top, 18)
+            }
+            VStack(spacing: 15) {
+                AccountButton(label: "Change user or server", symbol: "arrow.left.arrow.right") {
+                    session.changeUserOrServer()
+                }
+                .focused($focus, equals: .changeUser)
+                AccountButton(label: "Sign out", symbol: "rectangle.portrait.and.arrow.right", danger: true) {
+                    Task { await session.signOut() }
+                }
+                .focused($focus, equals: .signOut)
+            }
+            .padding(.top, 48)
+        }
+        .padding(.top, 42)
+        .frame(width: 456)
+    }
+
+    /// The facts, read and never focused: the account's, a rule, then this device's.
+    private func facts(_ facts: AccountFacts) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading("Account")
+            FactRow(symbol: "calendar", label: "Member since", value: facts.memberSince)
+            FactRow(symbol: "gamecontroller", label: "Games played", value: facts.gamesPlayed)
+            FactRow(symbol: "clock", label: "Last played", value: facts.lastPlayed)
+            FactRow(symbol: "externaldrive", label: "Saves", value: facts.saves)
+            Rectangle().fill(Sov.edge).frame(height: 2).padding(.horizontal, 18).padding(.vertical, 12)
+            heading("This device")
+            FactRow(symbol: "tv", label: "Device", value: UIDevice.current.model)
+            FactRow(symbol: "info.circle", label: "App version", value: AppBuild.label)
+            FactRow(symbol: "globe", label: "Server", value: AccountFormat.orEmpty(model.serverURL))
+            FactRow(symbol: "server.rack", label: "Server version", value: facts.serverVersion)
+            FactRow(symbol: "timer", label: "Server uptime", value: facts.serverUptime)
+        }
+        .padding(.horizontal, 30)
+        .padding(.vertical, 24)
+        .frame(width: 1140, alignment: .leading)
+        .accountPanel()
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+            .padding(.leading, 18)
+            .frame(height: 48)
+    }
+
+    // MARK: Settings
+
+    /// The app's settings, as the account's dropdown had them: kept on this device (music, the
+    /// screensaver) or on the account (the controllers, each system's display filter).
+    private var settingsPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 18) {
+                Image(systemName: "gearshape").font(.system(size: 36))
+                Text("Settings").font(.system(size: 40, weight: .bold))
+            }
+            .foregroundStyle(.white)
+            .frame(height: 60)
+            Rectangle().fill(Sov.edge).frame(height: 2).padding(.top, 12)
+            VStack(spacing: 18) {
+                SettingRow(symbol: "music.note", label: "Music", hint: "Plays menu music while you browse.") {
+                    settings.music.toggle()
+                } control: {
+                    SettingSwitch(on: settings.music)
+                }
+                .focused($focus, equals: .music)
+                SettingRow(symbol: "sparkles.tv", label: "Screensaver", hint: "Dims the screen when nothing is pressed.") {
+                    let choices = AppSettings.screensaverChoices
+                    let at = choices.firstIndex(of: settings.screensaverMinutes) ?? 0
+                    settings.screensaverMinutes = choices[(at + 1) % choices.count]
+                } control: {
+                    ValueChip(text: AccountFormat.screensaver(minutes: settings.screensaverMinutes))
+                }
+                .focused($focus, equals: .screensaver)
+                SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
+                    controllersOpen = true
+                } control: {
+                    Chevron()
+                }
+                .focused($focus, equals: .controllers)
+                SettingRow(symbol: "tv", label: "Display filters", hint: "Scanlines and screen shaders for each system.") {
+                    displayFiltersOpen = true
+                } control: {
+                    Chevron()
+                }
+                .focused($focus, equals: .displayFilters)
+            }
+            .padding(.top, 24)
+        }
+        .padding(.horizontal, 42)
+        .padding(.vertical, 36)
+        .frame(width: 1080)
+        .accountPanel()
+        .frame(maxWidth: .infinity)
+        .fullScreenCover(isPresented: $controllersOpen, onDismiss: { refocus(.controllers) }) {
+            if let controller, let api {
+                TVControllerSettings(controller: controller, api: api, systems: library.systemList, settings: settings) {
+                    controllersOpen = false
+                }
+                // Only its own Back closes it: never tvOS's Back on the cover.
+                .interactiveDismissDisabled()
+            }
+        }
+        .background {
+            // A second cover hangs off a view of its own: two on one view, and only one presents.
+            Color.clear
+                .fullScreenCover(isPresented: $displayFiltersOpen, onDismiss: { refocus(.displayFilters) }) {
+                    TVDisplayFilters { displayFiltersOpen = false }
+                        .environment(library)
+                        .environment(\.api, api)
+                        .interactiveDismissDisabled()
+                }
+        }
+    }
+
+    /// Back on the row that opened a cover, once the cover has gone.
+    private func refocus(_ row: AccountFocus) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            focus = row
+        }
+    }
+}
+
+// MARK: - Parts
+
+private extension View {
+    /// A panel: the menus' fill and edge, rounded.
+    func accountPanel() -> some View {
+        background(Sov.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 36))
+            .overlay(RoundedRectangle(cornerRadius: 36).strokeBorder(Sov.edge, lineWidth: 3))
+    }
+}
+
+/// A tab: the selected one filled with the accent, as the dock's current section; the focused one
+/// lit and ringed.
+private struct AccountTabStyle: ButtonStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Chip(label: configuration.label, selected: selected) }
+
+    private struct Chip<Label: View>: View {
+        let label: Label
+        let selected: Bool
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            label
+                .foregroundStyle(selected || focused ? .white : Sov.slate400)
+                .background(Capsule().fill(selected ? Sov.accent : focused ? .white.opacity(0.1) : .clear))
+                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3))
+        }
+    }
+}
+
+/// The role under the name: "Admin" in the accent, "Viewer" plain.
+private struct RolePill: View {
+    let role: Role
+
+    var body: some View {
+        Text(AccountFormat.role(role))
+            .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(height: 36)
+            .background(role == .admin ? Sov.accent.opacity(0.35) : Color.white.opacity(0.1), in: Capsule())
+            .overlay(Capsule().strokeBorder(role == .admin ? Sov.accent : Sov.edge, lineWidth: 2))
+    }
+}
+
+/// One of the identity column's buttons: a 360 × 60 pill, outlined at rest, lit and ringed with
+/// the focus. Sign out is the one red control (its outline and its glyph).
+private struct AccountButton: View {
+    let label: String
+    let symbol: String
+    var danger = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            AccountButtonLabel(label: label, symbol: symbol)
+        }
+        .buttonStyle(AccountButtonStyle(danger: danger))
+        .accessibilityLabel(label)
+    }
+}
+
+private struct AccountButtonStyle: ButtonStyle {
+    let danger: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Pill(label: configuration.label, danger: danger) }
+
+    private struct Pill<Label: View>: View {
+        let label: Label
+        let danger: Bool
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            label
+                .background(Capsule().fill(focused ? Color.white.opacity(0.1) : .clear))
+                .overlay(Capsule().strokeBorder(danger ? Sov.red700 : Sov.edge, lineWidth: 3))
+                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3).padding(-4))
+                .environment(\.accountGlyph, danger ? Sov.red400 : focused ? .white : Sov.slate400)
+        }
+    }
+}
+
+/// An account button's glyph and label; the glyph's colour comes from the style.
+private struct AccountButtonLabel: View {
+    let label: String
+    let symbol: String
+    @Environment(\.accountGlyph) private var glyph
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(glyph)
+            Text(label).font(.system(size: 24, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        }
+        .frame(width: 360, height: 60)
+    }
+}
+
+extension EnvironmentValues {
+    /// The colour of an account button's glyph: red on Sign out, white with the focus, else muted.
+    @Entry fileprivate var accountGlyph: Color = .white
+}
+
+/// A fact: its glyph (muted: the row is never focused), the label, and the value at the end.
+private struct FactRow: View {
+    let symbol: String
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Sov.slate400)
+                .frame(width: 30)
+                .padding(.leading, 18)
+            Text(label).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                .lineLimit(1).fixedSize()
+                .padding(.leading, 18)
+            Spacer(minLength: 24)
+            Text(value).font(.system(size: 24)).foregroundStyle(Sov.slate200)
+                .lineLimit(1).truncationMode(.tail)
+                .padding(.trailing, 24)
+        }
+        .frame(height: 60)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A setting: its glyph, the label over a one-line hint, and its control at the end, in a 96-tall
+/// pill outlined at rest and lit and ringed with the focus.
+private struct SettingRow<Control: View>: View {
+    let symbol: String
+    let label: String
+    let hint: String
+    let action: () -> Void
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 18) {
+                Image(systemName: symbol).font(.system(size: 32)).frame(width: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+                    Text(hint).font(.system(size: 20)).foregroundStyle(Sov.slate400)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 24)
+                control()
+            }
+            .padding(.leading, 24)
+            .padding(.trailing, 30)
+            .frame(maxWidth: .infinity)
+            .frame(height: 96)
+        }
+        .buttonStyle(SettingRowStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+private struct SettingRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(label: configuration.label) }
+
+    private struct Row<Label: View>: View {
+        let label: Label
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            label
+                .foregroundStyle(.white)
+                .background(Capsule().fill(focused ? Color.white.opacity(0.1) : .clear))
+                .overlay(Capsule().strokeBorder(Sov.edge, lineWidth: 3))
+                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3).padding(-4))
+        }
+    }
+}
+
+/// Music's switch: the accent track on, grey off, the white knob on the side it is set to.
+private struct SettingSwitch: View {
+    let on: Bool
+
+    var body: some View {
+        Capsule().fill(on ? Sov.accent : Sov.edge)
+            .frame(width: 66, height: 36)
+            .overlay(alignment: on ? .trailing : .leading) {
+                Circle().fill(.white).frame(width: 24, height: 24).padding(6)
+            }
+            .animation(.easeOut(duration: 0.15), value: on)
+            .accessibilityValue(on ? "On" : "Off")
+    }
+}
+
+/// A setting's value: the filter drawer's chip.
+private struct ValueChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 15)
+            .frame(height: 36)
+            .background(Sov.panel, in: Capsule())
+            .overlay(Capsule().strokeBorder(Sov.edge, lineWidth: 2))
+    }
+}
+
+/// A setting that opens a screen of its own.
+private struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.system(size: 24, weight: .semibold)).foregroundStyle(Sov.slate400)
+    }
+}
+
+// MARK: - Display filters
+
+/// The Settings tab's *Display filters*, over the whole screen: the systems' list in the middle,
+/// on the menus' surface. Back from the systems closes it, onto the row that opened it.
+struct TVDisplayFilters: View {
+    let close: () -> Void
+
+    var body: some View {
+        ZStack {
+            Sov.surface.ignoresSafeArea()
+            DisplayFiltersMenu()
+                .focusSection()
+                .onExitCommand(perform: close)
+            Scanlines()
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Every system with games and how it is drawn; a system opens the six filters in the spec's
+/// order, the one in force checked, and choosing one keeps it on the server for every client
+/// (SovEmu's docs/DISPLAY_FILTERS.md). Back from the filters returns to the systems, on the system
+/// that was open.
+private struct DisplayFiltersMenu: View {
+    @Environment(Library.self) private var library
+    @Environment(\.api) private var api
+    @State private var settings = DisplayFilterSettings()
+    /// The system whose filter is being chosen; nil while the systems are listed.
+    @State private var editing: SystemSummary?
+    @FocusState private var focused: String?
+
+    var body: some View {
+        Group {
+            if let system = editing {
+                filters(for: system).onExitCommand { close(system) }
+            } else {
+                systems
+            }
+        }
+        .task { await settings.load(api) }
+    }
+
+    private var systems: some View {
+        DockMenuPane(heading: "Display filters") {
+            if let error = settings.error { note(error) }
+            if let filters = settings.filters {
+                ForEach(library.systemList.filter { $0.gameCount > 0 }) { s in
+                    MenuRow(label: s.name, trailing: filters.filter(for: s.id).label) {
+                        Circle().fill(s.accent).frame(width: 10 * dp, height: 10 * dp)
+                    } action: {
+                        editing = s
+                        focused = filters.filter(for: s.id).rawValue
+                    }
+                    .focused($focused, equals: s.id)
+                }
+            } else if settings.error == nil {
+                note("Loading…")
+            }
+        }
+    }
+
+    private func filters(for system: SystemSummary) -> some View {
+        let current = settings.filters?.filter(for: system.id) ?? .fallback
+        return DockMenuPane(heading: system.name) {
+            ForEach(DisplayFilter.allCases, id: \.self) { filter in
+                MenuRow(label: filter.label) {
+                    if filter == current {
+                        Image(systemName: "checkmark").font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.accent)
+                    }
+                } action: {
+                    Task { await settings.set(filter, for: system.id, api: api) }
+                    close(system)
+                }
+                .focused($focused, equals: filter.rawValue)
+            }
+        }
+    }
+
+    /// Back to the systems, the focus on the one that was open.
+    private func close(_ system: SystemSummary) {
+        editing = nil
+        focused = system.id
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+            .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
+    }
+}

@@ -26,6 +26,19 @@ extension AuthStatus {
     }
 }
 
+extension AccountInfo {
+    init(_ d: SovEmuGraphQL.AccountQuery.Data) {
+        let me = d.me
+        let build = d.buildInfo
+        self.init(
+            // A role a newer server adds grants nothing more than viewing.
+            username: me.user.username, role: Role(rawValue: me.user.role.name) ?? .viewer, joinedAt: me.joinedAt,
+            gamesPlayed: me.gamesPlayed, starts: me.starts, lastPlayedAt: me.lastPlayedAt, saveBytes: me.saveBytes,
+            saveFiles: me.saveFiles,
+            server: ServerBuild(version: build.version, revision: build.revision, startedAt: build.startedAt))
+    }
+}
+
 extension BootstrapConfig {
     init(_ c: SovEmuGraphQL.BootstrapQuery.Data.BootstrapConfig) {
         self.init(
