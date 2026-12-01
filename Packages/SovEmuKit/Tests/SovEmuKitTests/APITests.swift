@@ -36,6 +36,23 @@ struct APITests {
         #expect(body["variables"] as? [String: String] == ["id": "nes"])
     }
 
+    /// Search's rows are drawn as the server sends them: reordering the groups or their games
+    /// here would put a worse match's system above the best one's.
+    @Test func searchKeepsTheServersOrderOfSystemsAndGames() async throws {
+        let (api, bodies) = api("""
+            {"data":{"searchBySystem":[
+              {"system":"snes","games":[\(Self.game(id: 3, extra: #""system":"snes","title":"Zelda""#)),
+                                       \(Self.game(id: 1, extra: #""system":"snes","title":"Another""#))]},
+              {"system":"nes","games":[\(Self.game(id: 2, extra: #""title":"Zelda II""#))]}]}}
+            """)
+        let groups = try await api.searchBySystem("zelda")
+        #expect(groups.map(\.system) == ["snes", "nes"])
+        #expect(groups.map { $0.games.map(\.id) } == [[3, 1], [2]])
+        let body = try bodies.only()
+        #expect(body["operationName"] as? String == "SearchBySystem")
+        #expect(body["variables"] as? [String: String] == ["text": "zelda"])
+    }
+
     @Test func sendsNumbersAsNumbersAndNoneAsAnExplicitNull() async throws {
         let (api, bodies) = api(#"{"data":{"setPatch":true}}"#)
         try await api.setPatch(gameId: 7, patchId: nil)

@@ -7,7 +7,7 @@ enum Typenames {
     /// The schema type of the objects under each field name the documents use.
     static let byField: [String: String] = [
         "bootstrapConfig": "BootstrapConfig", "viewer": "Viewer", "user": "User", "clientConfig": "ClientConfig",
-        "systems": "System", "system": "System", "games": "Game", "search": "Game", "game": "Game",
+        "systems": "System", "system": "System", "games": "Game", "searchBySystem": "SearchGroup", "game": "Game",
         "featured": "Game", "recent": "Game", "added": "Game", "topRated": "Game", "favourites": "Game",
         "home": "Home", "collections": "Collection", "createCollection": "Collection", "autoSave": "SaveSlot",
         "saves": "SaveSlot", "patches": "Patch", "decoration": "Decoration", "cheats": "Cheat", "addCheat": "Cheat",

@@ -68,7 +68,8 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   of 5, ways to play, series, themes) and description, Continue / Start over or Play, starting from any save by its
   picture, the favourite, its collections, and its soft patch (one button steps through the
   original and each patch).
-- **Search** looks across every system.
+- **Search** looks across every system: a row per system with a match, the best match's system
+  first, each a row of covers as on Home (on the Apple TV).
 - **The account tab:** music in the menus (on; it follows the silent switch; the server's tracks,
   streamed from their signed URLs, the app ships none), the screensaver
   (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an

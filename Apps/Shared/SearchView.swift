@@ -1,16 +1,14 @@
 import SovEmuKit
 import SwiftUI
 
-/// Search across every system, as the other clients' search page: the matching games as covers,
-/// asked for once typing pauses; one opens its system with its panel open. The query stays with
-/// the screen, so coming back from that system shows the same results.
+/// Search across every system, as the other clients' search page: the matches a group per system
+/// (the Apple TV draws each as a row; this paused iPhone and iPad screen still lays them out as
+/// one grid of covers), asked for once typing pauses; one opens its system with its panel open.
+/// The query stays with the screen, so coming back from that system shows the same results.
 struct SearchView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
-    @State private var results: Load<[Game]>?
-
-    /// How many results the server sends (`Query.search`'s default).
-    private static let limit = 48
+    @State private var results: Load<[SearchGroup]>?
 
     var body: some View {
         ScrollView {
@@ -19,7 +17,7 @@ struct SearchView: View {
                     Text(line).font(.system(size: 14)).foregroundStyle(isFailure ? Sov.red300 : Sov.slate400)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: onTV(160, tv: 250)), spacing: onTV(16, tv: 40))], spacing: 24) {
-                    ForEach(results?.value ?? []) { GameCard(game: $0, wide: false) }
+                    ForEach((results?.value ?? []).flatMap(\.games)) { GameCard(game: $0, wide: false) }
                 }
             }
             .padding(.horizontal, 24)
@@ -33,13 +31,13 @@ struct SearchView: View {
 
     /// The results for `query` (asked after a pause in typing; a new query cancels the one before
     /// it, which answers nil: nothing changes), as both apps' search pages ask.
-    static func search(_ query: String, api: SovEmuAPI?) async -> Load<[Game]>?? {
+    static func search(_ query: String, api: SovEmuAPI?) async -> Load<[SearchGroup]>?? {
         let q = String(query.trimmingCharacters(in: .whitespaces).prefix(100))
         guard !q.isEmpty else { return .some(nil) }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled, let api else { return nil }
         do {
-            return .ready(try await api.search(q))
+            return .ready(try await api.searchBySystem(q))
         } catch is CancellationError {
             return nil
         } catch {
@@ -51,23 +49,17 @@ struct SearchView: View {
 
     private var summary: String? { Self.summary(results) }
 
-    static func isFailure(_ results: Load<[Game]>?) -> Bool {
+    static func isFailure(_ results: Load<[SearchGroup]>?) -> Bool {
         if case .failed = results { return true }
         return false
     }
 
-    /// The line over the results: how many, or why none.
-    static func summary(_ results: Load<[Game]>?) -> String? {
+    /// The line over the results: why there are none (the rows say what there is).
+    static func summary(_ results: Load<[SearchGroup]>?) -> String? {
         switch results {
         case nil, .loading: nil
         case .failed(let message): message
-        case .ready(let games):
-            switch games.count {
-            case 0: "No games match. Try fewer words."
-            case 1: "1 game"
-            case limit: "The first \(limit) games"
-            default: "\(games.count) games"
-            }
+        case .ready(let groups): groups.isEmpty ? "No games match. Try fewer words." : nil
         }
     }
 }

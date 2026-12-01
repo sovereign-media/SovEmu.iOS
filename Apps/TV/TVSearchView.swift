@@ -1,7 +1,8 @@
-// Search on the TV, as SovEmu.Android's TV app (`feature-tv`'s `ui/Search.kt`): the page's
-// title on the wordmark's line, a field (Select opens tvOS's keyboard), the line saying how many, then the matching
-// games as covers; one opens its system with its panel open. The asking is `SearchView`'s,
-// shared with the iPhone and iPad.
+// Search on the TV, as Sovereign's TV search: the page's title on the wordmark's line, a field
+// (Select opens tvOS's keyboard) and the line saying why there is nothing, then a row per system
+// with a match (the server's order, the best match's system first), each Home's row of portrait
+// game cards; one opens its system with its panel open. The asking is `SearchView`'s, shared with
+// the iPhone and iPad. SovEmu.Android's TV app (`feature-tv`'s `ui/Search.kt`) is its counterpart.
 import SovEmuKit
 import SwiftUI
 
@@ -13,9 +14,11 @@ struct TVSearchView: View {
     @Binding var path: [Route]
     /// Kept with the screen, so Back from a system shows the same results.
     @State private var query = ""
-    @State private var results: Load<[Game]>?
+    @State private var results: Load<[SearchGroup]>?
     @Environment(\.brandLine) private var brandLine
     @FocusState private var focus: LaunchFocus?
+    /// The rows' cards, keyed `system:id` as Home's are.
+    @FocusState private var card: String?
     /// The field takes the focus once, as the section opens (Android's `initial`); coming back
     /// from a result, the focus stays where tvOS restores it.
     @State private var arrived = false
@@ -34,26 +37,27 @@ struct TVSearchView: View {
                     .font(.system(size: 14 * launchDp))
                     .foregroundStyle(SearchView.isFailure(results) ? Sov.red300 : Sov.slate400)
             }
+            .padding(.horizontal, 32 * launchDp)
             .padding(.bottom, 8 * launchDp)
             .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 160 * launchDp), spacing: 16 * launchDp, alignment: .top)],
-                alignment: .leading, spacing: 24 * launchDp
-            ) {
-                // The system page's covers, as Android TV's search shows them.
-                ForEach(results?.value ?? []) { game in
-                    if let system = library.system(game.system) {
-                        TVCoverCard(game: game, system: system, isOpen: false) {
-                            path.append(.system(system, open: game.id))
+            // A row per system, as Home's: each row is its own focus section, so left and right
+            // stay in a row and up and down move between rows (and from the field to the first).
+            VStack(alignment: .leading, spacing: 40 * dp) {
+                ForEach(results?.value ?? []) { group in
+                    TVHomeRow(title: library.system(group.system)?.name ?? group.system.uppercased()) {
+                        ForEach(group.games) { game in
+                            TVGameCard(game: game, wide: false, focus: $card, key: "\(group.system):\(game.id)") {
+                                if let system = library.system(game.system) {
+                                    path.append(.system(system, open: game.id))
+                                }
+                            }
                         }
                     }
                 }
             }
-            .focusSection()
             .padding(.bottom, 112 * launchDp)
         }
-        .contentMargins(.horizontal, 32 * launchDp, for: .scrollContent)
         .scrollClipDisabled()
         // As the system page's: the heading measures from the screen's top, where the wordmark is.
         .ignoresSafeArea()

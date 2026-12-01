@@ -563,9 +563,10 @@ public final class SovEmuAPI: Sendable {
     public func home() async throws -> HomeFeed {
         HomeFeed(try await fetch(SovEmuGraphQL.HomeQuery()))
     }
-    /// Games on every system matching `text` (the server's first 48).
-    public func search(_ text: String) async throws -> [Game] {
-        try await fetch(SovEmuGraphQL.SearchQuery(text: text)).search.map { Game($0.fragments.gameFields) }
+    /// Games on every system matching `text`, a group per system with a match, in the server's
+    /// order (the best match's system first; each system's best 20, best first).
+    public func searchBySystem(_ text: String) async throws -> [SearchGroup] {
+        try await fetch(SovEmuGraphQL.SearchBySystemQuery(text: text)).searchBySystem.map(SearchGroup.init)
     }
 
     /// A game, or `NOT_FOUND`.
