@@ -35,8 +35,10 @@ struct RatingsTests {
 
     /// A game as the server sends it, read through the API.
     private func game(_ extra: String) async throws -> Game {
-        let stub = Stub { _, _ in (200, #"{"data":{"search":["# + APITests.game(id: 7, extra: extra) + "]}}") }
-        return try #require(try await SovEmuAPI(baseURL: stub.base, session: stub.session).search("c").first)
+        let stub = Stub { _, _ in
+            (200, #"{"data":{"searchBySystem":[{"system":"nes","games":["# + APITests.game(id: 7, extra: extra) + "]}]}}")
+        }
+        return try #require(try await SovEmuAPI(baseURL: stub.base, session: stub.session).searchBySystem("c").first?.games.first)
     }
 
     @Test func aGameReadsItsRatingAndLists() async throws {

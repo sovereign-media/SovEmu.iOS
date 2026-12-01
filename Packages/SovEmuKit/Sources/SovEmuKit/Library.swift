@@ -114,6 +114,21 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// One system's matches in a search (`Query.searchBySystem`): the search page's row for it. The
+/// server sends the groups in order (the system with the best match first) and each one's games
+/// best first, so a client draws them as they come.
+public struct SearchGroup: Sendable, Hashable, Identifiable {
+    /// The system's id (`nes`), as `Game.system`.
+    public let system: String
+    public let games: [Game]
+
+    public var id: String { system }
+
+    public init(system: String, games: [Game]) {
+        (self.system, self.games) = (system, games)
+    }
+}
+
 /// `Query.home` and this user's collections: the hero's games, recently played (with their
 /// auto saves), recently added, the best rated, favourites, and a row per collection.
 public struct HomeFeed: Sendable, Equatable {

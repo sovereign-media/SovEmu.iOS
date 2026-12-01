@@ -373,16 +373,18 @@ private struct TickerCellStyle: ButtonStyle {
 
 // MARK: - Rows and cards
 
-/// A titled, horizontally scrolling row.
-private struct TVHomeRow<Content: View>: View {
+/// A titled, horizontally scrolling row: Home's, and Search's row per system (no symbol there).
+struct TVHomeRow<Content: View>: View {
     let title: String
-    let symbol: String
+    var symbol: String?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * dp) {
             HStack(spacing: 8 * dp) {
-                Image(systemName: symbol).font(.system(size: 18 * dp)).foregroundStyle(Sov.slate400)
+                if let symbol {
+                    Image(systemName: symbol).font(.system(size: 18 * dp)).foregroundStyle(Sov.slate400)
+                }
                 Text(title).font(.system(size: 18 * dp, weight: .bold)).foregroundStyle(.white)
             }
             .padding(.horizontal, 32 * dp)
@@ -396,14 +398,16 @@ private struct TVHomeRow<Content: View>: View {
     }
 }
 
-/// A game: box art (portrait), or where the player left off (landscape, `wide`).
+/// A game: box art (portrait), or where the player left off (landscape, `wide`). Home's rows and
+/// Search's draw it.
 struct TVGameCard: View {
     @Environment(Library.self) private var library
     let game: Game
     let wide: Bool
     var focus: FocusState<String?>.Binding
     let key: String
-    /// Opens the game: its details over Home, or the Continue row's panel.
+    /// Opens the game: its details over Home, the Continue row's panel, or (from Search) its
+    /// system's page.
     let onOpen: () -> Void
     @State private var covered = false
 

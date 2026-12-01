@@ -101,6 +101,12 @@ extension HomeFeed {
     }
 }
 
+extension SearchGroup {
+    init(_ g: SovEmuGraphQL.SearchBySystemQuery.Data.SearchBySystem) {
+        self.init(system: g.system, games: g.games.map { Game($0.fragments.gameFields) })
+    }
+}
+
 extension GamePatch {
     init(_ p: SovEmuGraphQL.PatchesQuery.Data.Game.Patch) {
         self.init(id: p.id, name: p.name, isDefault: p.isDefault)

@@ -46,6 +46,7 @@ extension SovEmuGraphQL {
       "Patch": SovEmuGraphQL.Objects.Patch,
       "Query": SovEmuGraphQL.Objects.Query,
       "SaveSlot": SovEmuGraphQL.Objects.SaveSlot,
+      "SearchGroup": SovEmuGraphQL.Objects.SearchGroup,
       "Shape": SovEmuGraphQL.Objects.Shape,
       "StartStatus": SovEmuGraphQL.Objects.StartStatus,
       "System": SovEmuGraphQL.Objects.System,
