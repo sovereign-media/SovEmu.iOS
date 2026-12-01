@@ -88,7 +88,7 @@ struct TVControllerList: View {
                               focused: focusedId == "buttons:\(key)", large: false, wide: false)
             }
             if menu.cannotIdentify.contains(key) {
-                Text(Identify.unsupported(device.identity.name))
+                Text(Identify.unsupported(device.identity.name, on: .current))
                     .font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -127,12 +127,12 @@ private struct LatencyPanel: View {
             case .done(nil):
                 Text(LatencyCheck.tooFew).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
             case .done(let result?):
-                Text(result.summary).font(.system(size: dp(14), weight: .semibold)).lineSpacing(dp(5))
+                Text(result.summary(.current)).font(.system(size: dp(14), weight: .semibold)).lineSpacing(dp(5))
                     .foregroundStyle(colour(result.verdict))
                 Text(result.detail).font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
             }
             if state != .noAnalog {
-                Text(LatencyCheck.help).font(.system(size: dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
+                Text(LatencyCheck.help(.current)).font(.system(size: dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
             }
         }
         .fixedSize(horizontal: false, vertical: true)

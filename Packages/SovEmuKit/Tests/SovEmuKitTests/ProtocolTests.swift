@@ -144,20 +144,22 @@ struct ProtocolTests {
             WireProtocol.Pipeline(video: .init(codec: "vp8", kbps: kbps, limitedBy: limitedBy))
         }
         typealias Notice = WireProtocol.QualityNotice
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(8400))
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(8400), client: .tv)
             == Notice(line: "Connection improved. Playing at a higher quality.", icon: "wifi-up"))
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(3300, "connection"))
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(3300, "connection"), client: .tv)
             == Notice(line: "Slow connection. Playing at a lower quality.", icon: "wifi-alert"))
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(800, "client"))
-            == Notice(line: "This device is falling behind. Playing at a lower quality.", icon: "gauge"))
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(800, "client"), client: .tv)
+            == Notice(line: "This TV is falling behind. Playing at a lower quality.", icon: "gauge"))
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(800, "client"), client: .tablet)?.line
+            == "This tablet is falling behind. Playing at a lower quality.", "the client is named, never \"device\"")
         // Up again after the device fell behind: the connection did not improve.
-        #expect(WireProtocol.qualityNotice(before: at(800, "client"), now: at(5000))
+        #expect(WireProtocol.qualityNotice(before: at(800, "client"), now: at(5000), client: .tv)
             == Notice(line: "Playing at a higher quality.", icon: "gauge"))
         // The first message, an unchanged one, and a server that does not tell say nothing.
-        #expect(WireProtocol.qualityNotice(before: nil, now: at(5000)) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(5000)) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(0), now: at(5000)) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(0)) == nil)
+        #expect(WireProtocol.qualityNotice(before: nil, now: at(5000), client: .tv) == nil)
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(5000), client: .tv) == nil)
+        #expect(WireProtocol.qualityNotice(before: at(0), now: at(5000), client: .tv) == nil)
+        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(0), client: .tv) == nil)
     }
 
     @Test func rejectsOtherPipelineMessages() {

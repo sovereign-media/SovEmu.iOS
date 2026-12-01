@@ -87,13 +87,13 @@ public struct LatencyCheck: Sendable {
             return .slow
         }
 
-        /// The headline: the verdict and the typical gap.
-        public var summary: String {
+        /// The headline: the verdict and the typical gap, as `client` words it.
+        public func summary(_ client: ClientNoun) -> String {
             let ms = max(1, Int(typicalMs.rounded()))
             switch verdict {
             case .good: return "Good: a report about every \(ms) ms."
             case .ok: return "OK: a report about every \(ms) ms. Fine for most games."
-            case .slow: return "Slow: a report only about every \(ms) ms. " + LatencyCheck.slowAdvice
+            case .slow: return "Slow: a report only about every \(ms) ms. " + LatencyCheck.slowAdvice(client)
             }
         }
 
@@ -108,18 +108,20 @@ public struct LatencyCheck: Sendable {
 
     public enum Verdict: Sendable { case good, ok, slow }
 
-    static let slowAdvice =
-        "A controller on a cable or with its own USB receiver, or a clear line of sight to this device, may help."
+    static func slowAdvice(_ client: ClientNoun) -> String {
+        "A controller on a cable or with a USB receiver, or a clear line of sight to this \(client), may help."
+    }
 
     /// Shown while the check runs.
     public static let instruction = "Move the left stick in circles (or squeeze a trigger)…"
 
     /// Shown with every result, and before a check: what the numbers are, and aren't.
-    public static let help =
-        "Rough numbers. This times how often the controller sends its state to this device, which is most of the "
-        + "delay a wireless controller adds. It can't see the controller's own processing or the radio's fixed delay, "
-        + "so two controllers with the same result can still differ. It needs an analog stick or trigger: buttons and "
-        + "the D-pad only send when pressed or released, so they can't be timed."
+    public static func help(_ client: ClientNoun) -> String {
+        "Rough numbers. This times how often the controller sends its state to this \(client), which is most of the "
+            + "delay a wireless controller adds. It can't see the controller's processing or the radio's fixed delay, "
+            + "so two controllers with the same result can still differ. It needs an analog stick or trigger: buttons "
+            + "and the D-pad only send when pressed or released, so they can't be timed."
+    }
 
     /// A controller with no analog stick or trigger.
     public static let noAnalog =

@@ -85,10 +85,11 @@ public enum AccountRefusal: Sendable, Equatable {
     /// The server's answer had no ID token with a `sub`: there is nothing to key it on.
     case noIdentity
 
-    public var message: String {
+    /// What `client` (this app's `ClientNoun`) shows.
+    public func message(_ client: ClientNoun) -> String {
         switch self {
-        case .serverFull: "This device can't hold another user."
-        case .deviceFull: KnownServers.capLine
+        case .serverFull: "This \(client) can't add another user."
+        case .deviceFull: KnownServers.capLine(client)
         case .noIdentity: "The server didn't say who signed in. Try again."
         }
     }
@@ -97,7 +98,9 @@ public enum AccountRefusal: Sendable, Equatable {
     public static let accountRefused = "account_refused"
 
     /// As the sign-in screen shows it (Android's `exception()`).
-    public var error: AuthError { AuthError(status: 0, code: Self.accountRefused, message: message) }
+    public func error(_ client: ClientNoun) -> AuthError {
+        AuthError(status: 0, code: Self.accountRefused, message: message(client))
+    }
 }
 
 /// What a launch does with the accounts stored for the current server.
@@ -136,23 +139,27 @@ public struct KnownServer: Sendable, Equatable, Hashable {
     public var removeTitle: String { "Remove \(address)?" }
 
     /// Names everyone removing it signs out.
-    public var removeMessage: String {
-        KnownServers.removePrefix + accounts.map(\.label).joined(separator: ", ") + "."
+    public func removeMessage(_ client: ClientNoun) -> String {
+        KnownServers.removePrefix(client) + accounts.map(\.label).joined(separator: ", ") + "."
     }
 }
 
 /// *Choose a server*'s list and the decisions around it, as Sovereign.Android's.
 public enum KnownServers {
     public static let title = "Choose a server"
-    public static let hint = "Each server keeps its own users on this device."
+    public static func hint(_ client: ClientNoun) -> String { "This \(client) keeps a separate list of users for each server." }
     public static let addAServer = "Add a server"
     public static let inUse = "  ·  in use"
-    public static let removePrefix = "Everyone signed in to it on this device will be signed out: "
+    public static func removePrefix(_ client: ClientNoun) -> String {
+        "Everyone signed in to it on this \(client) will be signed out: "
+    }
     public static let remove = "Remove"
     public static let cancel = "Cancel"
 
     /// In `Add a server`'s place when the device holds `StoredAccount.maxServers`.
-    public static let capLine = "This device holds 3 servers. Remove one to add another."
+    public static func capLine(_ client: ClientNoun) -> String {
+        "This \(client) has \(StoredAccount.maxServers) servers. Remove one to add another."
+    }
 
     public static func countLabel(_ count: Int) -> String { count == 1 ? "1 user" : "\(count) users" }
 

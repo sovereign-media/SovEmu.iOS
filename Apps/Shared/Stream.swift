@@ -45,6 +45,9 @@ final class Stream: NSObject, @unchecked Sendable {
     private let capabilities: ClientCapabilities
     /// Read on the main thread (`UIDevice`), and handed in.
     private let clientName: String
+    /// What the quality notices call this client ("This TV is falling behind."), read on the main
+    /// thread when the stream is built.
+    private let clientNoun: ClientNoun
     private var pc: RTCPeerConnection!
     /// The input channel, for `InputLoop`.
     private(set) var channel: RTCDataChannel!
@@ -93,11 +96,12 @@ final class Stream: NSObject, @unchecked Sendable {
 
     /// Builds the peer connection, its transceivers and the input channel: any thread.
     init(api: SovEmuAPI, iceServers: [IceServer], videoView: RTCVideoRenderer, capabilities: ClientCapabilities,
-         clientName: String) {
+         clientName: String, clientNoun: ClientNoun) {
         self.api = api
         self.videoView = videoView
         self.capabilities = capabilities
         self.clientName = clientName
+        self.clientNoun = clientNoun
         super.init()
         tap.latency = frameLatency
         tap.onFirst = { [weak self] in DispatchQueue.main.async { self?.onFirstFrame?() } }
@@ -279,7 +283,7 @@ extension Stream {
         // The check's result comes again with the pipeline: a lost `0x83` is not missed.
         if let link = pipeline.link, self.link != link, LinkLabels.supersedes(self.link, link) { setLink(link) }
         guard pipeline != self.pipeline else { return }
-        let notice = WireProtocol.qualityNotice(before: self.pipeline, now: pipeline)
+        let notice = WireProtocol.qualityNotice(before: self.pipeline, now: pipeline, client: clientNoun)
         self.pipeline = pipeline
         if let notice { onQuality?(notice) }
         onPipeline?(pipeline)

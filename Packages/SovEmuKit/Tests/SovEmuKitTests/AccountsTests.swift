@@ -57,6 +57,14 @@ struct AccountsTests {
         #expect(StoredAccount.refusalFor(three, server: "https://b") == nil)
     }
 
+    /// A refusal names the client the player is on, never "device", as the other clients do.
+    @Test func aRefusalNamesTheClient() {
+        #expect(AccountRefusal.serverFull.message(.tv) == "This TV can't add another user.")
+        #expect(AccountRefusal.deviceFull.message(.phone) == "This phone has 3 servers. Remove one to add another.")
+        #expect(AccountRefusal.serverFull.error(.tablet).message == "This tablet can't add another user.")
+        #expect(KnownServers.hint(.tv) == "This TV keeps a separate list of users for each server.")
+    }
+
     /// Two or more accounts must never refresh anyone before someone is chosen.
     @Test func aLaunchDecidesByTheCount() {
         #expect(LaunchAccounts.decide(0) == .login)
@@ -74,7 +82,7 @@ struct AccountsTests {
         #expect(list.map(\.address) == ["https://one", "http://two"])
         #expect(list[0].countLine == "2 users  ·  in use")
         #expect(list[1].countLine == "1 user")
-        #expect(list[0].removeMessage == "Everyone signed in to it on this device will be signed out: ada, cy.")
+        #expect(list[0].removeMessage(.tv) == "Everyone signed in to it on this TV will be signed out: ada, cy.")
         #expect(KnownServers.successor(list, removed: list[0]) == list[1])
         #expect(KnownServers.successor(list, removed: list[1]) == list[0])
         #expect(KnownServers.successor(Array(list.prefix(1)), removed: list[0]) == nil)

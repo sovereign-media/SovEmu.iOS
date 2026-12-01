@@ -112,12 +112,12 @@ extension WireProtocol {
     /// bitrate the worker tells the player of moved (it only does in steps worth telling). Nil
     /// when it has not, or when either side does not know it (the first message, an older
     /// server).
-    public static func qualityNotice(before: Pipeline?, now: Pipeline) -> QualityNotice? {
+    public static func qualityNotice(before: Pipeline?, now: Pipeline, client: ClientNoun) -> QualityNotice? {
         let (was, current) = (before?.video.kbps ?? 0, now.video.kbps)
         guard was != 0, current != 0, was != current else { return nil }
         if current < was {
             return now.video.limitedBy == "client"
-                ? QualityNotice(line: "This device is falling behind. Playing at a lower quality.", icon: "gauge")
+                ? QualityNotice(line: "This \(client) is falling behind. Playing at a lower quality.", icon: "gauge")
                 : QualityNotice(line: "Slow connection. Playing at a lower quality.", icon: "wifi-alert")
         }
         // Back up from a fall that was the device's: the connection had nothing to do with it.

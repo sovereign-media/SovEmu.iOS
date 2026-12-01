@@ -766,10 +766,12 @@ struct PlayerView: View {
     private func streamBuilder(api: SovEmuAPI, iceServers: [IceServer]) -> () -> Task<Stream, Never> {
         let capabilities = DeviceCapabilities.document()
         let clientName = ClientEvents.clientName
+        let clientNoun = ClientNoun.current
         let view = video
         return {
             Task.detached {
-                Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName)
+                Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName,
+                       clientNoun: clientNoun)
             }
         }
     }

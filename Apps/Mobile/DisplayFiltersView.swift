@@ -30,7 +30,7 @@ struct DisplayFiltersView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             } footer: {
-                Text("How each system's games are drawn, on every device you play on. The in-game menu changes the game's system too.")
+                Text("How each system's games are drawn, on every TV, phone or browser you sign in to. The in-game menu changes the game's system too.")
             }
         }
         .plainListBackground()
