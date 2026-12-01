@@ -33,9 +33,11 @@ final class Stream: NSObject, @unchecked Sendable {
             audioProcessingModule: nil)
     }()
 
-    /// Most audio packets the jitter buffer may hold: 150 ms at the server's 10 ms a packet,
-    /// which holds the buffer's own target to about 110 ms, as SovEmu.Android's.
-    private static let audioBufferMaxPackets: Int32 = 15
+    /// Most audio packets the jitter buffer may hold, as SovEmu.Android's. The server sends each
+    /// emulated frame's sound as one packet (about 17 ms at 60 fps), so 6 is about 100 ms, which
+    /// holds the buffer's own target to about 75 ms (three quarters of it). An older server's
+    /// 10 ms packets make it 60 ms.
+    private static let audioBufferMaxPackets: Int32 = 6
 
     private let api: SovEmuAPI
     private let videoView: RTCVideoRenderer
