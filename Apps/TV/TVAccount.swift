@@ -21,7 +21,7 @@ enum AccountTab: Hashable, CaseIterable {
     var symbol: String {
         switch self {
         case .profile: "person.crop.circle"
-        case .settings: "gearshape"
+        case .settings: "slider.horizontal.3"
         }
     }
 }
@@ -48,10 +48,12 @@ struct TVAccountView: View {
     @FocusState private var focus: AccountFocus?
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        VStack(alignment: .leading, spacing: 0) {
             header
+            // The pane in the middle of what is left below the header, on both tabs.
             pane
-                .padding(.top, 132)
+                .padding(.vertical, 24 * dp)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 32 * dp)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -87,33 +89,33 @@ struct TVAccountView: View {
 
     // MARK: - The header
 
-    /// The title on the wordmark's line, the tabs centred over the page on the same line. The tab
-    /// strip is a focus section that hands the focus to the selected tab, so Up from anywhere in
-    /// a pane lands on it, never on whichever tab is nearer.
+    /// The title on the wordmark's line with the tabs beside it, as SovEmu.Android's. The header is
+    /// a focus section the page's width that hands the focus to the selected tab, so Up from
+    /// anywhere in a pane (the Settings panel sits right of the tabs) lands on it, never on
+    /// whichever tab is nearer.
     private var header: some View {
-        ZStack(alignment: .topLeading) {
+        HStack(spacing: 24 * dp) {
             Text("Account").font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white)
-                .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
-            HStack(spacing: 12) {
+            HStack(spacing: 2 * dp) {
                 ForEach(AccountTab.allCases, id: \.self) { item in
                     Button { tab = item } label: {
                         Label(item.label, systemImage: item.symbol)
-                            .font(.system(size: 24, weight: .semibold))
-                            .padding(.horizontal, 30)
-                            .frame(height: 60)
+                            .labelStyle(AccountTabLabelStyle(selected: tab == item))
+                            .padding(.horizontal, 14 * dp)
+                            .frame(height: 32 * dp)
                     }
                     .buttonStyle(AccountTabStyle(selected: tab == item))
                     .focused($focus, equals: .tab(item))
                 }
             }
-            .padding(6)
+            .padding(4 * dp)
             .background(Sov.surface.opacity(0.9), in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 2))
-            .focusSection()
-            .defaultFocus($focus, .tab(tab))
-            .frame(maxWidth: .infinity)
-            .padding(.top, max(0, (brandLine?.middle ?? 54) - 36))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1 * dp))
         }
+        .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+        .defaultFocus($focus, .tab(tab))
     }
 
     // MARK: - The panes
@@ -150,7 +152,9 @@ struct TVAccountView: View {
         let name = user?.username ?? loaded?.username
         let role = user?.role ?? loaded?.role
         return VStack(spacing: 0) {
-            Text(name.map(initials) ?? "")
+            // The picker's initials (the name's first two letters), so the disc reads the same on
+            // *Who's watching?* and here.
+            Text(session.current?.initials ?? name.map { String($0.prefix(2)).uppercased() } ?? "")
                 .font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 180, height: 180)
                 .background(Sov.accent, in: Circle())
@@ -295,8 +299,8 @@ private extension View {
     }
 }
 
-/// A tab: the selected one filled with the accent, as the dock's current section; the focused one
-/// lit and ringed.
+/// A tab, as SovEmu.Android's `Chip`: the selected one quietly filled and outlined, the others muted;
+/// the focused one lit and ringed, as every control on the screen.
 private struct AccountTabStyle: ButtonStyle {
     let selected: Bool
 
@@ -310,9 +314,25 @@ private struct AccountTabStyle: ButtonStyle {
         var body: some View {
             label
                 .foregroundStyle(selected || focused ? .white : Sov.slate400)
-                .background(Capsule().fill(selected ? Sov.accent : focused ? .white.opacity(0.1) : .clear))
-                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3))
+                .background(Capsule().fill(.white.opacity(selected ? 0.15 : focused ? 0.1 : 0)))
+                .overlay(Capsule().strokeBorder(.white.opacity(selected && !focused ? 0.25 : 0), lineWidth: 1 * dp))
+                .overlay(Capsule().strokeBorder(.white.opacity(focused ? 0.6 : 0), lineWidth: 2 * dp))
         }
+    }
+}
+
+/// A tab's glyph and label: 14 dp, the label semibold on the selected tab only.
+private struct AccountTabLabelStyle: LabelStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6 * dp) {
+            configuration.icon.font(.system(size: 14 * dp))
+            configuration.title.font(.system(size: 14 * dp, weight: selected ? .semibold : .regular))
+        }
+        .lineLimit(1)
+        // Its own width: the header's row would otherwise squeeze the labels to an ellipsis.
+        .fixedSize()
     }
 }
 
