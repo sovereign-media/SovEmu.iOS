@@ -341,9 +341,11 @@ private struct TVSlide: View {
                 RemoteImage(path: image)
             } else if let thumb = game.thumb {
                 RemoteImage(path: thumb).blur(radius: 24).opacity(0.5).scaleEffect(1.1)
+                // Sized to the box's own shape, so it sits at the trailing edge with its corners
+                // rounded, not centred in a frame as wide as the hero.
                 RemoteImage(path: game.cover ?? thumb, contentMode: .fit)
+                    .frame(width: heroHeight * 0.7 * (game.thumbAspect ?? defaultBoxAspect), height: heroHeight * 0.7)
                     .clipShape(RoundedRectangle(cornerRadius: 8 * dp))
-                    .frame(height: heroHeight * 0.7)
                     .padding(.trailing, 64 * dp)
             }
         }
@@ -414,8 +416,13 @@ struct TVGameCard: View {
     var body: some View {
         let system = library.system(game.system)
         let short = system?.short ?? game.system.uppercased()
+        // As tall as the row's other cards and as wide as its art's shape makes it, so the art
+        // fills it; art whose shape is not known yet sits in the usual card (SovEmu.Web's GameCard).
+        let art = cardArt(game, wide: wide)
+        let height = (wide ? CardHeight.wide : CardHeight.portrait) * dp
+        let width = height * cardAspect(art?.aspect, wide: wide)
         VStack(alignment: .leading, spacing: 8 * dp) {
-            Button(action: onOpen) { picture(system, short) }
+            Button(action: onOpen) { picture(art, system, short).frame(width: width, height: height) }
                 .buttonStyle(TVFocusCardStyle())
                 .focused(focus, equals: key)
             VStack(alignment: .leading, spacing: 0) {
@@ -427,26 +434,28 @@ struct TVGameCard: View {
             }
             .padding(.horizontal, 2 * dp)
         }
-        .frame(width: (wide ? 288 : 160) * dp)
+        .frame(width: width)
     }
 
-    private func picture(_ system: SystemSummary?, _ short: String) -> some View {
+    private func picture(_ art: CardArt?, _ system: SystemSummary?, _ short: String) -> some View {
         ZStack {
             // Only the Continue row shows where the player left off; the others show box art.
-            if wide, let shot = game.autoSave?.screenshotUrl {
-                Color.black
-                RemoteImage(path: shot, contentMode: .fit, pixelated: true)
+            if let art, art.kind == .screenshot {
+                // The whole frame at the shape the player shows it, on black like a TV.
+                SaveShot(path: art.url, aspect: art.aspect, box: cardAspect(art.aspect, wide: wide))
             } else {
+                // Art of a known shape fills a card of its shape (trimmed only beyond the card's
+                // range); an unmeasured box sits whole on the system's tile.
+                let fill = wide || art?.aspect != nil
                 if !covered {
                     tile(system?.accent ?? Sov.accent)
                     Text(short).font(.system(size: 28 * dp, weight: .black)).foregroundStyle(.white.opacity(0.8))
                 }
-                RemoteImage(path: game.imageSmall ?? game.thumb, contentMode: wide ? .fill : .fit) { loaded in
-                    if wide { covered = loaded }
+                RemoteImage(path: art?.url, contentMode: fill ? .fill : .fit) { loaded in
+                    if fill { covered = loaded }
                 }
             }
         }
-        .aspectRatio(wide ? 16 / 9 : 3 / 4, contentMode: .fit)
     }
 }
 

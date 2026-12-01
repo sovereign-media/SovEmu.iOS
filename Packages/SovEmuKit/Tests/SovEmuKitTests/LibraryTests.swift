@@ -226,12 +226,13 @@ struct LibraryTests {
 
     @Test func readsAGameWithEverythingTheScreensShow() async throws {
         let groups = try await api("""
-            {"data":{"searchBySystem":[{"system":"psx","games":[\(APITests.game(id: 7, extra: #""system":"psx","fileTitle":"Epic (USA)","path":"Epic.chd","size":7.5e8,"lastPlayedAt":"2026-11-19 16:05:56","playCount":2,"image":"/media/i","thumb":"/media/t","releaseDate":"1996-02","developer":"Dev","genre":"RPG","players":"1-2","rating":0.8,"discs":2,"partKind":"DISC","favourite":true,"release":"Rev 1","patch":"Fix","autoSave":{"slot":0,"savedAt":1700000000.5,"screenshotUrl":"/media/s"}"#))]}]}}
+            {"data":{"searchBySystem":[{"system":"psx","games":[\(APITests.game(id: 7, extra: #""system":"psx","fileTitle":"Epic (USA)","path":"Epic.chd","size":7.5e8,"lastPlayedAt":"2026-11-19 16:05:56","playCount":2,"image":"/media/i","thumb":"/media/t","imageAspect":1.3333,"thumbAspect":1.17,"releaseDate":"1996-02","developer":"Dev","genre":"RPG","players":"1-2","rating":0.8,"discs":2,"partKind":"DISC","favourite":true,"release":"Rev 1","patch":"Fix","autoSave":{"slot":0,"savedAt":1700000000.5,"screenshotUrl":"/media/s","screenshotAspect":null}"#))]}]}}
             """).searchBySystem("epic")
         let g = try #require(groups.first?.games.first)
         #expect(g.system == "psx" && g.fileTitle == "Epic (USA)" && g.size == 7.5e8 && g.playCount == 2)
         #expect(g.discs == 2 && g.partKind == .disc && g.favourite && g.patch == "Fix" && g.release == "Rev 1")
         #expect(g.autoSave == SaveSlot(slot: 0, savedAt: 1_700_000_000.5, screenshotUrl: "/media/s"))
+        #expect(g.imageAspect == 1.3333 && g.thumbAspect == 1.17)
         #expect(g.year == "1996" && g.byline == "1996 · Dev · RPG")
     }
 

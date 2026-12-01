@@ -58,7 +58,8 @@ actor ArtCache {
 
 /// A picture from the server (a relative `/media/…` path the API handed out), filling its box;
 /// nothing while there is none, or until it loads. `pixelated` scales without smoothing (a save's
-/// screenshot is console pixels). `shape` is set to the picture's own width over height once it
+/// screenshot is console pixels); `stretch` fills the box at its shape whatever the picture's
+/// (`SaveShot`, which sizes the box to the shape the player shows the frame at). `shape` is set to the picture's own width over height once it
 /// loads (a binding, not a closure, so a trailing closure stays `onLoaded`). `onLoaded` says
 /// whether it drew.
 struct RemoteImage: View {
@@ -66,6 +67,7 @@ struct RemoteImage: View {
     let path: String?
     var contentMode: ContentMode = .fill
     var pixelated = false
+    var stretch = false
     var shape: Binding<Double?>? = nil
     var onLoaded: ((Bool) -> Void)?
     @State private var image: UIImage?
@@ -73,11 +75,11 @@ struct RemoteImage: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(pixelated ? .none : .high)
-                    .aspectRatio(contentMode: contentMode)
-                    .transition(.opacity)
+                let drawn = Image(uiImage: image).resizable().interpolation(pixelated ? .none : .high)
+                Group {
+                    if stretch { drawn } else { drawn.aspectRatio(contentMode: contentMode) }
+                }
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

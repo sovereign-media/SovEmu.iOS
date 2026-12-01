@@ -152,11 +152,13 @@ private struct TVSlotRow: View {
 
     var body: some View {
         HStack(spacing: dp(14)) {
+            // At the shape the player shows it, the raw frame stretched to it (SovEmu.Web's MenuRow).
+            let aspect = item.imageAspect ?? 4 / 3
             ZStack {
                 Color.black
-                if let image = item.image, !image.isEmpty { RemoteImage(path: image, contentMode: .fit, pixelated: true) }
+                if let image = item.image, !image.isEmpty { SaveShot(path: image, aspect: aspect) }
             }
-            .frame(width: dp(56) * 4 / 3, height: dp(56))
+            .frame(width: dp(56) * aspect, height: dp(56))
             .clipShape(RoundedRectangle(cornerRadius: dp(6)))
             .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
             VStack(alignment: .leading, spacing: 0) {

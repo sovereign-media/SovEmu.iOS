@@ -145,7 +145,11 @@ private struct TVPanelArt: View {
             Rectangle().fill(tile(system.accent))
             Text(system.short).font(.system(size: 60 * dp, weight: .black)).foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            RemoteImage(path: game.image ?? game.cover ?? game.thumb, contentMode: game.image != nil ? .fill : .fit)
+            // A vertical screenshot (an upright arcade game) would leave a strip of itself if it
+            // filled the panel: it is shown whole, over a blur of itself (SovEmu.Web's GamePanel).
+            let upright = game.image != nil && (game.imageAspect ?? 4 / 3) < 1
+            if upright { RemoteImage(path: game.image).blur(radius: 24).scaleEffect(1.1) }
+            RemoteImage(path: game.image ?? game.cover ?? game.thumb, contentMode: game.image != nil && !upright ? .fill : .fit)
             // Muted: the menus' music plays on.
             if game.video != nil { VideoSnap(path: game.video) }
             VStack(spacing: 0) {
@@ -155,7 +159,8 @@ private struct TVPanelArt: View {
             if game.image != nil, let cover = game.cover ?? game.thumb {
                 GeometryReader { proxy in
                     RemoteImage(path: cover, contentMode: .fit)
-                        .frame(width: proxy.size.height * 0.5 * 3 / 4, height: proxy.size.height * 0.5)
+                        .frame(width: proxy.size.height * 0.5 * (game.thumbAspect ?? defaultBoxAspect),
+                               height: proxy.size.height * 0.5)
                         .clipShape(RoundedRectangle(cornerRadius: 6 * dp))
                         .padding(.leading, 20 * dp).padding(.bottom, 12 * dp)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -192,15 +197,16 @@ private struct TVSaveBody: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6 * dp)
         VStack(alignment: .leading, spacing: 4 * dp) {
+            // At the shape the player shows it, the raw frame stretched to it (SovEmu.Web's).
+            let aspect = save.screenshotAspect ?? 4 / 3
             ZStack {
-                Color.black
-                RemoteImage(path: save.screenshotUrl, contentMode: .fit, pixelated: true)
+                SaveShot(path: save.screenshotUrl, aspect: aspect)
                 if focused {
                     Color.black.opacity(0.35)
                     Image(systemName: "play.fill").font(.system(size: 20 * dp)).foregroundStyle(.white)
                 }
             }
-            .aspectRatio(4 / 3, contentMode: .fit)
+            .aspectRatio(aspect, contentMode: .fit)
             .clipShape(shape)
             .overlay(shape.strokeBorder(.white.opacity(focused ? 0.8 : 0.1), lineWidth: (focused ? 3 : 1) * dp))
             Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.system(size: 12 * dp, weight: .semibold))

@@ -122,6 +122,14 @@ extension SovEmuGraphQL {
           /// to the grid copies are made on (16 px steps, from 144), and a picture narrower than it is
           /// not enlarged. Without it, the original. Videos are always the original.
           var video: String? { __data["video"] }
+          /// The shape of a kind of its artwork, width over height, so its card can take that shape
+          /// before the picture loads. Null when it has none of that kind, for a video, and for a
+          /// picture not measured yet (the library check measures it).
+          var imageAspect: Double? { __data["imageAspect"] }
+          /// The shape of a kind of its artwork, width over height, so its card can take that shape
+          /// before the picture loads. Null when it has none of that kind, for a video, and for a
+          /// picture not measured yet (the library check measures it).
+          var thumbAspect: Double? { __data["thumbAspect"] }
           var description: String? { __data["description"] }
           /// `YYYY-MM-DD`, `YYYY-MM` or `YYYY`.
           var releaseDate: String? { __data["releaseDate"] }

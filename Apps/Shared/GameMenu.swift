@@ -13,6 +13,8 @@ struct MenuItem: Identifiable {
     var adjust: ((Int) -> Void)?
     /// A picture before the title: a save's screenshot (a `/media/…` path).
     var image: String?
+    /// The shape to show `image` at, width over height (`SaveSlot.screenshotAspect`); 4:3 when nil.
+    var imageAspect: Double?
     /// Whether it can be picked (a load picker's empty slot cannot); dimmed when not.
     var enabled = true
     /// A delete button beside the row (a cheat's).

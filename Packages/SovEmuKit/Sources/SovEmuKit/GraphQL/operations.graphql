@@ -15,6 +15,8 @@ fragment SaveFields on SaveSlot {
   slot
   savedAt
   screenshotUrl
+  # The shape to show the screenshot at (width over height): the PNG is the core's raw frame.
+  screenshotAspect
 }
 
 fragment GameFields on Game {
@@ -34,6 +36,9 @@ fragment GameFields on Game {
   cover: mediaUrl(kind: THUMB, width: 800)
   thumb: mediaUrl(kind: THUMB, width: 400)
   video: mediaUrl(kind: VIDEO)
+  # Each picture's shape (width over height), for a card that takes it; null until measured.
+  imageAspect: mediaAspect(kind: IMAGE)
+  thumbAspect: mediaAspect(kind: THUMB)
   description
   releaseDate
   developer
