@@ -29,16 +29,14 @@ enum ClientEvents {
         }
     }
 
-    /// `ios 0.1.0 (iPad, iPadOS 18.1)`.
+    /// `ios 0.1.0 (abc1234) (Apple TV, tvOS 18.1)`: the build, as the Account screen's App
+    /// version reads, so a fault in the server's log names the commit too.
     static var clientName: String {
         let device = UIDevice.current
-        return "ios \(version) (\(device.model), \(device.systemName) \(device.systemVersion))"
+        return "ios \(AppBuild.label) (\(device.model), \(device.systemName) \(device.systemVersion))"
     }
 
-    /// `SovEmu for iOS 0.1.0 · iPad`: this sign-in, on the admin's Devices page.
-    static var deviceName: String { "SovEmu for iOS \(version) · \(UIDevice.current.model)" }
-
-    private static var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-    }
+    /// `SovEmu for iOS 0.1.0 · Apple TV`: this sign-in, on the admin's Devices page. The version
+    /// alone, not the commit: a new name is sent whenever it changes (`AppModel`).
+    static var deviceName: String { "SovEmu for iOS \(AppBuild.version) · \(UIDevice.current.model)" }
 }

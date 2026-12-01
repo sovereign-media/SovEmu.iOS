@@ -1,4 +1,4 @@
-// The account menu's *Controllers*: the controller settings outside a game, as SovEmu.Android's
+// The Account screen's *Controllers*: the controller settings outside a game, as SovEmu.Android's
 // `Route.Controllers` (SharedRoutes.kt, over `ControllerSettings` in Controllers.kt and
 // `ControllerSettingsViewModel`): the same pages and the same `ControllerSettingsModel` as the
 // in-game menu's Controllers (`TVControllerList`, `TVDevicePage`), on the surface, opened on the

@@ -425,3 +425,24 @@ mutation SetDisplayFilter($system: ID!, $filter: DisplayFilter!) {
     filter
   }
 }
+
+# The Account screen's Profile: the signed-in user's own facts, and which server build answers.
+query Account {
+  me {
+    user {
+      username
+      role
+    }
+    joinedAt
+    gamesPlayed
+    starts
+    lastPlayedAt
+    saveBytes
+    saveFiles
+  }
+  buildInfo {
+    version
+    revision
+    startedAt
+  }
+}

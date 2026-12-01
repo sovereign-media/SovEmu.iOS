@@ -16,7 +16,7 @@ struct RootView: View {
     @State private var music = MenuMusic()
     /// The track that started last, for the toast: `key` new for each start.
     @State private var nowPlaying: (key: Int, track: MenuTrack)?
-    /// The controllers, for every game and for the account menu's *Controllers*: one for the
+    /// The controllers, for every game and for the Account screen's *Controllers*: one for the
     /// app's life, as SovEmu.Android's activity's, so a player chosen there holds in the games.
     @State private var controller = Controller()
 

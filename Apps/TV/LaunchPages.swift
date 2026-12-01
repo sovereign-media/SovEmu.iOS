@@ -10,7 +10,7 @@ import SwiftUI
 /// A tile per account on this server, then *Add user* (hidden at `StoredAccount.maxPerServer`),
 /// three to a row, each row centred; under them *Change server* with the server beside it. Focus
 /// starts on `focusOn` (the account used last, or the one signed in now when opened from the
-/// account menu, whose tile reads *Signed in now*: `current`).
+/// Account screen, whose tile reads *Signed in now*: `current`).
 struct WhoIsWatchingPage: View {
     let accounts: [StoredAccount]
     let server: String

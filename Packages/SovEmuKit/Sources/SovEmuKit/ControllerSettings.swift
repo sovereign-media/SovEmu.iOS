@@ -2,7 +2,7 @@ import Foundation
 
 // The controller settings for one system at a time, after SovEmu.Android's ControllerSettings.kt
 // (`ControllerSettingsModel`), for both ways in on the Apple TV: the in-game menu's *Controllers*
-// opens them on the game's system, the account menu's on the system last chosen, and choosing
+// opens them on the game's system, the Account screen's on the system last chosen, and choosing
 // another loads its mappings and controls in place. In a game, `onChanged` has it read its own
 // mappings again after a save or reset, so the system shown never swaps the ones it plays with.
 
@@ -92,7 +92,7 @@ public func controllerSystems(_ systems: [SystemSummary], current: String?) -> [
     systems.filter { $0.gameCount > 0 || $0.id == current }
 }
 
-/// The system the account menu's *Controllers* opens on, as SovEmu.Android's
+/// The system the Account screen's *Controllers* opens on, as SovEmu.Android's
 /// `ControllerSettingsViewModel.open`: the one last chosen if it is still offered, else the first;
 /// nil while nothing is offered.
 public func controllerSystemToOpen(offered: [String], lastChosen: String?) -> String? {

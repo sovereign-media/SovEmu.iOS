@@ -525,6 +525,10 @@ public final class SovEmuAPI: Sendable {
     public func config() async throws -> ClientConfig {
         try ClientConfig(try await fetch(SovEmuGraphQL.ClientConfigQuery()).clientConfig)
     }
+    /// The Account screen's Profile: the signed-in user's own facts and the server's build.
+    public func account() async throws -> AccountInfo {
+        AccountInfo(try await fetch(SovEmuGraphQL.AccountQuery()))
+    }
     /// The background the admin chose for every screen (a `/media/…` path); nil for none.
     public func background() async throws -> String? {
         try await fetch(SovEmuGraphQL.BackgroundQuery()).background?.url

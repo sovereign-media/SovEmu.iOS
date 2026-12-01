@@ -1,5 +1,5 @@
 // The account's "Display filters" screen's state, on the phone (`DisplayFiltersView`) and the TV
-// (the dock's account menu): every system's filter, changed there for every client. SovEmu.Web's
+// (the Account screen's Settings): every system's filter, changed there for every client. SovEmu.Web's
 // and SovEmu.Android's display filter settings; the in-game menu changes one system's the same way.
 import SovEmuKit
 import SwiftUI
