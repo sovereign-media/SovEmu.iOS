@@ -17,8 +17,8 @@ struct IdentifyTests {
     }
 
     @Test func aControllerThatCannotRumbleHereIsNamed() {
-        #expect(Identify.unsupported("Xbox Wireless Controller")
-            == "This streaming device doesn't support rumble features on Xbox Wireless Controller")
+        #expect(Identify.unsupported("Xbox Wireless Controller", on: .tv)
+            == "This TV doesn't support rumble features on Xbox Wireless Controller")
     }
 
     @Test func everyPlayerFromOneToFour() {

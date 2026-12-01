@@ -219,7 +219,7 @@ final class TVSession {
             show(account, anew: true)
         case .refused(let refusal):
             await pending.api.signOut()
-            throw refusal.error
+            throw refusal.error(.current)
         }
     }
 

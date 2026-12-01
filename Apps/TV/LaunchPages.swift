@@ -114,7 +114,7 @@ struct ChooseServerPage: View {
         ZStack {
             LaunchBackdrop {
                 Text(KnownServers.title).font(.system(size: 26 * launchDp, weight: .bold)).foregroundStyle(.white)
-                Text(KnownServers.hint).font(.system(size: 14 * launchDp)).foregroundStyle(launchMuted)
+                Text(KnownServers.hint(.current)).font(.system(size: 14 * launchDp)).foregroundStyle(launchMuted)
                     .padding(.top, 4 * launchDp).padding(.bottom, 20 * launchDp)
                 VStack(spacing: 10 * launchDp) {
                     ForEach(Array(servers.enumerated()), id: \.element.key) { i, server in
@@ -134,7 +134,7 @@ struct ChooseServerPage: View {
                             .buttonStyle(.launch(.outline, fill: true))
                             .padding(.top, 6 * launchDp)
                     } else {
-                        Text(KnownServers.capLine).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate500)
+                        Text(KnownServers.capLine(.current)).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate500)
                     }
                 }
                 .frame(width: 560 * launchDp)
@@ -178,7 +178,7 @@ private struct RemoveServerConfirm: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16 * launchDp) {
                 Text(server.removeTitle).font(.system(size: 20 * launchDp, weight: .bold)).foregroundStyle(.white)
-                Text(server.removeMessage).font(.system(size: 15 * launchDp)).foregroundStyle(Sov.slate300)
+                Text(server.removeMessage(.current)).font(.system(size: 15 * launchDp)).foregroundStyle(Sov.slate300)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 12 * launchDp) {
                     Button(KnownServers.cancel, action: onCancel).buttonStyle(.launch(.outline)).focused($cancel)

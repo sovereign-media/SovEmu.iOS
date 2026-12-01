@@ -2,6 +2,7 @@
 // presentation the shared screens ask for by intent, and each platform's way of giving it.
 // A TV has no navigation bar, no inspector and no touch: a panel slides in from the right over a
 // dimmed screen and takes the focus, as SovEmu.Android's TV side panels do, and Menu closes it.
+import SovEmuKit
 import SwiftUI
 import WebRTC
 #if os(tvOS)
@@ -17,6 +18,18 @@ func videoDecoderFactory() -> RTCVideoDecoderFactory {
     #else
     RTCDefaultVideoDecoderFactory()
     #endif
+}
+
+extension ClientNoun {
+    /// The client this app runs on, as the text a player sees names it ("This TV is falling
+    /// behind."): the one place it is decided, from the idiom (an iPad is a tablet).
+    @MainActor static var current: ClientNoun {
+        switch UIDevice.current.userInterfaceIdiom {
+        case .tv: .tv
+        case .pad: .tablet
+        default: .phone
+        }
+    }
 }
 
 /// A size for a phone or tablet, or a TV's (seen from across a room, at 1920 points wide).

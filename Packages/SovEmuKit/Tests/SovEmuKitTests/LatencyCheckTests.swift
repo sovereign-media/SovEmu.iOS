@@ -21,7 +21,7 @@ struct LatencyCheckTests {
         #expect(abs(result.typicalMs - 8) < 0.01)
         #expect(result.worstMs == 8)
         #expect(result.verdict == .good)
-        #expect(result.summary == "Good: a report about every 8 ms.")
+        #expect(result.summary(.tv) == "Good: a report about every 8 ms.")
         #expect(result.detail == "Longest gap 8 ms · reaching the app 2 ms · 101 reports.")
     }
 
@@ -29,8 +29,8 @@ struct LatencyCheckTests {
         #expect(try #require(check(Array(repeating: 15, count: 60)).result()).verdict == .ok)
         let slow = try #require(check(Array(repeating: 30, count: 60)).result())
         #expect(slow.verdict == .slow)
-        #expect(slow.summary.hasPrefix("Slow: a report only about every 30 ms. "))
-        #expect(slow.summary.contains("USB receiver"))
+        #expect(slow.summary(.tv).hasPrefix("Slow: a report only about every 30 ms. "))
+        #expect(slow.summary(.tv).contains("USB receiver"))
     }
 
     /// 4 ms reports stamped in whole milliseconds, some landing on the same one.
@@ -77,8 +77,8 @@ struct LatencyCheckTests {
     }
 
     @Test func theHelpSaysTheNumbersAreRoughAndThatItNeedsAnAnalogStick() {
-        #expect(LatencyCheck.help.hasPrefix("Rough numbers."))
-        #expect(LatencyCheck.help.contains("needs an analog stick or trigger"))
-        #expect(LatencyCheck.help.contains("buttons and the D-pad only send when pressed"))
+        #expect(LatencyCheck.help(.tv).hasPrefix("Rough numbers."))
+        #expect(LatencyCheck.help(.tv).contains("needs an analog stick or trigger"))
+        #expect(LatencyCheck.help(.tv).contains("buttons and the D-pad only send when pressed"))
     }
 }

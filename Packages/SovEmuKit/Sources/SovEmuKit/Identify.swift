@@ -14,9 +14,9 @@ public enum Identify {
     /// One blink of the lights, lit then dark, in milliseconds.
     public static let blinkMs: Int64 = 250
 
-    /// What *Identify* says when `controller` can neither rumble nor light up on this device.
-    public static func unsupported(_ controller: String) -> String {
-        "This streaming device doesn't support rumble features on \(controller)"
+    /// What *Identify* says when `controller` can neither rumble nor light up on `client`.
+    public static func unsupported(_ controller: String, on client: ClientNoun) -> String {
+        "This \(client) doesn't support rumble features on \(controller)"
     }
 
     /// The pulses for `port` (0-3): its player number. A pad on no player pulses once.
