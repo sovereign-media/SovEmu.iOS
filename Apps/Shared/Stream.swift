@@ -60,6 +60,14 @@ final class Stream: NSObject, @unchecked Sendable {
     /// The offer being made, from `init`: set once there, before the stream is handed over.
     private var offerReady: Task<String, Error>!
     private var sampler = StatsSampler()
+    /// The receivers asked for their stats once there is video, and the audio's last reading.
+    private var videoReceiver: RTCRtpReceiver?
+    private var audioReceiver: RTCRtpReceiver?
+    private var receiverStats = ReceiverStats()
+    /// A reading has had video: the receivers' reports have all there is to read. Main thread.
+    private var videoSeen = false
+    /// Where a report's entries are copied and read, off WebRTC's thread.
+    private static let statsQueue = DispatchQueue(label: "sovemu.stats", qos: .utility)
     /// Tells this connection's worker the facts once, and again when they change.
     private var facts = FactsSender()
     /// The answer is in: stats may be sampled. Main thread.
@@ -142,8 +150,8 @@ final class Stream: NSObject, @unchecked Sendable {
         pc = Self.factory.peerConnection(with: config, constraints: constraints, delegate: self)
         let recvOnly = RTCRtpTransceiverInit()
         recvOnly.direction = .recvOnly
-        pc.addTransceiver(of: .video, init: recvOnly)
-        pc.addTransceiver(of: .audio, init: recvOnly)
+        videoReceiver = pc.addTransceiver(of: .video, init: recvOnly)?.receiver
+        audioReceiver = pc.addTransceiver(of: .audio, init: recvOnly)?.receiver
         // Both in-band, before the offer: `input` unordered without retransmits, `control`
         // ordered and reliable (the defaults).
         let unreliable = RTCDataChannelConfiguration()
@@ -212,20 +220,61 @@ final class Stream: NSObject, @unchecked Sendable {
     /// that does not, which its estimate of the connection cannot see. A second's stats are
     /// skipped while the channel still holds some unsent (the next will do); the decoder goes once
     /// known, in `facts`. On the main thread.
+    ///
+    /// Once there is video only the video receiver is asked (its report holds the inbound video,
+    /// the transport, the selected pair and its candidates), and the audio receiver every
+    /// `ReceiverStats.audioEvery`th second. Before it, the whole connection: a receiver has no
+    /// inbound-rtp, so no transport or pair, until its first packet, and the worker judges the
+    /// link by the round trip and the path meanwhile.
     func sampleStats() {
         guard connected, !closed, controlOpen else { return }
-        pc.statistics { [weak self] report in
-            let entries = report.statistics.mapValues { StatsEntry(type: $0.type, values: $0.values) }
-            let reading = StatsReading(report: entries, timestampUs: report.timestamp_us)
-            DispatchQueue.main.async {
-                guard let self, !self.closed, self.controlOpen else { return }
-                let stats = self.sampler.sample(reading, inputRtts: self.inputRtts.values(),
-                                                inputToFrameMs: self.frameLatency.medianMs())
-                if let facts = self.facts.next(WireProtocol.facts(stats)) { self.sendControl(facts) }
-                if self.control.bufferedAmount == 0 { self.sendControl(WireProtocol.encodeStats(stats)) }
-                self.onStats?(stats, reading)
+        guard videoSeen, let videoReceiver, let audioReceiver else {
+            read(nil, parse: { StatsReading(report: $0, timestampUs: $1) }) { [weak self] reading in
+                if reading.hasVideo { self?.videoSeen = true }
+                self?.sampled(reading)
+            }
+            return
+        }
+        let withAudio = receiverStats.readsAudio()
+        read(videoReceiver, parse: { StatsReading(report: $0, timestampUs: $1) }) { [weak self] video in
+            guard let self else { return }
+            guard withAudio else { return self.sampled(self.receiverStats.reading(video: video, audio: nil)) }
+            self.read(audioReceiver, parse: { entries, _ in AudioStats(report: entries) }) { [weak self] audio in
+                guard let self else { return }
+                self.sampled(self.receiverStats.reading(video: video, audio: audio))
             }
         }
+    }
+
+    /// Asks for `receiver`'s report (nil: the whole connection's) and reads it with `parse` on
+    /// `statsQueue`, copying only the entries read; `then` has the result on the main thread.
+    private func read<T>(_ receiver: RTCRtpReceiver?, parse: @escaping ([String: StatsEntry], Double) -> T,
+                         then: @escaping (T) -> Void) {
+        let handler: (RTCStatisticsReport) -> Void = { report in
+            // WebRTC's thread: only hand the report over.
+            Self.statsQueue.async {
+                var entries: [String: StatsEntry] = [:]
+                for (id, entry) in report.statistics where StatsEntry.read.contains(entry.type) {
+                    entries[id] = StatsEntry(type: entry.type, values: entry.values)
+                }
+                let result = parse(entries, report.timestamp_us)
+                DispatchQueue.main.async { then(result) }
+            }
+        }
+        if let receiver {
+            pc.statistics(for: receiver, completionHandler: handler)
+        } else {
+            pc.statistics(completionHandler: handler)
+        }
+    }
+
+    /// A second's reading, on the main thread: the stats for the worker and the overlay.
+    private func sampled(_ reading: StatsReading) {
+        guard !closed, controlOpen else { return }
+        let stats = sampler.sample(reading, inputRtts: inputRtts.values(), inputToFrameMs: frameLatency.medianMs())
+        if let facts = facts.next(WireProtocol.facts(stats)) { sendControl(facts) }
+        if control.bufferedAmount == 0 { sendControl(WireProtocol.encodeStats(stats)) }
+        onStats?(stats, reading)
     }
 
     /// One control message, as a text message. Main thread.

@@ -187,6 +187,12 @@ public struct StatsReading: Equatable, Sendable {
 /// `StatsSampler` and SovEmu.Android's do.
 public struct StatsSampler: Sendable {
     private var last: StatsReading?
+    /// The last reading whose audio moved, and the audio's delays then: the audio receiver is read
+    /// every few seconds (`ReceiverStats`), and its delays stay shown in between.
+    private var lastAudio: StatsReading?
+    private var audioBufferMs: Double?
+    private var audioTargetMs: Double?
+    private var audioPlayoutMs: Double?
 
     public init() {}
 
@@ -230,10 +236,31 @@ public struct StatsSampler: Sendable {
             framesDropped: now.framesDropped,
             decoder: now.decoder,
             path: path)
-        stats.audioBufferMs = perFrame(\.audioJitterBufferDelay, \.audioJitterBufferEmittedCount)
-        stats.audioTargetMs = perFrame(\.audioJitterBufferTargetDelay, \.audioJitterBufferEmittedCount)
-        stats.audioPlayoutMs = perFrame(\.audioPlayoutDelay, \.audioPlayoutSamples)
+        sampleAudio(now)
+        (stats.audioBufferMs, stats.audioTargetMs, stats.audioPlayoutMs) = (audioBufferMs, audioTargetMs, audioPlayoutMs)
         return stats
+    }
+
+    /// The audio's delays per sample played since the last reading whose audio moved; kept while
+    /// it has not (a second the audio receiver was not read).
+    private mutating func sampleAudio(_ now: StatsReading) {
+        guard let prev = lastAudio else {
+            lastAudio = now
+            return
+        }
+        func perSample(_ total: KeyPath<StatsReading, Double>, _ count: KeyPath<StatsReading, Double>) -> Double? {
+            let n = now[keyPath: count] - prev[keyPath: count]
+            return n > 0 ? (now[keyPath: total] - prev[keyPath: total]) / n * 1000 : nil
+        }
+        let emitted = now.audioJitterBufferEmittedCount != prev.audioJitterBufferEmittedCount
+        let played = now.audioPlayoutSamples != prev.audioPlayoutSamples
+        guard emitted || played else { return }
+        if emitted {
+            audioBufferMs = perSample(\.audioJitterBufferDelay, \.audioJitterBufferEmittedCount)
+            audioTargetMs = perSample(\.audioJitterBufferTargetDelay, \.audioJitterBufferEmittedCount)
+        }
+        if played { audioPlayoutMs = perSample(\.audioPlayoutDelay, \.audioPlayoutSamples) }
+        lastAudio = now
     }
 }
 
