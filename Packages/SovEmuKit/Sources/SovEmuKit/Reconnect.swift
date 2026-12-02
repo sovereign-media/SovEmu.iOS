@@ -3,14 +3,18 @@ import Foundation
 // Reconnecting (SovEmu#302), as SovEmu.Web's launch.ts and SovEmu.Android's Reconnect.kt (same
 // constants and cases): a connection that fails, stays disconnected past `disconnectedGraceMs`,
 // or never connects within `connectTimeoutMs` is closed and offered again to the same session,
-// which takes the new client in place of the old. After `attempts` reconnects the start has
-// failed (`describeConnectionFailed`). Driven by the connection's states and the app's ticks,
+// which takes the new client in place of the old. After `attempts` reconnects in a row the start
+// has failed (`describeConnectionFailed`); a connection that stayed up for `refillMs` earns them
+// back (SovEmu#365). Driven by the connection's states and the app's ticks,
 // with the time passed in, so its tests need no clock.
 
 public enum Reconnect {
     public static let attempts = 3
     public static let disconnectedGraceMs: Int64 = 5_000
     public static let connectTimeoutMs: Int64 = 15_000
+    /// A connection that stayed up this long earns the reconnects back: they are for a
+    /// connection that cannot be made, not a count of every Wi-Fi drop in an evening's play.
+    public static let refillMs: Int64 = 30_000
 }
 
 /// A connection's state, as WebRTC's `RTCPeerConnectionState` names it.
@@ -18,8 +22,9 @@ public enum PeerState: Sendable {
     case new, connecting, connected, disconnected, failed, closed
 }
 
-/// Watches the game's connections and says when to replace one, counting reconnects over the
-/// whole game rather than per connection.
+/// Watches the game's connections and says when to replace one, counting reconnects in a row
+/// rather than per connection: only a connection that stayed up for `Reconnect.refillMs` starts
+/// the count again.
 public struct ReconnectWatch: Sendable {
     public enum Verdict: Equatable, Sendable {
         /// Keep this connection.
@@ -35,6 +40,7 @@ public struct ReconnectWatch: Sendable {
     private let attempts: Int
     private var openedAt: Int64
     private var connected = false
+    private var connectedAt: Int64 = 0
     private var disconnectedAt: Int64?
     private var over = false
 
@@ -48,6 +54,7 @@ public struct ReconnectWatch: Sendable {
         guard !over else { return .keep }
         switch state {
         case .connected:
+            if !connected { connectedAt = nowMs }
             connected = true
             disconnectedAt = nil
             return .keep
@@ -77,6 +84,7 @@ public struct ReconnectWatch: Sendable {
     }
 
     private mutating func replace(_ nowMs: Int64) -> Verdict {
+        if connected, nowMs - connectedAt >= Reconnect.refillMs { attempt = 0 }
         guard attempt < attempts else {
             over = true
             return .giveUp
