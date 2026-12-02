@@ -1,10 +1,11 @@
 // The player's input, as SovEmu.Android's Stream pump over `InputPump`: reads the controllers
 // from the moment the player appears (so Select+Start or Home opens the menu while the game
-// loads), and sends what SovEmuKit's `InputPump` decides on the current connection's channel.
+// loads), and sends what SovEmuKit's `InputPump` decides (the controller state, `0x10`) on the
+// current connection's input channel.
 // It is woken by the input itself (GameController's handlers, the touch controls), not polled:
 // between changes it sleeps until the pump's next copy or heartbeat. It outlives each
 // connection: a reconnect hands it the new channel, and the packet numbers carry on
-// (`InputSequence`).
+// (`InputSequence`). The pause goes on the control channel (`Stream.paused`), not here.
 
 import Foundation
 import SovEmuKit
@@ -51,7 +52,7 @@ final class InputLoop: @unchecked Sendable {
         timer.cancel()
     }
 
-    /// While true (a menu is open) the game sees nothing pressed, and is paused.
+    /// While true (a menu is open) the game sees nothing pressed (the stream tells it to pause).
     var suspended: Bool {
         get { shared.withLock { $0.suspended } }
         set { shared.withLock { $0.suspended = newValue } }
@@ -108,7 +109,7 @@ final class InputLoop: @unchecked Sendable {
     /// How long until the pump needs to look again.
     private func send(suspended: Bool, inactive: Bool, channel: RTCDataChannel?, eventMs: Int64?) -> Int64 {
         let open = channel?.readyState == .open
-        // With the menu open the game is sent only the pause, and the menu reads the controllers
+        // With the menu open the game is sent nothing held, and the menu reads the controllers
         // itself: no read here. A press held as it closes is not a new one.
         let reading: Controller.Reading
         if suspended {

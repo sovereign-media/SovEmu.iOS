@@ -299,11 +299,13 @@ public struct StartStatus: Codable, Sendable, Equatable {
     public let elapsedMs: Double
     public let phaseMs: Double
     public let error: String?
+    /// The game, once `READY`: what to connect to, with its ICE servers.
+    public let session: SessionInfo?
 
     public init(phase: StartPhase, read: Double? = nil, total: Double? = nil, elapsedMs: Double = 0, phaseMs: Double = 0,
-                error: String? = nil) {
+                error: String? = nil, session: SessionInfo? = nil) {
         (self.phase, self.read, self.total, self.elapsedMs, self.phaseMs, self.error) =
             (phase, read, total, elapsedMs, phaseMs, error)
+        self.session = session
     }
-
 }

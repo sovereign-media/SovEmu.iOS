@@ -3,7 +3,7 @@ import Foundation
 // The loading screen while a game starts, as the other clients' (SovEmu.Web's launch.ts,
 // SovEmu.Android's GameStart.kt): the server's phases (saving the last session, starting the
 // emulator, opening the core, reading the game) turned into one bar that only moves forward,
-// then connecting, the worker's check of the connection (`0x83`, #243), and the wait for the
+// then connecting, the worker's check of the connection (`link`, #243), and the wait for the
 // first picture, which the server cannot see.
 //
 // Reading the game is most of a slow start. When the server knows how much it will read the bar
@@ -124,7 +124,7 @@ public func describeConnectionFailed() -> LaunchView {
                detail: "The server's game ports may be unreachable from here · \(menuKey) opens the menu", fraction: 0)
 }
 
-/// The check of the player's connection before the stream starts (`0x83`, #243): the worker
+/// The check of the player's connection before the stream starts (`link`, #243): the worker
 /// sends no video meanwhile, so it runs between the session being ready and the first picture.
 /// The bar follows its time against its budget. Where the player is shows in a chip of its own
 /// (`LinkLabels.networkLabel`).
@@ -188,6 +188,65 @@ public struct ForwardOnly: Sendable {
 
 /// An id for following one start (letters, digits and dashes, as the server requires).
 public func newStartId() -> String { UUID().uuidString }
+
+// MARK: - Following a start
+
+/// A start the server reports `FAILED`: its `error`, as the server words it.
+public struct StartFailure: Error, LocalizedError, Sendable, Equatable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
+
+/// Starting a game as `docs/GAMEPLAY.md` (section 2) has it, as SovEmu.Web's and SovEmu.Android's
+/// start: `beginSession` answers at once, then `startProgress` is polled every `pollMs` until
+/// the start is `READY` (with the session to connect to) or `FAILED`.
+public enum StartFollower {
+    /// How often the start's progress is asked for.
+    public static let pollMs: Int64 = 250
+
+    /// Begins the start (`begin`) and follows it (`progress`) to the session, handing each status
+    /// to `onStatus` (the loading bar) on the caller's actor. Throws `StartFailure` when the start
+    /// fails, and the server's error when it refuses the start or a poll (a start it does not know
+    /// any more); a poll that fails on the way (no answer) is asked again at the next one. Not
+    /// cancelled when the player leaves: a start left before `READY` is followed to it, so the
+    /// session it gives can be stopped.
+    public static func follow(
+        isolation: isolated (any Actor)? = #isolation,
+        begin: () async throws -> StartStatus,
+        progress: () async throws -> StartStatus,
+        sleep: (Int64) async throws -> Void = { try await Task.sleep(for: .milliseconds($0)) },
+        onStatus: (StartStatus) -> Void
+    ) async throws -> SessionInfo {
+        var status = try await begin()
+        while true {
+            onStatus(status)
+            switch status.phase {
+            case .ready:
+                guard let session = status.session else {
+                    throw APIError(status: 200, message: "The server did not say which game to connect to.")
+                }
+                return session
+            case .failed:
+                throw StartFailure(message: status.error ?? "The game could not start.")
+            default:
+                break
+            }
+            try await sleep(pollMs)
+            while true {
+                do {
+                    status = try await progress()
+                    break
+                } catch let error as APIError where error.code != nil {
+                    throw error
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    try await sleep(pollMs)
+                }
+            }
+        }
+    }
+}
 
 /// What the player's loading screen shows: `label` and `detail`, over a bar at `fraction` (nil:
 /// no bar, an error).

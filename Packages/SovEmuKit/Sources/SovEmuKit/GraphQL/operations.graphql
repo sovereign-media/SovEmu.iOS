@@ -331,20 +331,34 @@ mutation DeleteCheat($gameId: Int!, $cheatId: Int!) {
   deleteCheat(gameId: $gameId, cheatId: $cheatId)
 }
 
-mutation StartSession($gameId: Int!, $startId: String, $slot: Int) {
-  startSession(gameId: $gameId, startId: $startId, slot: $slot) {
+# How far a start has got; once READY, the session to connect to, with the ICE servers (and the
+# relay's credentials) for every connection to it.
+fragment StartStatusFields on StartStatus {
+  phase
+  read
+  total
+  elapsedMs
+  phaseMs
+  error
+  session {
     ...SessionFields
+    iceServers {
+      urls
+      username
+      credential
+    }
+  }
+}
+
+mutation BeginSession($gameId: Int!, $startId: String!, $slot: Int) {
+  beginSession(gameId: $gameId, startId: $startId, slot: $slot) {
+    ...StartStatusFields
   }
 }
 
 query StartProgress($startId: String!) {
   startProgress(startId: $startId) {
-    phase
-    read
-    total
-    elapsedMs
-    phaseMs
-    error
+    ...StartStatusFields
   }
 }
 

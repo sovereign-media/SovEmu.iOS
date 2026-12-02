@@ -9,7 +9,8 @@ extension SovEmuGraphQL {
     static let operationName: String = "StartProgress"
     static let operationDocument: ApolloAPI.OperationDocument = .init(
       definition: .init(
-        #"query StartProgress($startId: String!) { startProgress(startId: $startId) { __typename phase read total elapsedMs phaseMs error } }"#
+        #"query StartProgress($startId: String!) { startProgress(startId: $startId) { __typename ...StartStatusFields } }"#,
+        fragments: [SessionFields.self, StartStatusFields.self]
       ))
 
     public var startId: String
@@ -32,8 +33,8 @@ extension SovEmuGraphQL {
         StartProgressQuery.Data.self
       ] }
 
-      /// How far the start `startId` (given to `startSession`) has got. Poll it while
-      /// `startSession` waits.
+      /// How far the start `startId` (given to `beginSession`) has got: poll it every 250 ms
+      /// until it is `READY`, with its `session`, or `FAILED`. Kept a minute after it finishes.
       var startProgress: StartProgress { __data["startProgress"] }
 
       /// StartProgress
@@ -46,15 +47,11 @@ extension SovEmuGraphQL {
         static var __parentType: any ApolloAPI.ParentType { SovEmuGraphQL.Objects.StartStatus }
         static var __selections: [ApolloAPI.Selection] { [
           .field("__typename", String.self),
-          .field("phase", GraphQLEnum<SovEmuGraphQL.StartPhase>.self),
-          .field("read", Double?.self),
-          .field("total", Double?.self),
-          .field("elapsedMs", Double.self),
-          .field("phaseMs", Double.self),
-          .field("error", String?.self),
+          .fragment(StartStatusFields.self),
         ] }
         static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-          StartProgressQuery.Data.StartProgress.self
+          StartProgressQuery.Data.StartProgress.self,
+          StartStatusFields.self
         ] }
 
         var phase: GraphQLEnum<SovEmuGraphQL.StartPhase> { __data["phase"] }
@@ -67,6 +64,17 @@ extension SovEmuGraphQL {
         /// Since this phase began.
         var phaseMs: Double { __data["phaseMs"] }
         var error: String? { __data["error"] }
+        /// The game, once `READY`: what to connect to (`sessionOffer`), with its `iceServers`.
+        var session: Session? { __data["session"] }
+
+        struct Fragments: FragmentContainer {
+          let __data: DataDict
+          init(_dataDict: DataDict) { __data = _dataDict }
+
+          var startStatusFields: StartStatusFields { _toFragment() }
+        }
+
+        typealias Session = StartStatusFields.Session
       }
     }
   }

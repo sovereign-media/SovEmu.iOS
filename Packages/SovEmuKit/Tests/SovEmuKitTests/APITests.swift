@@ -199,25 +199,37 @@ struct APITests {
         #expect(feed.collections[0].games.map(\.id) == [3])
     }
 
-    @Test func readsSessionsAndTheirDiscs() async throws {
-        let session = try await api("""
-            {"data":{"startSession":{"id":"x","gameId":8,"system":"psx","title":"Epic","core":"PCSX-ReARMed",
-             "width":256,"height":240,"fps":60.0,"connected":false,"discs":2,"disc":1}}}
-            """).0.startSession(gameId: 8)
+    private static let session = #"{"id":"x","gameId":8,"system":"psx","title":"Epic","core":"PCSX-ReARMed","#
+        + #""width":256,"height":240,"fps":60.0,"connected":false,"discs":2,"disc":1,"#
+        + #""iceServers":[{"urls":["stun:a"],"username":null,"credential":null},{"urls":["turn:b","turns:c"],"username":"u","credential":"p"}]}"#
+
+    private static func status(_ phase: String, session: String = "null") -> String {
+        #"{"phase":"\#(phase)","read":null,"total":null,"elapsedMs":10,"phaseMs":5,"error":null,"session":\#(session)}"#
+    }
+
+    @Test func aReadyStartCarriesItsSessionDiscsAndIceServers() async throws {
+        let status = try await api(#"{"data":{"startProgress":"# + Self.status("READY", session: Self.session) + "}}")
+            .0.startProgress(startId: "start-1")
+        let session = try #require(status.session)
+        #expect(status.phase == .ready)
         #expect(session.id == "x" && session.gameId == 8 && !session.connected)
         #expect(session.discs == 2 && session.disc == 1)
+        // The connection's own ICE servers, the relay's credentials with them: not the client
+        // config's, which may be older.
+        #expect(session.iceServers == [IceServer(urls: ["stun:a"]),
+                                       IceServer(urls: ["turn:b", "turns:c"], username: "u", credential: "p")])
     }
 
     /// Continuing is part of the start: no `loadState` races the stream before it exists.
-    @Test func startingFromASaveNamesItsSlotAndAFreshStartSendsNone() async throws {
-        let reply = #"{"data":{"startSession":{"id":"x","gameId":8,"system":"nes","title":"T","core":"FCEUmm","#
-            + #""width":256,"height":240,"fps":60.0,"connected":false,"discs":1,"disc":1}}}"#
-        let (api, bodies) = api(reply)
-        _ = try await api.startSession(gameId: 8, startId: "start-1", slot: 0)
-        _ = try await api.startSession(gameId: 8, startId: "start-2")
+    @Test func beginningFromASaveNamesItsSlotAndAFreshStartSendsNone() async throws {
+        let (api, bodies) = api(#"{"data":{"beginSession":"# + Self.status("LAUNCHING") + "}}")
+        let first = try await api.beginSession(gameId: 8, startId: "start-1", slot: 0)
+        _ = try await api.beginSession(gameId: 8, startId: "start-2")
+        #expect(first.phase == .launching && first.session == nil, "it answers at once, before the game is up")
+        #expect(try bodies.all.map { $0["operationName"] as? String } == ["BeginSession", "BeginSession"])
         let sent = try bodies.all.map { try #require($0["variables"] as? [String: Any]) }
         #expect(sent[0]["slot"] as? Int == 0 && sent[0]["startId"] as? String == "start-1")
-        #expect(sent[1]["slot"] is NSNull)
+        #expect(sent[1]["slot"] is NSNull && sent[1]["gameId"] as? Int == 8)
     }
 
     @Test func readsTheIceServersFromTheJsonScalar() async throws {
@@ -371,7 +383,7 @@ struct APITests {
 
         let notFound = await #expect(throws: APIError.self) {
             try await api(#"{"data":null,"errors":[{"message":"no such game","extensions":{"code":"NOT_FOUND"}}]}"#)
-                .0.startSession(gameId: 1)
+                .0.beginSession(gameId: 1, startId: "start-1")
         }
         #expect(notFound?.code == "NOT_FOUND" && notFound?.isUnauthenticated == false)
 

@@ -23,10 +23,11 @@ struct InputPumpTests {
         UInt32(b[at]) | UInt32(b[at + 1]) << 8 | UInt32(b[at + 2]) << 16 | UInt32(b[at + 3]) << 24
     }
 
-    private func seq(_ b: [UInt8]) -> UInt32 { le32(b, 2) }
-    private func stamp(_ b: [UInt8]) -> UInt32 { le32(b, 6) }
-    private var inputs: [[UInt8]] { sent.packets.filter { $0[0] == 0x01 } }
-    private var sticks: [[UInt8]] { sent.packets.filter { $0[0] == 0x03 } }
+    private func seq(_ b: [UInt8]) -> UInt32 { le32(b, 1) }
+    private func stamp(_ b: [UInt8]) -> UInt32 { le32(b, 5) }
+    private func state(_ b: [UInt8]) -> WireProtocol.ControllerState? { WireProtocol.ControllerState.decode(Data(b)) }
+    private var inputs: [[UInt8]] { sent.packets.filter { $0[0] == 0x10 } }
+    private var sticks: [[UInt8]] { inputs.filter { state($0)?.analog != nil } }
 
     @discardableResult
     private func tick(_ reading: InputReading, _ now: Int64, eventMs: Int64? = nil, paused: Bool = false) -> Int64 {
@@ -71,16 +72,29 @@ struct InputPumpTests {
 
     @Test func aStickComingBackToCentreIsSentThreeTimes() {
         tick(InputReading(analog: [WireProtocol.Analog(lx: 20_000)]), 0)
+        #expect(state(sticks[0])?.analog == [WireProtocol.Analog(lx: 20_000)], "off centre: the sticks go along")
         sent.packets.removeAll()
         tick(InputReading(), 10)
         tick(InputReading(), 10 + InputPumpDefaults.resendMs)
         tick(InputReading(), 10 + 2 * InputPumpDefaults.resendMs)
-        #expect(sticks.count == 3)
-        #expect(Set(sticks.map(seq)).count == 1)
-        // Centred, no stick heartbeat.
-        sent.packets.removeAll()
-        tick(InputReading(), 10 + 10 * InputPumpDefaults.heartbeatMs)
-        #expect(sticks.isEmpty)
+        #expect(inputs.count == 3)
+        #expect(sticks.isEmpty, "centred: a state without sticks, which the worker centres")
+        #expect(Set(inputs.map(seq)).count == 1)
+    }
+
+    @Test func everyPacketIsTheWholeStateWithANewNumberForEachHeartbeat() {
+        // Buttons, hotkeys and sticks in one packet: nothing else goes on the input channel.
+        let held = InputReading(ports: [a], analog: [WireProtocol.Analog(ly: -9000)], fastForward: true)
+        tick(held, 0)
+        tick(held, InputPumpDefaults.resendMs)
+        tick(held, 2 * InputPumpDefaults.resendMs)
+        tick(held, InputPumpDefaults.heartbeatMs)
+        #expect(sent.packets.allSatisfy { $0[0] == 0x10 })
+        #expect(inputs.count == 4)
+        #expect(inputs.map(seq) == [1, 1, 1, 2], "copies keep the number; a heartbeat takes the next")
+        #expect(state(inputs[3]) == WireProtocol.ControllerState(
+            seq: 2, clientTimeMs: UInt32(InputPumpDefaults.heartbeatMs), fastForward: true, buttons: [a],
+            analog: [WireProtocol.Analog(ly: -9000)]))
     }
 
     @Test func aSecondPlayerJoiningIsAChange() {
@@ -88,28 +102,26 @@ struct InputPumpTests {
         sent.packets.removeAll()
         tick(InputReading(ports: [0, 0], analog: []), 5)
         #expect(inputs.count == 1)
-        #expect(inputs[0][10] == 2)
+        #expect(state(inputs[0])?.buttons == [0, 0])
     }
 
-    @Test func pausedTheGameIsSentNothingHeldAndToldToPause() {
-        let held = InputReading(ports: [a], fastForward: true)
+    @Test func pausedTheGameIsSentNothingHeld() {
+        // The pause itself goes on the control channel; the input channel lets everything go.
+        let held = InputReading(ports: [a], analog: [WireProtocol.Analog(lx: 20_000)], fastForward: true)
         tick(held, 0)
         sent.packets.removeAll()
         tick(held, 5, paused: true)
-        #expect(inputs[0][11] == 0 && inputs[0][12] == 0)
-        let hotkeys = sent.packets.first { $0[0] == 0x02 }
-        #expect(hotkeys?[2] == 4)
+        #expect(state(inputs[0]) == WireProtocol.ControllerState(seq: 2, clientTimeMs: 5, buttons: [0]))
     }
 
     @Test func aNewConnectionCarriesOnTheGamesPacketNumbers() {
-        // The worker remembers the last number it took across a reconnect, and drops anything
-        // no newer: numbers started again would leave the game deaf to input.
+        // A new connection may start from any number, but one count for the game costs nothing
+        // and keeps a reconnect from ever looking older to the worker.
         let sequence = InputSequence()
         let first = (0..<3).map { _ in sequence.nextInput() }
         let afterReconnect = sequence.nextInput()
         #expect(first == [1, 2, 3])
         #expect(afterReconnect > first[2])
-        #expect(sequence.nextAnalog() == 1)
     }
 
     @Test func aPlayerWhoseControllerWentAwayIsSentReleased() {
@@ -118,6 +130,6 @@ struct InputPumpTests {
         sent.packets.removeAll()
         tick(InputReading(ports: [0], analog: []), 5)
         #expect(inputs.count == 1)
-        #expect(inputs[0][10] == 2 && inputs[0][13] == 0 && inputs[0][14] == 0)
+        #expect(state(inputs[0])?.buttons == [0, 0])
     }
 }

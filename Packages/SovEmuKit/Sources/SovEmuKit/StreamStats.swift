@@ -1,17 +1,13 @@
 import Foundation
 
 extension WireProtocol {
-    static let typeStats: UInt8 = 0x04
-
-    /// This client's view of the stream (`0x04`: type, version, then a JSON object), sent once a
-    /// second from connecting (before any video, while the worker checks the connection, only
-    /// the round trip and the path): the worker lowers the video bitrate for a client that is not
-    /// keeping up (`fps`, `frames_dropped`, `decode_ms`) and logs it beside its own health lines
-    /// (`client stats`). Every value is optional, as `ClientStats` in SovEmu.Protocol; times in
-    /// ms, rates in kbit/s.
+    /// This client's view of the stream (`stats` on the control channel), sent once a second from
+    /// connecting (before any video, while the worker checks the connection, only the round trip
+    /// and the path): the worker lowers the video bitrate for a client that is not keeping up
+    /// (`fps`, `frames_dropped`, `decode_ms`) and logs it beside its own health lines (`client
+    /// stats`). Every value is optional, as `ClientStats` in SovEmu.Protocol; times in ms, rates in
+    /// kbit/s. The client's name goes with the offer, and the decoder in `facts`.
     public struct Stats: Equatable, Sendable {
-        /// The client and its version (`ios 1.0 (iPhone, iOS 18.1)`).
-        public var client: String?
         /// Button to pixel, estimated from the parts below.
         public var estimateMs: Double?
         /// Button to frame, measured (`FrameLatency`).
@@ -31,7 +27,8 @@ extension WireProtocol {
         public var packetsLost: Int?
         /// Video frames dropped, since the stream began.
         public var framesDropped: Int?
-        /// The video decoder (`decoderImplementation`).
+        /// The video decoder (`decoderImplementation`), for the overlay; the worker is told it in
+        /// `facts`, not in `stats`.
         public var decoder: String?
         /// How this client reaches the worker (`LinkLabels.clientPath`): `direct`, or through the
         /// relay over `relay-udp`, `relay-tcp` or `relay-tls`.
@@ -43,12 +40,12 @@ extension WireProtocol {
         public var audioTargetMs: Double?
         public var audioPlayoutMs: Double?
 
-        public init(client: String? = nil, estimateMs: Double? = nil, inputToFrameMs: Int64? = nil,
+        public init(estimateMs: Double? = nil, inputToFrameMs: Int64? = nil,
                     inputRttP50Ms: Int64? = nil, inputRttP95Ms: Int64? = nil, netRttMs: Double? = nil,
                     jitterMs: Double? = nil, decodeMs: Double? = nil,
                     width: Int? = nil, height: Int? = nil, fps: Double? = nil, kbps: Double? = nil,
                     packetsLost: Int? = nil, framesDropped: Int? = nil, decoder: String? = nil, path: String? = nil) {
-            (self.client, self.estimateMs, self.inputToFrameMs) = (client, estimateMs, inputToFrameMs)
+            (self.estimateMs, self.inputToFrameMs) = (estimateMs, inputToFrameMs)
             (self.inputRttP50Ms, self.inputRttP95Ms) = (inputRttP50Ms, inputRttP95Ms)
             (self.netRttMs, self.jitterMs, self.decodeMs) = (netRttMs, jitterMs, decodeMs)
             (self.width, self.height, self.fps, self.kbps) = (width, height, fps, kbps)
@@ -57,9 +54,11 @@ extension WireProtocol {
         }
     }
 
-    /// The known values in `ClientStats`'s order; nils and non-finite numbers are left out, and
-    /// numbers rounded to one decimal, as the other clients write them.
-    public static func encodeStats(_ stats: Stats) -> Data {
+    /// The `stats` message: the known values in `ClientStats`'s order; nils and non-finite
+    /// numbers are left out, and numbers rounded to one decimal, as the other clients write them.
+    /// The decoder is left out (it goes in `facts`), as are the audio's delays (the overlay's
+    /// only).
+    public static func encodeStats(_ stats: Stats) -> String {
         func number(_ x: Double?) -> String? {
             guard let x, x.isFinite else { return nil }
             let rounded = (x * 10).rounded() / 10
@@ -67,12 +66,7 @@ extension WireProtocol {
         }
         func integer(_ x: Int?) -> String? { x.map(String.init) }
         func long(_ x: Int64?) -> String? { x.map(String.init) }
-        func string(_ x: String?) -> String? {
-            guard let x, let json = try? JSONEncoder().encode(x) else { return nil }
-            return String(decoding: json, as: UTF8.self)
-        }
         let fields: [(String, String?)] = [
-            ("client", string(stats.client)),
             ("estimate_ms", number(stats.estimateMs)),
             ("input_to_frame_ms", long(stats.inputToFrameMs)),
             ("input_rtt_p50_ms", long(stats.inputRttP50Ms)),
@@ -86,11 +80,14 @@ extension WireProtocol {
             ("kbps", number(stats.kbps)),
             ("packets_lost", integer(stats.packetsLost)),
             ("frames_dropped", integer(stats.framesDropped)),
-            ("decoder", string(stats.decoder)),
-            ("path", string(stats.path)),
+            ("path", jsonString(stats.path)),
         ]
-        let body = fields.compactMap { key, value in value.map { "\"\(key)\":\($0)" } }.joined(separator: ",")
-        return Data([typeStats, inputVersion]) + Data("{\(body)}".utf8)
+        return controlMessage("stats", fields)
+    }
+
+    /// The facts a stats sample knows (its decoder), for `FactsSender`.
+    public static func facts(_ stats: Stats) -> Facts {
+        Facts(decoder: stats.decoder)
     }
 }
 
@@ -195,14 +192,14 @@ public struct StatsSampler: Sendable {
 
     /// `inputRtts`: the recent input round trips in ms, in any order; `inputToFrameMs`: the
     /// measured button→frame (`FrameLatency.medianMs`).
-    public mutating func sample(_ now: StatsReading, client: String? = nil, inputRtts: [Int64] = [],
+    public mutating func sample(_ now: StatsReading, inputRtts: [Int64] = [],
                                 inputToFrameMs: Int64? = nil) -> WireProtocol.Stats {
         let prev = last
         last = now
         let path = LinkLabels.clientPath(now.local)
         // Before the first frame (the worker checking the connection): the round trip and the
         // path already go to the worker, which judges the link by them.
-        guard now.hasVideo else { return WireProtocol.Stats(client: client, netRttMs: now.networkRttMs, path: path) }
+        guard now.hasVideo else { return WireProtocol.Stats(netRttMs: now.networkRttMs, path: path) }
         func perFrame(_ total: KeyPath<StatsReading, Double>, _ count: KeyPath<StatsReading, Double>) -> Double? {
             guard let prev else { return nil }
             let n = now[keyPath: count] - prev[keyPath: count]
@@ -218,7 +215,6 @@ public struct StatsSampler: Sendable {
         // encode, the jitter buffer, decode and half a display refresh at 60 Hz.
         let estimate = p50.map { Double($0) + 8 + 2 + (jitter ?? 0) + (decode ?? 0) + 8 }
         var stats = WireProtocol.Stats(
-            client: client,
             estimateMs: estimate,
             inputToFrameMs: inputToFrameMs,
             inputRttP50Ms: p50,

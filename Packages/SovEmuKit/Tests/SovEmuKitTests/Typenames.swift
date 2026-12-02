@@ -11,7 +11,8 @@ enum Typenames {
         "featured": "Game", "recent": "Game", "added": "Game", "topRated": "Game", "favourites": "Game",
         "home": "Home", "collections": "Collection", "createCollection": "Collection", "autoSave": "SaveSlot",
         "saves": "SaveSlot", "patches": "Patch", "decoration": "Decoration", "cheats": "Cheat", "addCheat": "Cheat",
-        "setCheatEnabled": "Cheat", "startSession": "GameSession", "startProgress": "StartStatus",
+        "setCheatEnabled": "Cheat", "beginSession": "StartStatus", "startProgress": "StartStatus",
+        "session": "GameSession", "iceServers": "IceServer",
         "controllerMappings": "ControllerMapping", "saveControllerMapping": "ControllerMapping", "bindings": "Binding",
         "controls": "SystemControls", "buttons": "SystemButton", "sticks": "SystemStick", "layout": "PadLayout",
         "controllerLayouts": "PadLayout", "body": "Shape", "keys": "PadKey", "background": "Background",
@@ -30,7 +31,8 @@ enum Typenames {
     }
 
     private static func tag(_ value: Any, field: String) -> Any {
-        // A JSON scalar's contents (`iceServers`) are not objects of the schema.
+        // A field the documents do not select objects under is left as it is. (`clientConfig`'s
+        // `iceServers`, a JSON scalar, is tagged as the session's are: its reader ignores the key.)
         guard let type = byField[field] else { return value }
         if let list = value as? [Any] { return list.map { tag($0, field: field) } }
         guard var object = value as? [String: Any] else { return value }

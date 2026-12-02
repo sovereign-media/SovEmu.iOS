@@ -13,7 +13,7 @@ public struct StartTracker: Sendable {
     public private(set) var progress: StartStatus?
     /// The session has started: the server's part is over.
     public private(set) var ready = false
-    /// The worker's check of this connection (`0x83`), as it last said; nil for a new one.
+    /// The worker's check of this connection (`link`), as it last said; nil for a new one.
     public private(set) var link: WireProtocol.Link?
     /// How long this connection has waited for its first picture.
     public private(set) var waitedMs: Int64 = 0
@@ -48,7 +48,7 @@ public struct StartTracker: Sendable {
         advance()
     }
 
-    /// The worker's check of the connection moved on (the stream drops a stale report).
+    /// The worker's check of the connection moved on.
     public mutating func linked(_ link: WireProtocol.Link) {
         self.link = link
         advance()

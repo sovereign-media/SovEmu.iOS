@@ -156,7 +156,7 @@ public struct SystemSummary: Codable, Sendable, Identifiable, Hashable {
 }
 
 /// `GameSession`: a running game.
-public struct SessionInfo: Codable, Sendable {
+public struct SessionInfo: Codable, Sendable, Equatable {
     public let id: String
     public let gameId: Int64
     public let system: String
@@ -170,13 +170,19 @@ public struct SessionInfo: Codable, Sendable {
     /// How many discs the game has (1 for most), and which is in the tray (from 1).
     public let discs: Int?
     public let disc: Int?
-
+    /// The ICE servers for every connection to this game, reconnects included (the start's, as
+    /// `StartStatus.session` gives them: the relay's credentials last a day, so never older ones).
+    public var iceServers: [IceServer] = []
 }
 
-public struct IceServer: Codable, Sendable {
+public struct IceServer: Codable, Sendable, Equatable {
     public let urls: [String]
     public let username: String?
     public let credential: String?
+
+    public init(urls: [String], username: String? = nil, credential: String? = nil) {
+        (self.urls, self.username, self.credential) = (urls, username, credential)
+    }
 
     enum CodingKeys: String, CodingKey { case urls, username, credential }
 
@@ -550,17 +556,17 @@ public final class SovEmuAPI: Sendable {
         return found.games.map { Game($0.fragments.gameFields) }
     }
     /// Starts a game, named `startId` so its progress can be followed (`startProgress`), and
-    /// continuing from the save in `slot` when there is one: loaded as the game starts, with no
-    /// `loadState` of its own before the stream exists.
-    public func startSession(gameId: Int64, startId: String? = nil, slot: Int? = nil) async throws -> SessionInfo {
-        let start = SovEmuGraphQL.StartSessionMutation(gameId: int32(gameId), startId: .orNull(startId),
+    /// continuing from the save in `slot` when there is one: loaded before the start is ready,
+    /// with no `loadState` of its own. Answers at once with the start's first status
+    /// (`GameStart.follow` polls it to `READY`).
+    public func beginSession(gameId: Int64, startId: String, slot: Int? = nil) async throws -> StartStatus {
+        let begin = SovEmuGraphQL.BeginSessionMutation(gameId: int32(gameId), startId: startId,
                                                        slot: .orNull(slot.map { int32($0) }))
-        let data = try await perform(start)
-        return SessionInfo(data.startSession.fragments.sessionFields)
+        return StartStatus(try await perform(begin).beginSession.fragments.startStatusFields)
     }
-    /// How far the start named `startId` has got.
+    /// How far the start named `startId` has got; once `READY`, with its session.
     public func startProgress(startId: String) async throws -> StartStatus {
-        StartStatus(try await fetch(SovEmuGraphQL.StartProgressQuery(startId: startId)).startProgress)
+        StartStatus(try await fetch(SovEmuGraphQL.StartProgressQuery(startId: startId)).startProgress.fragments.startStatusFields)
     }
 
     /// The home screen's rows, and a row per collection.

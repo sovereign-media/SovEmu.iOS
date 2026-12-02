@@ -105,3 +105,70 @@ struct StartTrackerTests {
         #expect(late == SessionClock.Tick(elapsedMs: 4100, stalled: true))
     }
 }
+
+/// Beginning a start and polling it to `READY` or `FAILED` (`docs/GAMEPLAY.md` section 2), with
+/// the server and the clock stubbed.
+@MainActor
+struct StartFollowerTests {
+    private static let session = SessionInfo(
+        id: "s1", gameId: 8, system: "nes", title: "T", core: "FCEUmm", width: 256, height: 240, fps: 60,
+        connected: false, discs: 1, disc: 1, iceServers: [IceServer(urls: ["stun:a"])])
+
+    /// A server that answers `begin`, then each poll in turn; and the sleeps asked for.
+    @MainActor private final class Server {
+        var polls: [Result<StartStatus, Error>]
+        var sleeps: [Int64] = []
+        var seen: [StartPhase] = []
+
+        init(_ polls: [Result<StartStatus, Error>]) { self.polls = polls }
+
+        func follow(begin: StartStatus) async throws -> SessionInfo {
+            try await StartFollower.follow(
+                begin: { begin },
+                progress: { try self.polls.removeFirst().get() },
+                sleep: { self.sleeps.append($0) },
+                onStatus: { self.seen.append($0.phase) })
+        }
+    }
+
+    @Test func itPollsEveryQuarterSecondUntilReadyAndReturnsTheSession() async throws {
+        let server = Server([.success(StartStatus(phase: .core)), .success(StartStatus(phase: .content, read: 1, total: 2)),
+                             .success(StartStatus(phase: .ready, session: Self.session))])
+        let session = try await server.follow(begin: StartStatus(phase: .launching))
+        #expect(session == Self.session)
+        #expect(session.iceServers.map(\.urls) == [["stun:a"]], "the start's own ICE servers")
+        #expect(server.seen == [.launching, .core, .content, .ready], "every status reaches the loading bar")
+        #expect(server.sleeps == [250, 250, 250])
+    }
+
+    @Test func aStartReadyAtOnceIsNotPolled() async throws {
+        let server = Server([])
+        #expect(try await server.follow(begin: StartStatus(phase: .ready, session: Self.session)) == Self.session)
+        #expect(server.sleeps.isEmpty)
+    }
+
+    @Test func aFailedStartSaysWhyAndStopsPolling() async {
+        let server = Server([.success(StartStatus(phase: .failed, error: "The core could not load the game.")),
+                             .success(StartStatus(phase: .ready, session: Self.session))])
+        let error = await #expect(throws: StartFailure.self) { try await server.follow(begin: StartStatus(phase: .core)) }
+        #expect(error?.localizedDescription == "The core could not load the game.")
+        #expect(server.polls.count == 1, "nothing asked after FAILED")
+        #expect(server.seen.last == .failed, "the loading screen shows the failure")
+    }
+
+    @Test func aPollWithNoAnswerIsAskedAgainButOneTheServerRefusesEndsTheStart() async throws {
+        let lost = APIError(status: 0, message: "The network connection was lost.")
+        let server = Server([.failure(lost), .success(StartStatus(phase: .ready, session: Self.session))])
+        #expect(try await server.follow(begin: StartStatus(phase: .core)) == Self.session)
+        #expect(server.sleeps == [250, 250])
+        // A start the server does not know (it was kept a minute after it finished) will not
+        // become ready: asking again would poll for ever.
+        let unknown = Server([.failure(APIError(status: 200, code: "NOT_FOUND", message: "No such start."))])
+        let error = await #expect(throws: APIError.self) { try await unknown.follow(begin: StartStatus(phase: .core)) }
+        #expect(error?.code == "NOT_FOUND")
+    }
+
+    @Test func readyWithoutASessionIsAnError() async {
+        await #expect(throws: APIError.self) { try await Server([]).follow(begin: StartStatus(phase: .ready)) }
+    }
+}
