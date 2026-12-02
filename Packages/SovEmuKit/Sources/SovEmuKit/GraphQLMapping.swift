@@ -153,7 +153,7 @@ extension StartStatus {
         // A phase a newer server knows is `unknown`.
         self.init(
             phase: StartPhase(rawValue: s.phase.name) ?? .unknown, read: s.read, total: s.total, elapsedMs: s.elapsedMs,
-            phaseMs: s.phaseMs, error: s.error, session: s.session.map { SessionInfo($0.fragments.sessionFields) },
+            phaseMs: s.phaseMs, error: s.error, fraction: s.fraction, label: s.label, detail: s.detail, session: s.session.map { SessionInfo($0.fragments.sessionFields) },
             iceServers: iceServers)
     }
 }

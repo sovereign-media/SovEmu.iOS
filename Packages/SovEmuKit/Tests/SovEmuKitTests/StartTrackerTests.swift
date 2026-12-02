@@ -8,24 +8,28 @@ struct StartTrackerTests {
         WireProtocol.Link(state: state, elapsedMs: elapsedMs, budgetMs: 2000, path: "lan")
     }
 
+    private func checking(_ fraction: Double) -> WireProtocol.Loading {
+        WireProtocol.Loading(stage: "checking", fraction: fraction, label: "Checking your connection")
+    }
+
     @Test func theBarNeverMovesBackOverTheWholeStart() {
         var start = StartTracker()
-        start.progressed(StartStatus(phase: .content, read: 50, total: 100))
-        let reading = start.bar
-        #expect(reading > 0.5)
-        // A later poll with less (a phase that restarts its count) does not take it back.
-        start.progressed(StartStatus(phase: .core))
-        #expect(start.bar == reading)
+        start.progressed(StartStatus(phase: .content, fraction: 0.6, label: "Loading the game"))
+        #expect(start.bar == 0.6, "the server's fraction")
+        // A later poll with less does not take it back.
+        start.progressed(StartStatus(phase: .core, fraction: 0.15, label: "Loading the emulator"))
+        #expect(start.bar == 0.6)
+        #expect(start.screen(title: "T", error: nil) == StartScreen(label: "Loading the emulator", fraction: 0.6))
         start.sessionReady()
-        #expect(start.bar == 0.85)
         start.connecting(attempt: 0)
-        start.linked(link(WireProtocol.Link.probing, elapsedMs: 1000))
-        #expect(abs(start.bar - 0.91) < 1e-9)
+        #expect(start.bar == 0.85)
+        start.loaded(checking(0.91))
+        #expect(start.bar == 0.91)
         // The check begun again, or a reconnect: each starts low, and the bar stays.
-        start.linked(link(WireProtocol.Link.probing))
-        #expect(abs(start.bar - 0.91) < 1e-9)
+        start.loaded(checking(0.85))
+        #expect(start.bar == 0.91)
         start.connecting(attempt: 1)
-        #expect(abs(start.bar - 0.91) < 1e-9)
+        #expect(start.bar == 0.91)
         #expect(start.screen(title: "T", error: nil) == StartScreen(label: "Reconnecting", fraction: start.bar))
     }
 
@@ -38,18 +42,26 @@ struct StartTrackerTests {
         #expect(start.screen(title: "T", error: nil)?.label == "Connecting")
     }
 
-    @Test func eachConnectionCountsItsOwnWaitAndCheck() {
+    @Test func theLinkNamesTheNetworkButNoLongerMovesTheBar() {
         var start = StartTracker()
         start.sessionReady()
         start.connecting(attempt: 0)
-        start.linked(link(WireProtocol.Link.done))
+        let bar = start.bar
+        start.linked(link(WireProtocol.Link.probing, elapsedMs: 1500))
+        #expect(start.bar == bar && start.link?.path == "lan")
+        #expect(start.screen(title: "T", error: nil)?.label == "Connecting", "the bar waits for the worker's `loading`")
+    }
+
+    @Test func eachConnectionCountsItsOwnWaitAndBar() {
+        var start = StartTracker()
+        start.sessionReady()
+        start.connecting(attempt: 0)
+        start.loaded(WireProtocol.Loading(stage: "booting", fraction: 0.98, label: "Starting the game", detail: "6 s"))
         start.waited(6200)
         let screen = start.screen(title: "T", error: nil)
-        #expect(screen?.detail == "6 s")
-        // The wait moves the bar, so a long boot never looks stuck.
-        #expect((screen?.fraction ?? 0) > 0.97 && start.bar == screen?.fraction)
+        #expect(screen == StartScreen(label: "Starting the game", detail: "6 s", fraction: 0.98))
         start.connecting(attempt: 1)
-        #expect(start.link == nil && start.waitedMs == 0)
+        #expect(start.loading == nil && start.link == nil && start.waitedMs == 0)
     }
 
     @Test func thePictureEndsTheLoadingScreenAndItsCount() {

@@ -285,7 +285,7 @@ public func assetCacheKey(_ url: String) -> String {
 
 /// Where a start has got to (`StartPhase`).
 public enum StartPhase: String, Codable, Sendable {
-    case stopping = "STOPPING", launching = "LAUNCHING", core = "CORE", content = "CONTENT"
+    case stopping = "STOPPING", launching = "LAUNCHING", patch = "PATCH", core = "CORE", content = "CONTENT"
     case ready = "READY", failed = "FAILED"
     /// A phase a newer server knows and this app does not.
     case unknown
@@ -299,6 +299,12 @@ public struct StartStatus: Codable, Sendable, Equatable {
     public let elapsedMs: Double
     public let phaseMs: Double
     public let error: String?
+    /// The loading bar, as the server works it out (`docs/GAMEPLAY.md` section 7): 0 to 1 along
+    /// the whole start (0 once failed), what it says, and below it the megabytes read and the
+    /// seconds waited, or why the start failed.
+    public let fraction: Double
+    public let label: String
+    public let detail: String
     /// The game, once `READY`: what to connect to.
     public let session: SessionInfo?
     /// The ICE servers for every connection to the game, reconnects included: in
@@ -307,9 +313,11 @@ public struct StartStatus: Codable, Sendable, Equatable {
     public let iceServers: [IceServer]?
 
     public init(phase: StartPhase, read: Double? = nil, total: Double? = nil, elapsedMs: Double = 0, phaseMs: Double = 0,
-                error: String? = nil, session: SessionInfo? = nil, iceServers: [IceServer]? = nil) {
+                error: String? = nil, fraction: Double = 0, label: String = "", detail: String = "",
+                session: SessionInfo? = nil, iceServers: [IceServer]? = nil) {
         (self.phase, self.read, self.total, self.elapsedMs, self.phaseMs, self.error) =
             (phase, read, total, elapsedMs, phaseMs, error)
+        (self.fraction, self.label, self.detail) = (fraction, label, detail)
         (self.session, self.iceServers) = (session, iceServers)
     }
 }

@@ -141,6 +141,10 @@ struct ProtocolTests {
             video: .init(codec: "vp9", encoder: "libvpx", hardware: false, width: 256, height: 224, fps: 60.0988,
                          kbps: 5000, limitedBy: "", estimateKbps: 9000),
             audio: .init(codec: "opus", sourceHz: 32040.5, kbps: 128))))
+        #expect(WireProtocol.decodeControl(try #require(cases["loading, booting"])) == .loading(WireProtocol.Loading(
+            stage: "booting", fraction: 0.98, label: "Starting the game", detail: "4 s")))
+        #expect(WireProtocol.decodeControl(try #require(cases["notice"])) == .notice(WireProtocol.Notice(
+            kind: "slow_connection", line: "Slow connection. Playing at a lower quality.")))
         #expect(WireProtocol.decodeControl(try #require(cases["unknown type"])) == .unknown(type: "something_new"))
         // Every case reads as something: none is refused.
         for v in vectors.controlOut { #expect(WireProtocol.decodeControl(v.json) != .malformed, "\(v.name)") }
@@ -271,27 +275,14 @@ struct ProtocolTests {
         #expect(sampler.sample(StatsReading(at: 1, packetsLost: -2)).packetsLost == 0)
     }
 
-    @Test func aChangeInQualityIsSaidWithWhyItFell() {
-        func at(_ kbps: Int, _ limitedBy: String = "") -> WireProtocol.Pipeline {
-            WireProtocol.Pipeline(video: .init(codec: "vp8", kbps: kbps, limitedBy: limitedBy))
-        }
-        typealias Notice = WireProtocol.QualityNotice
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(8400), client: .tv)
-            == Notice(line: "Connection improved. Playing at a higher quality.", icon: "wifi-up"))
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(3300, "connection"), client: .tv)
-            == Notice(line: "Slow connection. Playing at a lower quality.", icon: "wifi-alert"))
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(800, "client"), client: .tv)
-            == Notice(line: "This TV is falling behind. Playing at a lower quality.", icon: "gauge"))
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(800, "client"), client: .tablet)?.line
-            == "This tablet is falling behind. Playing at a lower quality.", "the client is named, never \"device\"")
-        // Up again after the device fell behind: the connection did not improve.
-        #expect(WireProtocol.qualityNotice(before: at(800, "client"), now: at(5000), client: .tv)
-            == Notice(line: "Playing at a higher quality.", icon: "gauge"))
-        // The first message, an unchanged one, and a server that does not tell say nothing.
-        #expect(WireProtocol.qualityNotice(before: nil, now: at(5000), client: .tv) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(5000), client: .tv) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(0), now: at(5000), client: .tv) == nil)
-        #expect(WireProtocol.qualityNotice(before: at(5000), now: at(0), client: .tv) == nil)
+    @Test func aNoticeShowsTheWorkersLineWithTheIconItsKindPicks() {
+        typealias Notice = WireProtocol.Notice
+        #expect(Notice(kind: "slow_connection").icon == "wifi-alert", "a weak signal")
+        #expect(Notice(kind: "connection_improved").icon == "wifi-up", "a rising one")
+        #expect(Notice(kind: "device_behind").icon == "gauge")
+        #expect(Notice(kind: "higher_quality").icon == "gauge")
+        #expect(Notice(kind: "something_new").icon == "", "a kind this app does not know: the line alone")
+        #expect(WireProtocol.decodeControl(#"{"type":"notice","line":"Playing at a higher quality.","newer":1}"#)
+            == .notice(Notice(kind: "", line: "Playing at a higher quality.")))
     }
-
 }

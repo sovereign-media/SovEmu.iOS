@@ -92,35 +92,38 @@ extension WireProtocol {
 }
 
 extension WireProtocol {
-    /// A change in the stream's quality, as the player is told of it: one line, and the glyph
-    /// before it (`wifi-alert` and `wifi-up`, Sovereign's own, or `gauge` for a device that
-    /// fell behind).
-    public struct QualityNotice: Equatable, Sendable {
+    /// A change in the stream's quality, as the worker tells the player of it (`notice` on the
+    /// control channel): what happened (`kind`) and the line to show for 5 s. Every key may be
+    /// missing; unknown keys are ignored.
+    public struct Notice: Equatable, Sendable, Decodable {
+        /// `slow_connection`, `device_behind`, `connection_improved` or `higher_quality`.
+        public var kind: String
         public var line: String
-        public var icon: String
 
-        public init(line: String, icon: String) {
-            (self.line, self.icon) = (line, icon)
+        public init(kind: String = "", line: String = "") {
+            (self.kind, self.line) = (kind, line)
         }
-    }
 
-    /// The notice for a change in the stream's quality between two pipeline messages, worded
-    /// and marked as Sovereign's step-down and step-up notices and the other clients': the
-    /// bitrate the worker tells the player of moved (it only does in steps worth telling). Nil
-    /// when it has not, or when either side does not know it (the first message, an older
-    /// server).
-    public static func qualityNotice(before: Pipeline?, now: Pipeline, client: ClientNoun) -> QualityNotice? {
-        let (was, current) = (before?.video.kbps ?? 0, now.video.kbps)
-        guard was != 0, current != 0, was != current else { return nil }
-        if current < was {
-            return now.video.limitedBy == "client"
-                ? QualityNotice(line: "This \(client) is falling behind. Playing at a lower quality.", icon: "gauge")
-                : QualityNotice(line: "Slow connection. Playing at a lower quality.", icon: "wifi-alert")
+        enum CodingKeys: String, CodingKey { case kind, line }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+            line = try c.decodeIfPresent(String.self, forKey: .line) ?? ""
         }
-        // Back up from a fall that was the device's: the connection had nothing to do with it.
-        return before?.video.limitedBy == "client"
-            ? QualityNotice(line: "Playing at a higher quality.", icon: "gauge")
-            : QualityNotice(line: "Connection improved. Playing at a higher quality.", icon: "wifi-up")
+
+        /// The glyph before the line, by `kind` (`docs/GAMEPLAY.md` section 5): a weak signal
+        /// (`wifi-alert`, Sovereign's own) for a slow connection, a rising one (`wifi-up`) when it
+        /// improved, a gauge for the device falling behind and for the quality coming back up
+        /// after it did; empty, so no glyph, for a kind this app does not know.
+        public var icon: String {
+            switch kind {
+            case "slow_connection": "wifi-alert"
+            case "connection_improved": "wifi-up"
+            case "device_behind", "higher_quality": "gauge"
+            default: ""
+            }
+        }
     }
 }
 

@@ -194,9 +194,8 @@ public enum WireProtocol {
             public var width: Int
             public var height: Int
             public var fps: Double
-            /// The video bitrate as last told to the player, kbit/s: it moves in steps worth a
-            /// notice, so a change from the one before is shown (`qualityNotice`). 0: unknown
-            /// (an older server).
+            /// The video bitrate as last told to the player, kbit/s (the worker sends a `notice`
+            /// when it moves). 0: unknown.
             public var kbps: Int
             /// What held it down when it last fell: `connection`, `client`, or empty.
             public var limitedBy: String
@@ -320,6 +319,37 @@ public enum WireProtocol {
             startKbps = try c.decodeIfPresent(Int.self, forKey: .startKbps) ?? 0
             rttMs = try c.decodeIfPresent(Double.self, forKey: .rttMs)
             stoppedBy = try c.decodeIfPresent(String.self, forKey: .stoppedBy) ?? ""
+        }
+    }
+}
+
+extension WireProtocol {
+    /// The loading bar from the connection check to the first picture (`loading` on the control
+    /// channel; `Progress` in SovEmu.Protocol's loading.rs): worked out by the worker, shown as it
+    /// comes. Every key may be missing; unknown keys are ignored.
+    public struct Loading: Equatable, Sendable, Decodable {
+        /// `checking`, `booting`, `continuing` or `playing`; another a newer worker knows.
+        public var stage: String
+        /// 0 to 1 along the whole start.
+        public var fraction: Double
+        public var label: String
+        /// The seconds waited, or empty.
+        public var detail: String
+
+        public static let checking = "checking"
+
+        public init(stage: String = "", fraction: Double = 0, label: String = "", detail: String = "") {
+            (self.stage, self.fraction, self.label, self.detail) = (stage, fraction, label, detail)
+        }
+
+        enum CodingKeys: String, CodingKey { case stage, fraction, label, detail }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            stage = try c.decodeIfPresent(String.self, forKey: .stage) ?? ""
+            fraction = try c.decodeIfPresent(Double.self, forKey: .fraction) ?? 0
+            label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+            detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
         }
     }
 }

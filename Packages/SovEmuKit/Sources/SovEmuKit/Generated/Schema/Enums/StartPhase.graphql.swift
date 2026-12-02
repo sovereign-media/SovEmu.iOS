@@ -10,6 +10,8 @@ extension SovEmuGraphQL {
     case stopping = "STOPPING"
     /// Starting the emulator's process.
     case launching = "LAUNCHING"
+    /// Applying the game's patch.
+    case patch = "PATCH"
     /// Opening the emulator.
     case core = "CORE"
     /// Reading the game.

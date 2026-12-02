@@ -1,10 +1,10 @@
 import Foundation
 
 // One start of a game, from the tap to the first picture, as the loading screen follows it: the
-// server's progress, the session being ready, each connection (and reconnect), the worker's
-// check of the connection, the wait for the picture. The one owner of the bar (`ForwardOnly`,
-// as SovEmu.Android's player has it), so nothing that reports less (a later phase starting low,
-// a check begun again, a new connection) takes it back.
+// server's progress, the session being ready, each connection (and reconnect), the worker's bar
+// (`loading`) until the picture. The one owner of the bar (`ForwardOnly`, as SovEmu.Android's
+// player has it), so nothing that reports less (a check begun again, a new connection) takes it
+// back.
 
 /// What the loading screen shows, kept as the start moves on. Changed on the main thread, by the
 /// player; `screen` is what it draws.
@@ -13,7 +13,10 @@ public struct StartTracker: Sendable {
     public private(set) var progress: StartStatus?
     /// The session has started: the server's part is over.
     public private(set) var ready = false
-    /// The worker's check of this connection (`link`), as it last said; nil for a new one.
+    /// The worker's bar for this connection (`loading`), as it last said; nil for a new one.
+    public private(set) var loading: WireProtocol.Loading?
+    /// The worker's check of this connection (`link`), for the chip saying where the player is;
+    /// it no longer moves the bar. Nil for a new connection.
     public private(set) var link: WireProtocol.Link?
     /// How long this connection has waited for its first picture.
     public private(set) var waitedMs: Int64 = 0
@@ -39,18 +42,24 @@ public struct StartTracker: Sendable {
         advance()
     }
 
-    /// A connection begins: the first (`attempt` 0) or a reconnect. Its check and its wait for
-    /// a picture start again; the bar stays where it got to.
+    /// A connection begins: the first (`attempt` 0) or a reconnect. Its bar and its wait for a
+    /// picture start again; the bar stays where it got to.
     public mutating func connecting(attempt: Int) {
         self.attempt = attempt
+        loading = nil
         link = nil
         waitedMs = 0
         advance()
     }
 
-    /// The worker's check of the connection moved on.
+    /// The worker's check of the connection said where the player is.
     public mutating func linked(_ link: WireProtocol.Link) {
         self.link = link
+    }
+
+    /// The worker's bar moved on.
+    public mutating func loaded(_ loading: WireProtocol.Loading) {
+        self.loading = loading
         advance()
     }
 
@@ -74,15 +83,16 @@ public struct StartTracker: Sendable {
     /// The loading screen, or nil once the picture is up; `error` (a failure to start, or a
     /// lost connection) wins.
     public func screen(title: String, error: String?) -> StartScreen? {
-        GameStart.screen(title: title, error: error, progress: progress, bar: bar, ready: ready, link: link,
+        GameStart.screen(title: title, error: error, progress: progress, bar: bar, ready: ready, loading: loading,
                          pictureShown: pictureShown, waitedMs: waitedMs, attempt: attempt,
                          connectionFailed: connectionFailed)
     }
 
-    /// Takes the bar to where the start now is, if that is further: the server's phase until the
-    /// session is ready (the screen draws the bar it is given), then the screen's own stretch.
+    /// Takes the bar to where the start now is, if that is further: the server's until the
+    /// session is ready, then connecting and the worker's (a failed start has no bar).
     private mutating func advance() {
-        let fraction = ready ? screen(title: "", error: nil)?.fraction : progress.map { describeStart($0).fraction }
+        let fraction = ready ? screen(title: "", error: nil)?.fraction
+            : progress.flatMap { $0.phase == .failed ? nil : $0.fraction }
         guard let fraction else { return }
         bar = forward.next(fraction)
     }
