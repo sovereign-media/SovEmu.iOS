@@ -23,9 +23,11 @@ public enum PeerState: Sendable {
 
     /// The game's connection as `docs/GAMEPLAY.md` (section 3) counts it: connected once the
     /// peer connection is and both channels (`input` and `control`) are open; connecting until
-    /// they are.
-    public static func game(_ peer: PeerState, channelsOpen: Bool) -> PeerState {
-        peer == .connected && !channelsOpen ? .connecting : peer
+    /// they are. A channel that closes (`channelsWereOpen`, and now not) while the peer
+    /// connection stays up is a failed connection.
+    public static func game(_ peer: PeerState, channelsOpen: Bool, channelsWereOpen: Bool = false) -> PeerState {
+        guard peer == .connected, !channelsOpen else { return peer }
+        return channelsWereOpen ? .failed : .connecting
     }
 }
 

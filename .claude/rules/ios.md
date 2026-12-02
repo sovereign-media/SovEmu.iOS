@@ -53,8 +53,9 @@ below are from the parent repository's root.
 
 - **SovEmuKit is a port**: its files name their SovEmu.Web and SovEmu.Android counterparts in the
   header, and keep their names and test cases. Change a behaviour in all three clients together.
-- **The gameplay contract** is SovEmu's `docs/GAMEPLAY.md` (revision 2): `beginSession`, then
-  `startProgress` every 250 ms to the session and its ICE servers (`StartFollower`); the `input`
+- **The gameplay contract** is SovEmu's `docs/GAMEPLAY.md` (revision 2): `beginSession`, whose
+  ICE servers make the connection ready while the game loads, then `startProgress` every 250 ms
+  to the session (`StartFollower`), and the offer once it is `READY`; the `input`
   channel's controller state and ack and the `control` channel's JSON (`SovEmuKit/Protocol.swift`
   and `WorkerMessage.swift`, `WireProtocol`) mirror `SovEmu.Backend/SovEmu.Protocol/src/controller.rs`
   and `control.rs`, `SovEmu.Web/src/lib/protocol.ts` and SovEmu.Android's `Protocol.kt`;

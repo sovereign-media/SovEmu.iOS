@@ -7,7 +7,7 @@
 extension SovEmuGraphQL {
   nonisolated struct StartStatusFields: SovEmuGraphQL.SelectionSet, Fragment {
     static var fragmentDefinition: StaticString {
-      #"fragment StartStatusFields on StartStatus { __typename phase read total elapsedMs phaseMs error session { __typename ...SessionFields iceServers { __typename urls username credential } } }"#
+      #"fragment StartStatusFields on StartStatus { __typename phase read total elapsedMs phaseMs error session { __typename ...SessionFields } }"#
     }
 
     let __data: DataDict
@@ -38,7 +38,7 @@ extension SovEmuGraphQL {
     /// Since this phase began.
     var phaseMs: Double { __data["phaseMs"] }
     var error: String? { __data["error"] }
-    /// The game, once `READY`: what to connect to (`sessionOffer`), with its `iceServers`.
+    /// The game, once `READY`: what to connect to (`sessionOffer`).
     var session: Session? { __data["session"] }
 
     /// Session
@@ -51,7 +51,6 @@ extension SovEmuGraphQL {
       static var __parentType: any ApolloAPI.ParentType { SovEmuGraphQL.Objects.GameSession }
       static var __selections: [ApolloAPI.Selection] { [
         .field("__typename", String.self),
-        .field("iceServers", [IceServer].self),
         .fragment(SessionFields.self),
       ] }
       static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -59,10 +58,6 @@ extension SovEmuGraphQL {
         SessionFields.self
       ] }
 
-      /// The ICE servers to connect to this game with (`RTCIceServer`s): the STUN servers, then
-      /// the built-in relay (TURN) with this player's own credentials, which last a day, when it
-      /// runs. Ask for them with each game rather than keeping older ones.
-      var iceServers: [IceServer] { __data["iceServers"] }
       var id: SovEmuGraphQL.ID { __data["id"] }
       var gameId: Int { __data["gameId"] }
       var system: String { __data["system"] }
@@ -84,30 +79,6 @@ extension SovEmuGraphQL {
         init(_dataDict: DataDict) { __data = _dataDict }
 
         var sessionFields: SessionFields { _toFragment() }
-      }
-
-      /// Session.IceServer
-      ///
-      /// Parent Type: `IceServer`
-      nonisolated struct IceServer: SovEmuGraphQL.SelectionSet {
-        let __data: DataDict
-        init(_dataDict: DataDict) { __data = _dataDict }
-
-        static var __parentType: any ApolloAPI.ParentType { SovEmuGraphQL.Objects.IceServer }
-        static var __selections: [ApolloAPI.Selection] { [
-          .field("__typename", String.self),
-          .field("urls", [String].self),
-          .field("username", String?.self),
-          .field("credential", String?.self),
-        ] }
-        static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-          StartStatusFields.Session.IceServer.self
-        ] }
-
-        var urls: [String] { __data["urls"] }
-        /// For a TURN server.
-        var username: String? { __data["username"] }
-        var credential: String? { __data["credential"] }
       }
     }
   }

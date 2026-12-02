@@ -9,17 +9,25 @@ extension SovEmuGraphQL {
     static let operationName: String = "StartProgress"
     static let operationDocument: ApolloAPI.OperationDocument = .init(
       definition: .init(
-        #"query StartProgress($startId: String!) { startProgress(startId: $startId) { __typename ...StartStatusFields } }"#,
-        fragments: [SessionFields.self, StartStatusFields.self]
+        #"query StartProgress($startId: String!, $iceServers: Boolean!) { startProgress(startId: $startId) { __typename ...StartStatusFields iceServers @include(if: $iceServers) { __typename ...IceServerFields } } }"#,
+        fragments: [IceServerFields.self, SessionFields.self, StartStatusFields.self]
       ))
 
     public var startId: String
+    public var iceServers: Bool
 
-    public init(startId: String) {
+    public init(
+      startId: String,
+      iceServers: Bool
+    ) {
       self.startId = startId
+      self.iceServers = iceServers
     }
 
-    @_spi(Unsafe) public var __variables: Variables? { ["startId": startId] }
+    @_spi(Unsafe) public var __variables: Variables? { [
+      "startId": startId,
+      "iceServers": iceServers
+    ] }
 
     nonisolated struct Data: SovEmuGraphQL.SelectionSet {
       let __data: DataDict
@@ -48,12 +56,17 @@ extension SovEmuGraphQL {
         static var __selections: [ApolloAPI.Selection] { [
           .field("__typename", String.self),
           .fragment(StartStatusFields.self),
+          .include(if: "iceServers", .field("iceServers", [IceServer].self)),
         ] }
         static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
           StartProgressQuery.Data.StartProgress.self,
           StartStatusFields.self
         ] }
 
+        /// The ICE servers to connect to this game with (`RTCIceServer`s): the STUN servers, then
+        /// the built-in relay (TURN) with this player's own credentials, which last a day. In
+        /// `beginSession`'s answer, so a client can make its connection ready while the game loads.
+        var iceServers: [IceServer]? { __data["iceServers"] }
         var phase: GraphQLEnum<SovEmuGraphQL.StartPhase> { __data["phase"] }
         /// Bytes read so far in this phase, where known.
         var read: Double? { __data["read"] }
@@ -64,7 +77,7 @@ extension SovEmuGraphQL {
         /// Since this phase began.
         var phaseMs: Double { __data["phaseMs"] }
         var error: String? { __data["error"] }
-        /// The game, once `READY`: what to connect to (`sessionOffer`), with its `iceServers`.
+        /// The game, once `READY`: what to connect to (`sessionOffer`).
         var session: Session? { __data["session"] }
 
         struct Fragments: FragmentContainer {
@@ -72,6 +85,36 @@ extension SovEmuGraphQL {
           init(_dataDict: DataDict) { __data = _dataDict }
 
           var startStatusFields: StartStatusFields { _toFragment() }
+        }
+
+        /// StartProgress.IceServer
+        ///
+        /// Parent Type: `IceServer`
+        nonisolated struct IceServer: SovEmuGraphQL.SelectionSet {
+          let __data: DataDict
+          init(_dataDict: DataDict) { __data = _dataDict }
+
+          static var __parentType: any ApolloAPI.ParentType { SovEmuGraphQL.Objects.IceServer }
+          static var __selections: [ApolloAPI.Selection] { [
+            .field("__typename", String.self),
+            .fragment(IceServerFields.self),
+          ] }
+          static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            StartProgressQuery.Data.StartProgress.IceServer.self,
+            IceServerFields.self
+          ] }
+
+          var urls: [String] { __data["urls"] }
+          /// For a TURN server.
+          var username: String? { __data["username"] }
+          var credential: String? { __data["credential"] }
+
+          struct Fragments: FragmentContainer {
+            let __data: DataDict
+            init(_dataDict: DataDict) { __data = _dataDict }
+
+            var iceServerFields: IceServerFields { _toFragment() }
+          }
         }
 
         typealias Session = StartStatusFields.Session

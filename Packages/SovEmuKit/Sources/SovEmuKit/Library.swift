@@ -299,13 +299,17 @@ public struct StartStatus: Codable, Sendable, Equatable {
     public let elapsedMs: Double
     public let phaseMs: Double
     public let error: String?
-    /// The game, once `READY`: what to connect to, with its ICE servers.
+    /// The game, once `READY`: what to connect to.
     public let session: SessionInfo?
+    /// The ICE servers for every connection to the game, reconnects included: in
+    /// `beginSession`'s answer (the relay's credentials last a day, so never older ones); nil
+    /// where not asked for.
+    public let iceServers: [IceServer]?
 
     public init(phase: StartPhase, read: Double? = nil, total: Double? = nil, elapsedMs: Double = 0, phaseMs: Double = 0,
-                error: String? = nil, session: SessionInfo? = nil) {
+                error: String? = nil, session: SessionInfo? = nil, iceServers: [IceServer]? = nil) {
         (self.phase, self.read, self.total, self.elapsedMs, self.phaseMs, self.error) =
             (phase, read, total, elapsedMs, phaseMs, error)
-        self.session = session
+        (self.session, self.iceServers) = (session, iceServers)
     }
 }

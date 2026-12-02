@@ -17,8 +17,8 @@ func streamTrace(_ line: @autoclosure () -> String) {
 /// and stats; the worker's check of the link and its pipeline). Signalling is one request with
 /// the complete offer (non-trickle), exactly as the web and Android clients do.
 ///
-/// Made off the main thread once the game is ready (its peer connection takes a moment), then
-/// used on it. `@unchecked Sendable` for that handover: after `init`, its own state is touched on
+/// Made off the main thread as soon as the start answers, its offer and candidates ready while
+/// the game loads, then used on the main thread. `@unchecked Sendable` for that handover: after `init`, its own state is touched on
 /// the main thread only (the callbacks, `link`, `pipeline`, `paused`, `connected`, the states,
 /// `closed`), but for what WebRTC's threads reach, which is under a lock (`FrameTap`,
 /// `FrameLatency`) or a Mutex (`gathered`, `inputRtts`, `unknown`).
@@ -57,6 +57,8 @@ final class Stream: NSObject, @unchecked Sendable {
     private var control: RTCDataChannel!
     /// ICE gathering finished, or the wait for it gave up.
     private let gathered = OneShot()
+    /// The offer being made, from `init`: set once there, before the stream is handed over.
+    private var offerReady: Task<String, Error>!
     private var sampler = StatsSampler()
     /// Tells this connection's worker the facts once, and again when they change.
     private var facts = FactsSender()
@@ -68,6 +70,8 @@ final class Stream: NSObject, @unchecked Sendable {
     private var peerState = PeerState.new
     private var inputOpen = false
     private var controlOpen = false
+    /// Both channels have been open: one closing now fails the connection.
+    private var channelsWereOpen = false
     private var reported: PeerState?
 
     /// The game's connection changed (`PeerState.game`). Called on the main thread.
@@ -149,12 +153,14 @@ final class Stream: NSObject, @unchecked Sendable {
         input.delegate = self
         control = pc.dataChannel(forLabel: WireProtocol.controlChannel, configuration: RTCDataChannelConfiguration())
         control.delegate = self
+        // The offer and its candidates at once, while the game loads: by the time it is ready
+        // there is only the offer to send.
+        offerReady = Task { try await self.prepareOffer() }
     }
 
-    /// Offers to the session `sessionId` and connects. Cancelled (the player left, or the
-    /// connection is being replaced), it throws `CancellationError` and starts nothing; the
-    /// caller closes the stream.
-    func connect(sessionId: String) async throws {
+    /// The offer, set locally, with every candidate gathered (non-trickle) or what there is
+    /// after 1.5 s: its SDP.
+    private func prepareOffer() async throws -> String {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
         let offer: RTCSessionDescription = try await withCheckedThrowingContinuation { cont in
             pc.offer(for: constraints) { sdp, error in
@@ -176,8 +182,15 @@ final class Stream: NSObject, @unchecked Sendable {
         }
         await gathered.wait()
         timeout.cancel()
+        return pc.localDescription?.sdp ?? offer.sdp
+    }
+
+    /// Offers to the session `sessionId` (the offer made as the stream was built) and connects.
+    /// Cancelled (the player left, or the connection is being replaced), it throws
+    /// `CancellationError` and starts nothing; the caller closes the stream.
+    func connect(sessionId: String) async throws {
+        let local = try await offerReady.value
         try Task.checkCancellation()
-        let local = pc.localDescription?.sdp ?? offer.sdp
         let answer = try await api.offer(sessionId: sessionId, sdp: local, client: clientName, capabilities: capabilities)
         try Task.checkCancellation()
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
@@ -222,7 +235,9 @@ final class Stream: NSObject, @unchecked Sendable {
 
     /// Tells `onState` the game's connection, when it changed. Main thread.
     private func reportState() {
-        let state = PeerState.game(peerState, channelsOpen: inputOpen && controlOpen)
+        let open = inputOpen && controlOpen
+        let state = PeerState.game(peerState, channelsOpen: open, channelsWereOpen: channelsWereOpen)
+        if open { channelsWereOpen = true }
         guard state != reported else { return }
         reported = state
         onState?(state)
@@ -243,6 +258,7 @@ final class Stream: NSObject, @unchecked Sendable {
     func close() {
         guard !closed else { return }
         closed = true
+        offerReady?.cancel()
         gathered.fire()
         input?.close()
         control?.close()

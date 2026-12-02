@@ -89,7 +89,8 @@ struct ProtocolTests {
         #expect(!vectors.stateAck.isEmpty)
         for v in vectors.stateAck {
             let ack = WireProtocol.Ack(seq: UInt32(try #require(v.message["seq"]?.number)),
-                                       clientTimeMs: UInt32(try #require(v.message["client_time_ms"]?.number)))
+                                       clientTimeMs: UInt32(try #require(v.message["client_time_ms"]?.number)),
+                                       frame: UInt32(try #require(v.message["frame"]?.number)))
             #expect(ack.encode() == Self.bytes(v.hex), "\(v.name): encode")
             #expect(WireProtocol.decodeAck(Self.bytes(v.hex)) == ack, "\(v.name): decode")
             #expect(WireProtocol.decodeInputMessage(Self.bytes(v.hex)) == .ack(ack), "\(v.name): read by its type")
@@ -163,10 +164,12 @@ struct ProtocolTests {
         // An older worker's ack (`0x81`) and anything else are unknown, never read as an ack.
         #expect(WireProtocol.decodeInputMessage(Data([0x81, 1, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0])) == .unknown(type: 0x81))
         #expect(WireProtocol.decodeInputMessage(Data([0x90, 1, 0, 0, 0, 2, 0, 0])) == .malformed(type: 0x90))
+        // Without `frame`, as the first draft of revision 2 had it: cut short.
+        #expect(WireProtocol.decodeInputMessage(Data([0x90, 1, 0, 0, 0, 2, 0, 0, 0])) == .malformed(type: 0x90))
         #expect(WireProtocol.decodeInputMessage(Data()) == .malformed(type: 0))
         // A slice that does not start at index 0 (a buffer read part way) reads the same.
-        let slice = Data([9, 9, 0x90, 7, 0, 0, 0, 0xe8, 3, 0, 0]).dropFirst(2)
-        #expect(WireProtocol.decodeAck(slice) == WireProtocol.Ack(seq: 7, clientTimeMs: 1000))
+        let slice = Data([9, 9, 0x90, 7, 0, 0, 0, 0xe8, 3, 0, 0, 42, 0, 0, 0]).dropFirst(2)
+        #expect(WireProtocol.decodeAck(slice) == WireProtocol.Ack(seq: 7, clientTimeMs: 1000, frame: 42))
     }
 
     @Test func aStateCapsItsPortsAndCarriesSticksOnlyWhenGiven() throws {

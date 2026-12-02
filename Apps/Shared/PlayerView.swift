@@ -86,6 +86,33 @@ private final class StatsState {
 /// which only moves forward.
 private func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
+/// The connection made ready while the game loads (`Stream` makes its offer and gathers its
+/// candidates at once), until `keepConnected` takes it; closed if it never does.
+@MainActor
+private final class FirstStream {
+    private var task: Task<Stream, Never>?
+    private var over = false
+
+    func made(_ stream: Task<Stream, Never>) {
+        guard !over else {
+            Task { await stream.value.close() }
+            return
+        }
+        task = stream
+    }
+
+    func take() -> Task<Stream, Never>? {
+        defer { task = nil }
+        return task
+    }
+
+    /// The start is over, used or not: a stream not taken is not wanted, nor one made later.
+    func close() {
+        over = true
+        if let stream = take() { Task { await stream.value.close() } }
+    }
+}
+
 /// The in-game menu's pages beyond the main one.
 private enum MenuPage { case main, save, load, disc, cheats, filter }
 
@@ -123,7 +150,7 @@ struct PlayerView: View {
     @State private var startId = newStartId()
     /// Reads the controllers and sends their input, from the player's first moment to its last.
     @State private var input: InputLoop?
-    @State private var starting: Task<SessionInfo, Error>?
+    @State private var starting: Task<ReadyStart, Error>?
     /// The stream has connected once: a failure after that is a lost connection.
     @State private var everConnected = false
     @State private var menuOpen = false
@@ -692,14 +719,18 @@ struct PlayerView: View {
         // one chosen on the loading screen, once the start is under way, by `loadState`. The
         // start is followed four times a second to the session, in a task of its own rather than
         // the view's: a start left before it is ready is followed to it, so `leave` can stop it.
+        // Its first answer's ICE servers build the connection while the game loads.
         let id = startId
         let gameId = game.id
         let chosenSlot: Int? = if case .fromSlot(let slot) = start { slot } else { nil }
         let tracker = loading
+        let first = FirstStream()
+        let build = streamBuilder(api: api)
         let task = Task {
             try await StartFollower.follow(
                 begin: { try await api.beginSession(gameId: gameId, startId: id, slot: chosenSlot) },
-                progress: { try await api.startProgress(startId: id) },
+                progress: { try await api.startProgress(startId: id, iceServers: $0) },
+                onIceServers: { first.made(build($0)) },
                 onStatus: { tracker.start.progressed($0) })
         }
         starting = task
@@ -729,7 +760,8 @@ struct PlayerView: View {
             // The mappings in force on this system (and on every system, for remapping); a
             // model without one, or no answer, uses the built-in defaults.
             controller.mappings = await mappings ?? Mappings(system: system.id)
-            let started = try await task.value
+            let ready = try await task.value
+            let started = ready.session
             try Task.checkCancellation()
             if case .fromSlot(let slot) = how, slot != chosenSlot {
                 do {
@@ -741,21 +773,22 @@ struct PlayerView: View {
             session = started
             loading.start.sessionReady()
             // Every connection to the game, reconnects included, with the start's ICE servers.
-            await keepConnected(sessionId: started.id, build: streamBuilder(api: api, iceServers: started.iceServers))
+            await keepConnected(sessionId: started.id, first: first.take()) { build(ready.iceServers) }
         } catch is CancellationError {
         } catch {
             self.error = "Could not start: \(error.localizedDescription)"
         }
+        first.close()
     }
 
-    /// Makes a stream, on another thread (its peer connection takes a moment), for the session:
-    /// what it needs from the main thread is read here.
-    private func streamBuilder(api: SovEmuAPI, iceServers: [IceServer]) -> () -> Task<Stream, Never> {
+    /// Makes a stream with the start's ICE servers, on another thread (its peer connection takes
+    /// a moment): what it needs from the main thread is read here.
+    private func streamBuilder(api: SovEmuAPI) -> ([IceServer]) -> Task<Stream, Never> {
         let capabilities = DeviceCapabilities.document()
         let clientName = ClientEvents.clientName
         let clientNoun = ClientNoun.current
         let view = video
-        return {
+        return { iceServers in
             Task.detached {
                 Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName,
                        clientNoun: clientNoun)
@@ -775,9 +808,9 @@ struct PlayerView: View {
     /// (`ReconnectWatch`, as the web's and SovEmu.Android's), then the game says it could not
     /// connect. Returns once it has given up, or when cancelled (the player left), with every
     /// stream it used closed.
-    private func keepConnected(sessionId: String, build: () -> Task<Stream, Never>) async {
+    private func keepConnected(sessionId: String, first: Task<Stream, Never>?, build: () -> Task<Stream, Never>) async {
         var watch = ReconnectWatch(nowMs: uptimeMs())
-        var pending = build()
+        var pending = first ?? build()
         var attempt = 0
         while true {
             let s = await pending.value
@@ -908,7 +941,7 @@ struct PlayerView: View {
         controller.clear()
         guard let api = model.api, let starting else { return }
         Task.detached {
-            if let started = try? await starting.value { try? await api.stopSession(started.id) }
+            if let ready = try? await starting.value { try? await api.stopSession(ready.session.id) }
         }
     }
 

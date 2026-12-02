@@ -200,32 +200,45 @@ struct APITests {
     }
 
     private static let session = #"{"id":"x","gameId":8,"system":"psx","title":"Epic","core":"PCSX-ReARMed","#
-        + #""width":256,"height":240,"fps":60.0,"connected":false,"discs":2,"disc":1,"#
-        + #""iceServers":[{"urls":["stun:a"],"username":null,"credential":null},{"urls":["turn:b","turns:c"],"username":"u","credential":"p"}]}"#
+        + #""width":256,"height":240,"fps":60.0,"connected":false,"discs":2,"disc":1}"#
+    private static let iceServers = #"[{"urls":["stun:a"],"username":null,"credential":null},"#
+        + #"{"urls":["turn:b","turns:c"],"username":"u","credential":"p"}]"#
 
-    private static func status(_ phase: String, session: String = "null") -> String {
-        #"{"phase":"\#(phase)","read":null,"total":null,"elapsedMs":10,"phaseMs":5,"error":null,"session":\#(session)}"#
+    private static func status(_ phase: String, session: String = "null", iceServers: String? = nil) -> String {
+        #"{"phase":"\#(phase)","read":null,"total":null,"elapsedMs":10,"phaseMs":5,"error":null,"session":\#(session)"#
+            + (iceServers.map { #","iceServers":\#($0)"# } ?? "") + "}"
     }
 
-    @Test func aReadyStartCarriesItsSessionDiscsAndIceServers() async throws {
-        let status = try await api(#"{"data":{"startProgress":"# + Self.status("READY", session: Self.session) + "}}")
-            .0.startProgress(startId: "start-1")
+    @Test func aReadyStartCarriesItsSessionAndDiscs() async throws {
+        let (api, bodies) = api(#"{"data":{"startProgress":"# + Self.status("READY", session: Self.session) + "}}")
+        let status = try await api.startProgress(startId: "start-1")
         let session = try #require(status.session)
         #expect(status.phase == .ready)
         #expect(session.id == "x" && session.gameId == 8 && !session.connected)
         #expect(session.discs == 2 && session.disc == 1)
-        // The connection's own ICE servers, the relay's credentials with them: not the client
-        // config's, which may be older.
-        #expect(session.iceServers == [IceServer(urls: ["stun:a"]),
-                                       IceServer(urls: ["turn:b", "turns:c"], username: "u", credential: "p")])
+        // A poll does not ask for the ICE servers (the relay's credentials, made anew each time)
+        // unless `beginSession`'s answer was lost.
+        #expect(status.iceServers == nil)
+        #expect(try bodies.only()["variables"] as? [String: AnyHashable] == ["startId": "start-1", "iceServers": false])
+    }
+
+    @Test func aPollAfterALostBeginAsksForTheIceServers() async throws {
+        let (api, bodies) = api(#"{"data":{"startProgress":"# + Self.status("CORE", iceServers: Self.iceServers) + "}}")
+        let status = try await api.startProgress(startId: "start-1", iceServers: true)
+        #expect(status.iceServers?.count == 2)
+        #expect((try bodies.only()["variables"] as? [String: Any])?["iceServers"] as? Bool == true)
     }
 
     /// Continuing is part of the start: no `loadState` races the stream before it exists.
     @Test func beginningFromASaveNamesItsSlotAndAFreshStartSendsNone() async throws {
-        let (api, bodies) = api(#"{"data":{"beginSession":"# + Self.status("LAUNCHING") + "}}")
+        let (api, bodies) = api(#"{"data":{"beginSession":"# + Self.status("LAUNCHING", iceServers: Self.iceServers) + "}}")
         let first = try await api.beginSession(gameId: 8, startId: "start-1", slot: 0)
         _ = try await api.beginSession(gameId: 8, startId: "start-2")
         #expect(first.phase == .launching && first.session == nil, "it answers at once, before the game is up")
+        // The game's own ICE servers, the relay's credentials with them, to connect while it
+        // loads: not the client config's, which may be older.
+        #expect(first.iceServers == [IceServer(urls: ["stun:a"]),
+                                     IceServer(urls: ["turn:b", "turns:c"], username: "u", credential: "p")])
         #expect(try bodies.all.map { $0["operationName"] as? String } == ["BeginSession", "BeginSession"])
         let sent = try bodies.all.map { try #require($0["variables"] as? [String: Any]) }
         #expect(sent[0]["slot"] as? Int == 0 && sent[0]["startId"] as? String == "start-1")

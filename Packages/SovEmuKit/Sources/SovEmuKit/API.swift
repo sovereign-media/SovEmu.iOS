@@ -170,9 +170,6 @@ public struct SessionInfo: Codable, Sendable, Equatable {
     /// How many discs the game has (1 for most), and which is in the tray (from 1).
     public let discs: Int?
     public let disc: Int?
-    /// The ICE servers for every connection to this game, reconnects included (the start's, as
-    /// `StartStatus.session` gives them: the relay's credentials last a day, so never older ones).
-    public var iceServers: [IceServer] = []
 }
 
 public struct IceServer: Codable, Sendable, Equatable {
@@ -557,16 +554,21 @@ public final class SovEmuAPI: Sendable {
     }
     /// Starts a game, named `startId` so its progress can be followed (`startProgress`), and
     /// continuing from the save in `slot` when there is one: loaded before the start is ready,
-    /// with no `loadState` of its own. Answers at once with the start's first status
-    /// (`GameStart.follow` polls it to `READY`).
+    /// with no `loadState` of its own. Answers at once with the start's first status and the ICE
+    /// servers for the game's connections (`StartFollower` polls it to `READY`).
     public func beginSession(gameId: Int64, startId: String, slot: Int? = nil) async throws -> StartStatus {
         let begin = SovEmuGraphQL.BeginSessionMutation(gameId: int32(gameId), startId: startId,
                                                        slot: .orNull(slot.map { int32($0) }))
-        return StartStatus(try await perform(begin).beginSession.fragments.startStatusFields)
+        let answer = try await perform(begin).beginSession
+        return StartStatus(answer.fragments.startStatusFields,
+                           iceServers: answer.iceServers.map { IceServer($0.fragments.iceServerFields) })
     }
-    /// How far the start named `startId` has got; once `READY`, with its session.
-    public func startProgress(startId: String) async throws -> StartStatus {
-        StartStatus(try await fetch(SovEmuGraphQL.StartProgressQuery(startId: startId)).startProgress.fragments.startStatusFields)
+    /// How far the start named `startId` has got; once `READY`, with its session. With
+    /// `iceServers`, the ICE servers too (for a start whose `beginSession` answer was lost).
+    public func startProgress(startId: String, iceServers: Bool = false) async throws -> StartStatus {
+        let answer = try await fetch(SovEmuGraphQL.StartProgressQuery(startId: startId, iceServers: iceServers)).startProgress
+        return StartStatus(answer.fragments.startStatusFields,
+                           iceServers: answer.iceServers.map { $0.map { IceServer($0.fragments.iceServerFields) } })
     }
 
     /// The home screen's rows, and a row per collection.

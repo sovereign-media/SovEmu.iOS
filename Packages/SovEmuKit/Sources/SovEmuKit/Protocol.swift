@@ -20,7 +20,7 @@ public enum WireProtocol {
     static let typeState: UInt8 = 0x10
     static let typeAck: UInt8 = 0x90
     private static let stateHeader = 11
-    private static let ackLength = 9
+    private static let ackLength = 13
     private static let flagFastForward: UInt8 = 1
     private static let flagRewind: UInt8 = 1 << 1
     private static let flagAnalog: UInt8 = 1 << 2
@@ -120,16 +120,18 @@ public enum WireProtocol {
     public struct Ack: Equatable, Sendable {
         public let seq: UInt32
         public let clientTimeMs: UInt32
+        /// The emulated frame that took it. It rises by more than the frames shown while
+        /// fast-forwarding or running ahead; this app does not use it.
+        public let frame: UInt32
 
-        public init(seq: UInt32, clientTimeMs: UInt32) {
-            (self.seq, self.clientTimeMs) = (seq, clientTimeMs)
+        public init(seq: UInt32, clientTimeMs: UInt32, frame: UInt32) {
+            (self.seq, self.clientTimeMs, self.frame) = (seq, clientTimeMs, frame)
         }
 
         /// The worker's writing of an ack, for the tests' sake.
         func encode() -> Data {
             var out = Data([typeAck])
-            out.append(contentsOf: withUnsafeBytes(of: seq.littleEndian, Array.init))
-            out.append(contentsOf: withUnsafeBytes(of: clientTimeMs.littleEndian, Array.init))
+            for v in [seq, clientTimeMs, frame] { out.append(contentsOf: withUnsafeBytes(of: v.littleEndian, Array.init)) }
             return out
         }
     }
@@ -139,7 +141,7 @@ public enum WireProtocol {
     public static func decodeAck(_ data: Data) -> Ack? {
         let b = [UInt8](data)
         guard b.count >= ackLength, b[0] == typeAck else { return nil }
-        return Ack(seq: u32(b, 1), clientTimeMs: u32(b, 5))
+        return Ack(seq: u32(b, 1), clientTimeMs: u32(b, 5), frame: u32(b, 9))
     }
 
     private static func u32(_ b: [UInt8], _ at: Int) -> UInt32 {

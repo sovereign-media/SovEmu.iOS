@@ -197,54 +197,92 @@ public struct StartFailure: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? { message }
 }
 
+/// A start that is `READY`: the session to offer to, and the ICE servers every connection to it
+/// uses.
+public struct ReadyStart: Sendable, Equatable {
+    public let session: SessionInfo
+    public let iceServers: [IceServer]
+}
+
 /// Starting a game as `docs/GAMEPLAY.md` (section 2) has it, as SovEmu.Web's and SovEmu.Android's
-/// start: `beginSession` answers at once, then `startProgress` is polled every `pollMs` until
-/// the start is `READY` (with the session to connect to) or `FAILED`.
+/// start: `beginSession` answers at once with the ICE servers (the connection is made ready
+/// while the game loads), then `startProgress` is polled every `pollMs` until the start is
+/// `READY` (with the session to connect to) or `FAILED`.
 public enum StartFollower {
     /// How often the start's progress is asked for.
     public static let pollMs: Int64 = 250
+    /// How long the server may give no answer before the start is given up: it forgets a start
+    /// a minute after it finishes.
+    public static let giveUpMs: Int64 = 60_000
 
-    /// Begins the start (`begin`) and follows it (`progress`) to the session, handing each status
-    /// to `onStatus` (the loading bar) on the caller's actor. Throws `StartFailure` when the start
-    /// fails, and the server's error when it refuses the start or a poll (a start it does not know
-    /// any more); a poll that fails on the way (no answer) is asked again at the next one. Not
-    /// cancelled when the player leaves: a start left before `READY` is followed to it, so the
-    /// session it gives can be stopped.
+    /// Begins the start (`begin`) and follows it (`progress`, asked for the ICE servers while
+    /// none are known) to the session. `onIceServers` is told them once, as soon as they come (to
+    /// make the connection ready), and `onStatus` each status (the loading bar), on the caller's
+    /// actor.
+    ///
+    /// A request with no answer (the network, a timeout, an answer that could not be read) is
+    /// followed by polling, a lost `beginSession` answer included, and the start is given up
+    /// after `giveUpMs` without one, with the last error. An error the server answered ends the
+    /// start (after a lost `beginSession`, `NOT_FOUND` means it never began); so does `FAILED`
+    /// (`StartFailure`, the server's words) and `READY` without a session (another start of this
+    /// player's replaced the game). Not cancelled when the player leaves: a start left before
+    /// `READY` is followed to it, so the session it gives can be stopped.
     public static func follow(
         isolation: isolated (any Actor)? = #isolation,
         begin: () async throws -> StartStatus,
-        progress: () async throws -> StartStatus,
+        progress: (_ iceServers: Bool) async throws -> StartStatus,
+        nowMs: () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) },
         sleep: (Int64) async throws -> Void = { try await Task.sleep(for: .milliseconds($0)) },
+        onIceServers: ([IceServer]) -> Void = { _ in },
         onStatus: (StartStatus) -> Void
-    ) async throws -> SessionInfo {
-        var status = try await begin()
+    ) async throws -> ReadyStart {
+        var lastAnswerMs = nowMs()
+        var iceServers: [IceServer]?
+        var status: StartStatus?
+        do {
+            status = try await begin()
+        } catch where !answered(error) {
+            // Lost on the way back, perhaps after the start began: polling will say.
+        }
         while true {
-            onStatus(status)
-            switch status.phase {
-            case .ready:
-                guard let session = status.session else {
-                    throw APIError(status: 200, message: "The server did not say which game to connect to.")
+            if let status {
+                lastAnswerMs = nowMs()
+                if iceServers == nil, let servers = status.iceServers {
+                    iceServers = servers
+                    onIceServers(servers)
                 }
-                return session
-            case .failed:
-                throw StartFailure(message: status.error ?? "The game could not start.")
-            default:
-                break
+                onStatus(status)
+                switch status.phase {
+                case .ready:
+                    guard let session = status.session else {
+                        throw StartFailure(message: "Another start replaced this game.")
+                    }
+                    guard let iceServers else {
+                        throw APIError(status: 200, message: "The server did not say how to connect to the game.")
+                    }
+                    return ReadyStart(session: session, iceServers: iceServers)
+                case .failed:
+                    throw StartFailure(message: status.error ?? "The game could not start.")
+                default:
+                    break
+                }
             }
             try await sleep(pollMs)
-            while true {
-                do {
-                    status = try await progress()
-                    break
-                } catch let error as APIError where error.code != nil {
-                    throw error
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    try await sleep(pollMs)
-                }
+            do {
+                status = try await progress(iceServers == nil)
+            } catch where !answered(error) {
+                status = nil
+                if nowMs() - lastAnswerMs >= giveUpMs { throw error }
             }
         }
+    }
+
+    /// The server answered with an error (`NOT_FOUND`, `UNAUTHENTICATED` after renewing), or the
+    /// wait was cancelled: either ends the follow. Anything else had no answer.
+    private static func answered(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        guard let error = error as? APIError else { return false }
+        return error.code != nil || error.isUnauthenticated
     }
 }
 
