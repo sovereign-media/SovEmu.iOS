@@ -9,7 +9,9 @@ import SwiftUI
 /// A game's details in a panel on the right edge, over the grid: artwork (and its video snap),
 /// facts, Continue / Start over or Play, the favourite, collections and patch, the description,
 /// saves to start from and play history. It takes the focus when it opens (Continue, else Play)
-/// and keeps it until Menu closes it.
+/// and keeps it until Menu closes it. The remote reads on past the last button: each paragraph
+/// of the description and the history take the focus in turn (`TVReadable`), and back on the
+/// first buttons the title shows again.
 struct TVGamePanel: View {
     let game: Game
     let system: SystemSummary
@@ -24,7 +26,7 @@ struct TVGamePanel: View {
     let onPatch: (GamePatch?) -> Void
     let onClose: () -> Void
 
-    private enum Focus: Hashable { case first, collections }
+    private enum Focus: Hashable { case first, startOver, collections }
     @FocusState private var focus: Focus?
 
     var body: some View {
@@ -33,14 +35,16 @@ struct TVGamePanel: View {
         VStack(spacing: 0) {
             TVPanelArt(game: game, system: system)
                 .overlay(alignment: .topTrailing) { TVPanelClose() }
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16 * dp) {
-                    facts
+                    facts.id(Self.top)
                     HStack(spacing: 8 * dp) {
                         if auto {
                             TVSovButton("Continue", symbol: "play.fill") { onPlay(.continue) }
                                 .focused($focus, equals: .first)
                             TVSovButton("Start over", symbol: "arrow.counterclockwise", variant: .outline) { onPlay(.new) }
+                                .focused($focus, equals: .startOver)
                         } else {
                             TVSovButton("Play", symbol: "play.fill") { onPlay(.new) }
                                 .focused($focus, equals: .first)
@@ -62,8 +66,13 @@ struct TVGamePanel: View {
                     }
                     if let notice { Text(notice).font(.system(size: 14 * dp)).foregroundStyle(Sov.red300) }
                     if let description = game.description {
-                        Text(description).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300).lineSpacing(6 * dp)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // A paragraph at a time, so each is a step for the remote.
+                        ForEach(Array(paragraphs(description).enumerated()), id: \.offset) { _, paragraph in
+                            TVReadable {
+                                Text(paragraph).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300).lineSpacing(6 * dp)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                     if !slots.isEmpty {
                         VStack(alignment: .leading, spacing: 8 * dp) {
@@ -75,12 +84,19 @@ struct TVGamePanel: View {
                             }
                         }
                     }
-                    history
+                    TVReadable { history }
                 }
                 .padding(.horizontal, 24 * dp)
                 .padding(.top, 8 * dp)
                 .padding(.bottom, 24 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: focus) { _, now in
+                // Back on the first buttons, the title above them shows again: tvOS scrolls only
+                // as far as the focus needs, which leaves it above the panel.
+                guard now == .first || now == .startOver else { return }
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(Self.top, anchor: .top) } }
+            }
             }
         }
         .tvSidePanelChrome(onClose: onClose)
@@ -88,6 +104,9 @@ struct TVGamePanel: View {
         .onChange(of: game.id) { DispatchQueue.main.async { focus = .first } }
         .onChange(of: backToCollections) { DispatchQueue.main.async { focus = .collections } }
     }
+
+    /// The top of the panel's list, to scroll back to.
+    private static let top = "top"
 
     /// The title, its release and tags, the facts under them and the ESRB badge beside.
     private var facts: some View {
@@ -131,6 +150,29 @@ struct TVGamePanel: View {
             Text("\(played) · \(game.path) · \(formatSize(game.size))").font(.system(size: 12 * dp)).foregroundStyle(Sov.slate500)
         }
         .padding(.top, 4 * dp)
+    }
+}
+
+/// The description's paragraphs: its blank-line breaks (a single newline stays inside one).
+private func paragraphs(_ text: String) -> [String] {
+    text.components(separatedBy: "\n\n")
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty }
+}
+
+/// Text the remote can stop on, faintly lit while it has the focus, so the focus (and the panel's
+/// scroll with it) reaches text past the last button and comes back up through it.
+private struct TVReadable<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 6 * dp).fill(.white.opacity(focused ? 0.08 : 0)).padding(-6 * dp))
+            .focusable()
+            .focused($focused)
+            .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
 
