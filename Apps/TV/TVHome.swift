@@ -1,8 +1,8 @@
 // Home on a TV, as SovEmu.Android's TV app (`Home.kt`): a hero of featured games (Sovereign's TV
 // hero, Sovereign.Android's `HeroCarousel`), then rows of games to continue, favourites, systems,
 // recently added and top rated games and each collection. A game opens its panel here, over Home:
-// from the hero's ticker, from any row's card, and from Game details on a "Continue playing" card,
-// which first opens a panel of where the player left off. A system card opens its page. Sizes
+// from the hero's ticker and from any row's card, "Continue playing" too. A system card opens its
+// page. Sizes
 // are Android's in dp, times `dp`.
 import SwiftUI
 import SovEmuKit
@@ -35,8 +35,6 @@ private struct TVHomeContent: View {
     let feed: HomeFeed
     /// The featured game showing: the band's copy and its artwork follow it.
     @State private var heroIndex = 0
-    /// The "Continue playing" game whose panel is open.
-    @State private var resumeId: Int64?
     /// The game whose details panel is open over Home, as it was when it opened (shown while
     /// neither its system's list nor the feed has a newer copy).
     @State private var opened: Game?
@@ -50,7 +48,7 @@ private struct TVHomeContent: View {
         let systems = library.systemList.filter { $0.gameCount > 0 }
         let heroFocused = focus?.hasPrefix("hero:") ?? false
         let details = detailsGame
-        let held = heroFocused || details != nil || resumeId != nil
+        let held = heroFocused || details != nil
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -62,7 +60,9 @@ private struct TVHomeContent: View {
                         if !feed.recent.isEmpty {
                             TVHomeRow(title: "Continue playing", symbol: "clock.arrow.circlepath") {
                                 ForEach(feed.recent) { g in
-                                    TVGameCard(game: g, wide: true, focus: $focus, key: "recent:\(g.id)") { resumeId = g.id }
+                                    TVGameCard(game: g, wide: true, focus: $focus, key: "recent:\(g.id)") {
+                                        openDetails(g, from: "recent:\(g.id)")
+                                    }
                                 }
                             }
                         }
@@ -112,23 +112,8 @@ private struct TVHomeContent: View {
             guard !Task.isCancelled else { return }
             heroIndex = next
         }
-        .tvContinuePanel(
-            game: resumeGame, system: resumeGame.flatMap { library.system($0.system) },
-            onPlay: { start in
-                if let game = resumeGame, let system = library.system(game.system) { play(system, game, start) }
-            },
-            onDetails: {
-                // The game's own panel in this one's place, here over Home; closing it comes back
-                // to the card.
-                guard let game = resumeGame else { return }
-                resumeId = nil
-                openDetails(game, from: "recent:\(game.id)")
-            },
-            onClose: closeResume)
         .tvGamePanel(game: details, system: details.flatMap { library.system($0.system) }, onClose: closeDetails)
     }
-
-    private var resumeGame: Game? { feed.recent.first { $0.id == resumeId } }
 
     /// The open game, as its system's list has it once loaded (a favourite or a patch shows at
     /// once there), else the feed's copy, else the one it opened with (a game the feed no longer
@@ -167,12 +152,6 @@ private struct TVHomeContent: View {
         DispatchQueue.main.async { focus = back }
     }
 
-    /// Closes the Continue panel; the focus goes back to its card.
-    private func closeResume() {
-        guard let id = resumeId else { return }
-        resumeId = nil
-        DispatchQueue.main.async { focus = "recent:\(id)" }
-    }
 }
 
 extension View {
@@ -408,8 +387,7 @@ struct TVGameCard: View {
     let wide: Bool
     var focus: FocusState<String?>.Binding
     let key: String
-    /// Opens the game: its details over Home, the Continue row's panel, or (from Search) its
-    /// system's page.
+    /// Opens the game: its details over Home, or (from Search) its system's page.
     let onOpen: () -> Void
     @State private var covered = false
 

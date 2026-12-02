@@ -54,8 +54,10 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   system, the byline and the description at its top, and a ticker at its bottom right (moving
   along it changes game, Select opens its details, and it holds still while it has the focus);
   on an iPhone or iPad, swipe to change and Details opens it. A game's details (the same panel
-  as its system page's) open over Home, from the hero, any row's card and Continue playing's
-  Game details; a system card opens its page.
+  as its system page's) open over Home, from the hero and any row's card; a system card opens its
+  page. On the Apple TV, Continue playing's cards open it too (the paused iPhone and iPad app
+  still opens a panel of where you left off first); Down reads on through the description a
+  paragraph at a time, and the first buttons scroll back to the title.
 - **The headers:** a system page's name sits in the middle of the space before Sort, Filters and
   Jump, the game count beside them; on the Apple TV it and Search's heading sit on the
   wordmark's line.
