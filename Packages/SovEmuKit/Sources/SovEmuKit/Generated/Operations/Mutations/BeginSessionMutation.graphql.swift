@@ -88,6 +88,13 @@ extension SovEmuGraphQL {
         /// Since this phase began.
         var phaseMs: Double { __data["phaseMs"] }
         var error: String? { __data["error"] }
+        /// Where the loading bar is, 0 to 1 along the whole start to the first picture
+        /// (`docs/GAMEPLAY.md`, "The loading bar"); 0 once failed. A client keeps it from moving back.
+        var fraction: Double { __data["fraction"] }
+        /// What the bar says (`Loading the game`), and below it the megabytes read and the seconds
+        /// waited, or why the start failed.
+        var label: String { __data["label"] }
+        var detail: String { __data["detail"] }
         /// The game, once `READY`: what to connect to (`sessionOffer`).
         var session: Session? { __data["session"] }
 

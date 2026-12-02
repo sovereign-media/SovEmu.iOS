@@ -47,9 +47,6 @@ final class Stream: NSObject, @unchecked Sendable {
     private let capabilities: ClientCapabilities
     /// Read on the main thread (`UIDevice`), and handed in.
     private let clientName: String
-    /// What the quality notices call this client ("This TV is falling behind."), read on the main
-    /// thread when the stream is built.
-    private let clientNoun: ClientNoun
     private var pc: RTCPeerConnection!
     /// The input channel, for `InputLoop`.
     private(set) var input: RTCDataChannel!
@@ -96,11 +93,13 @@ final class Stream: NSObject, @unchecked Sendable {
     /// The worker's check of the connection before the stream starts (`link`, #243), the latest
     /// it sent; nil until it has. Set on the main thread.
     private(set) var link: WireProtocol.Link?
-    /// The check moved on: the loading screen follows it. Called on the main thread.
+    /// The check moved on: the loading screen's network chip follows it. Called on the main thread.
     var onLink: ((WireProtocol.Link) -> Void)?
-    /// The worker changed the stream's quality: the notice to show (`qualityNotice`). Called on
-    /// the main thread.
-    var onQuality: ((WireProtocol.QualityNotice) -> Void)?
+    /// The worker changed the stream's quality: the notice to show (`notice`). Called on the main
+    /// thread.
+    var onQuality: ((WireProtocol.Notice) -> Void)?
+    /// The worker's loading bar moved on (`loading`). Called on the main thread.
+    var onLoading: ((WireProtocol.Loading) -> Void)?
     /// The game's first picture reached the screen. Called once, on the main thread.
     var onFirstFrame: (() -> Void)?
     /// Each second's stats, as sent to the worker, and the reading they came from. Called on the
@@ -126,12 +125,11 @@ final class Stream: NSObject, @unchecked Sendable {
     /// Builds the peer connection, its transceivers and both channels: any thread. `iceServers`
     /// are the session's (`StartStatus.session`), for every connection to it.
     init(api: SovEmuAPI, iceServers: [IceServer], videoView: RTCVideoRenderer, capabilities: ClientCapabilities,
-         clientName: String, clientNoun: ClientNoun) {
+         clientName: String) {
         self.api = api
         self.videoView = videoView
         self.capabilities = capabilities
         self.clientName = clientName
-        self.clientNoun = clientNoun
         super.init()
         tap.latency = frameLatency
         tap.onFirst = { [weak self] in DispatchQueue.main.async { self?.onFirstFrame?() } }
@@ -383,6 +381,10 @@ extension Stream: RTCDataChannelDelegate {
             switch WireProtocol.decodeControl(String(decoding: buffer.data, as: UTF8.self)) {
             case .link(let link):
                 DispatchQueue.main.async { self.setLink(link) }
+            case .loading(let loading):
+                DispatchQueue.main.async { if !self.closed { self.onLoading?(loading) } }
+            case .notice(let notice):
+                DispatchQueue.main.async { if !self.closed { self.onQuality?(notice) } }
             case .pipeline(let pipeline):
                 DispatchQueue.main.async { self.received(pipeline) }
             case .unknown(let type):
@@ -409,9 +411,7 @@ extension Stream {
     /// A pipeline message, on the main thread.
     fileprivate func received(_ pipeline: WireProtocol.Pipeline) {
         guard pipeline != self.pipeline else { return }
-        let notice = WireProtocol.qualityNotice(before: self.pipeline, now: pipeline, client: clientNoun)
         self.pipeline = pipeline
-        if let notice { onQuality?(notice) }
         onPipeline?(pipeline)
     }
 }

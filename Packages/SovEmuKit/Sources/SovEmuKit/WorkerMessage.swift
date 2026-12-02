@@ -4,8 +4,8 @@ import Synchronization
 // The messages of both channels that are not the controller state, as SovEmu.Protocol's
 // control.rs, SovEmu.Android's `Stream.received` and SovEmu.Web's session read and write them:
 // on `input` the worker's acks (`0x90`); on `control` the client's `pause`, `facts` and `stats`
-// (`StreamStats.swift`) and the worker's `link` and `pipeline`. A kind this app does not know (a
-// newer worker's) is counted and ignored, never mistaken for another.
+// (`StreamStats.swift`) and the worker's `link`, `pipeline`, `loading` and `notice`. A kind this
+// app does not know (a newer worker's) is counted and ignored, never mistaken for another.
 
 extension WireProtocol {
     /// One binary message from the worker on the input channel.
@@ -28,6 +28,8 @@ extension WireProtocol {
     public enum ControlMessage: Equatable, Sendable {
         case link(Link)
         case pipeline(Pipeline)
+        case loading(Loading)
+        case notice(Notice)
         /// A `type` this app does not know: ignored.
         case unknown(type: String)
         /// Not a JSON object with a `type`, too long, or a known type of the wrong shape: ignored.
@@ -51,6 +53,10 @@ extension WireProtocol {
         case "link": return (try? JSONDecoder().decode(Link.self, from: data)).map(ControlMessage.link) ?? .malformed
         case "pipeline":
             return (try? JSONDecoder().decode(Pipeline.self, from: data)).map(ControlMessage.pipeline) ?? .malformed
+        case "loading":
+            return (try? JSONDecoder().decode(Loading.self, from: data)).map(ControlMessage.loading) ?? .malformed
+        case "notice":
+            return (try? JSONDecoder().decode(Notice.self, from: data)).map(ControlMessage.notice) ?? .malformed
         default: return .unknown(type: typed.type)
         }
     }

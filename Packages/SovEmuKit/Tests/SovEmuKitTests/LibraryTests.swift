@@ -238,13 +238,14 @@ struct LibraryTests {
 
     @Test func readsStartProgressWithPhasesANewerServerAdds() async throws {
         let status = try await api("""
-            {"data":{"startProgress":{"phase":"CONTENT","read":1048576,"total":null,"elapsedMs":3000,"phaseMs":500,"error":null,"session":null}}}
+            {"data":{"startProgress":{"phase":"CONTENT","read":1048576,"total":null,"elapsedMs":3000,"phaseMs":500,"error":null,"fraction":0.25,"label":"Loading the game","detail":"1 MB read · 3 s","session":null}}}
             """).startProgress(startId: "s")
         #expect(status.phase == .content && status.read == 1_048_576 && status.total == nil)
+        #expect(status.fraction == 0.25 && status.label == "Loading the game" && status.detail == "1 MB read · 3 s")
         let newer = try await api(
-            #"{"data":{"startProgress":{"phase":"WARMING","read":null,"total":null,"elapsedMs":0,"phaseMs":0,"error":null,"session":null}}}"#
+            #"{"data":{"startProgress":{"phase":"WARMING","read":null,"total":null,"elapsedMs":0,"phaseMs":0,"error":null,"fraction":0.3,"label":"Warming","detail":"","session":null}}}"#
         ).startProgress(startId: "s")
-        #expect(newer.phase == .unknown)
+        #expect(newer.phase == .unknown && newer.label == "Warming", "its bar still shows")
     }
 
     @Test func readsCollectionChoicesByNameAndTheDecoration() async throws {
@@ -262,41 +263,28 @@ struct LibraryTests {
 
 /// The same cases as SovEmu.Android's GameStartTest (and SovEmu.Web's launch.test.ts).
 struct GameStartTests {
-    private let mib = 1024.0 * 1024.0
-
-    private func status(_ phase: StartPhase = .content, read: Double? = nil, total: Double? = nil, elapsedMs: Double = 0,
-                        phaseMs: Double = 0, error: String? = nil) -> StartStatus {
-        StartStatus(phase: phase, read: read, total: total, elapsedMs: elapsedMs, phaseMs: phaseMs, error: error)
+    /// A status as the server sends it, its bar worked out there.
+    private func status(_ phase: StartPhase = .content, fraction: Double = 0, label: String = "", detail: String = "",
+                        error: String? = nil) -> StartStatus {
+        StartStatus(phase: phase, error: error, fraction: fraction, label: label, detail: detail)
     }
 
-    @Test func theBarIsExactWhenTheTotalIsKnown() {
-        let half = describeStart(status(read: 32 * mib, total: 64 * mib, elapsedMs: 5000))
-        #expect(half.label == "Loading the game")
-        #expect(half.detail == "32 of 64 MB · 5 s")
-        #expect(abs(half.fraction - (0.18 + 0.67 / 2)) < 1e-9)
+    private func loading(_ stage: String, _ fraction: Double, _ label: String, _ detail: String = "") -> WireProtocol.Loading {
+        WireProtocol.Loading(stage: stage, fraction: fraction, label: label, detail: detail)
     }
 
-    @Test func itEasesForwardAndCountsBytesWhenTheTotalIsNotKnown() {
-        let early = describeStart(status(read: 3 * mib, phaseMs: 1000))
-        let later = describeStart(status(read: 250 * mib, phaseMs: 30000))
-        #expect(early.detail == "3 MB read")
-        #expect(later.detail == "250 MB read")
-        #expect(later.fraction > early.fraction && later.fraction < 0.85)
-    }
-
-    @Test func megabytesKeepOneDecimalBelow100() {
-        #expect(describeStart(status(read: 1.5 * mib)).detail == "1.5 MB read")
-        #expect(describeStart(status(read: 0)).detail == "", "no count before the first byte")
-    }
-
-    @Test func itNamesEveryPhaseAndReportsFailure() {
-        #expect(describeStart(status(.stopping)).label == "Saving your last game")
-        #expect(abs(describeStart(status(.core)).fraction - 0.12) < 1e-9)
-        // Ready leaves the bar's last stretch to checking the connection and the first picture.
-        #expect(describeStart(status(.ready)).fraction == 0.85)
-        let failed = describeStart(status(.failed, error: "no core installed"))
-        #expect([failed.label, failed.detail] == ["Could not start", "no core installed"])
-        #expect(describeStart(status(.unknown)).fraction == 0, "a phase this app does not know leaves the bar alone")
+    @Test func theBarIsTheServersBeforeTheGameIsReady() {
+        // The server's numbers and words, as they come: this app works none of them out.
+        let reading = status(fraction: 0.535, label: "Loading the game", detail: "32 of 64 MB · 5 s")
+        #expect(screen(progress: reading, bar: 0.535)
+            == StartScreen(label: "Loading the game", detail: "32 of 64 MB · 5 s", fraction: 0.535))
+        // A phase this app has no case for (PATCH, or a newer one) is shown the same way.
+        let patch = status(.patch, fraction: 0.2, label: "Applying the patch")
+        #expect(screen(progress: patch, bar: 0.2) == StartScreen(label: "Applying the patch", fraction: 0.2))
+        #expect(screen(progress: status(.unknown, fraction: 0.3, label: "Warming up"))?.label == "Warming up")
+        // Failed: why, without a bar.
+        let failed = status(.failed, label: "Could not start", detail: "no core installed", error: "no core installed")
+        #expect(screen(progress: failed, bar: 0.4) == StartScreen(label: "Could not start", detail: "no core installed"))
     }
 
     @Test func theBarNeverMovesBackwards() {
@@ -310,52 +298,36 @@ struct GameStartTests {
         #expect(newStartId().range(of: "^[A-Za-z0-9_-]{8,64}$", options: .regularExpression) != nil)
     }
 
-    @Test func waitingForTheFirstPictureCountsTheWaitAndSaysHowToLeave() {
-        #expect(describeFirstPicture(waitedMs: 0) == LaunchView(label: "Starting the game", detail: "", fraction: 0.97))
-        #expect(describeFirstPicture(waitedMs: 500).detail == "")
-        #expect(describeFirstPicture(waitedMs: 6200).detail == "6 s")
-        #expect(describeFirstPicture(waitedMs: 21_000).detail == "21 s · still no picture: ☰ opens the menu")
-    }
-
-    private func link(_ state: String = "probing", elapsedMs: Int = 0, budgetMs: Int = 2000, path: String = "")
-        -> WireProtocol.Link {
-        WireProtocol.Link(state: state, elapsedMs: elapsedMs, budgetMs: budgetMs, path: path)
-    }
-
-    @Test func checkingTheConnectionMovesTheBarFromReadyToAlmostFull() {
-        // The worker sends no video while it checks: without this stage the bar would sit at
-        // "Ready" for up to two seconds with nothing said.
-        #expect(abs(describeLink(link()).fraction - 0.85) < 1e-9)
-        #expect(abs(describeLink(link(elapsedMs: 1000)).fraction - 0.91) < 1e-9)
-        #expect(abs(describeLink(link(elapsedMs: 5000)).fraction - 0.97) < 1e-9)
-        #expect(abs(describeLink(link(budgetMs: 0)).fraction - 0.97) < 1e-9)
-        #expect(describeLink(link()).label == "Checking your connection")
-    }
-
     @Test func itSaysItIsConnectingUntilTheWorkerIsReached() {
-        // Otherwise the screen read "Starting the game" for a second or two before it went back
-        // to checking the connection.
+        // The one stretch only this app knows (`docs/GAMEPLAY.md` section 7).
         #expect(describeConnecting(waitedMs: 0) == LaunchView(label: "Connecting", detail: "", fraction: 0.85))
-        #expect(describeConnecting(waitedMs: 500).detail == "")
+        #expect(describeConnecting(waitedMs: 2999).detail == "")
         #expect(describeConnecting(waitedMs: 4200).detail == "4 s")
-    }
-
-    @Test func theBarCreepsThroughTheStretchesWhoseEndCannotBeKnown() {
-        // Connecting: from 0.85, a little way, never into the check's stretch beyond 0.88.
-        let connecting = [0, 1000, 5000, 60_000].map { describeConnecting(waitedMs: Int64($0)).fraction }
+        #expect(describeConnecting(waitedMs: 0, attempt: 1).label == "Reconnecting")
+        // From 0.85 towards 0.88, most of the way in 3 s, never arriving.
+        let connecting = [0, 1000, 3000, 60_000].map { describeConnecting(waitedMs: Int64($0)).fraction }
         #expect(zip(connecting, connecting.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(abs(connecting[2] - (0.85 + 0.03 * (1 - exp(-1)))) < 1e-9)
         #expect(connecting.last! < 0.88)
-        // The first picture: from 0.97, never quite full.
-        let picture = [0, 2000, 10_000, 120_000].map { describeFirstPicture(waitedMs: Int64($0)).fraction }
-        #expect(abs(picture[0] - 0.97) < 1e-9)
-        #expect(zip(picture, picture.dropFirst()).allSatisfy { $0 < $1 })
-        #expect(picture.last! < 1)
     }
 
-    @Test func itLeavesWhereThePlayerIsToTheNetworkChip() {
-        // The chip in the corner says Home network or Remote; the bar's detail stays free for the wait.
-        #expect(describeLink(link(path: "lan")).detail == "")
-        #expect(describeFirstPicture(waitedMs: 4000).detail == "4 s")
+    @Test func onceConnectedTheBarIsTheWorkers() {
+        let checking = loading("checking", 0.91, "Checking your connection")
+        #expect(screen(ready: true, loading: checking, waitedMs: 30_000)
+            == StartScreen(label: "Checking your connection", fraction: 0.91), "no hint while the check runs")
+        let booting = loading("booting", 0.98, "Starting the game", "4 s")
+        #expect(screen(bar: 0.9, ready: true, loading: booting, waitedMs: 4000)
+            == StartScreen(label: "Starting the game", detail: "4 s", fraction: 0.98))
+        // `playing`, but the picture has not arrived yet: the screen stays.
+        #expect(screen(ready: true, loading: loading("playing", 1, "Playing"))?.fraction == 1)
+    }
+
+    @Test func aLongWaitForThePictureSaysHowToOpenTheMenu() {
+        let booting = loading("booting", 0.99, "Starting the game", "21 s")
+        #expect(screen(ready: true, loading: booting, waitedMs: 21_000)?.detail
+            == "21 s · still no picture: ☰ opens the menu")
+        #expect(screen(ready: true, loading: loading("continuing", 0.99, "Loading your save"), waitedMs: 25_000)?.detail
+            == "still no picture: ☰ opens the menu")
     }
 
     @Test func theBackgroundShowsWhereThePlayerLeftOffElseTheGameElseItsBoxBlurred() {
@@ -374,25 +346,18 @@ struct GameStartTests {
     }
 
     private func screen(error: String? = nil, progress: StartStatus? = nil, bar: Double = 0, ready: Bool = false,
-                        link: WireProtocol.Link? = nil, pictureShown: Bool = false, waitedMs: Int64 = 0) -> StartScreen? {
-        GameStart.screen(title: "THPS3", error: error, progress: progress, bar: bar, ready: ready, link: link,
+                        loading: WireProtocol.Loading? = nil, pictureShown: Bool = false, waitedMs: Int64 = 0) -> StartScreen? {
+        GameStart.screen(title: "THPS3", error: error, progress: progress, bar: bar, ready: ready, loading: loading,
                          pictureShown: pictureShown, waitedMs: waitedMs)
     }
 
     @Test func theScreenFollowsTheWholeStart() {
         #expect(screen() == StartScreen(label: "Starting THPS3…", fraction: 0))
-        #expect(screen(progress: status(read: 32 * mib, total: 64 * mib, elapsedMs: 5000), bar: 0.6)
-            == StartScreen(label: "Loading the game", detail: "32 of 64 MB · 5 s", fraction: 0.6))
-        #expect(screen(progress: status(.failed, error: "no core installed"), bar: 0.4)
-            == StartScreen(label: "Could not start", detail: "no core installed"))
-        #expect(screen(progress: status(.ready), bar: 0.85, ready: true) == StartScreen(label: "Connecting", fraction: 0.85))
-        let checking = screen(ready: true, link: link(elapsedMs: 1000, path: "lan"))
-        #expect(checking?.label == "Checking your connection" && checking?.detail == "")
-        #expect(abs((checking?.fraction ?? 0) - 0.91) < 1e-9)
-        #expect(screen(ready: true, link: link("done", path: "relay-udp"))
-            == StartScreen(label: "Starting the game", fraction: 0.97))
+        #expect(screen(progress: status(.ready, fraction: 0.85, label: "Ready"), bar: 0.85, ready: true)
+            == StartScreen(label: "Connecting", fraction: 0.85))
         // A check started again (the pair changed) does not take the bar back.
-        #expect(screen(bar: 0.95, ready: true, link: link(elapsedMs: 0))?.fraction == 0.95)
+        #expect(screen(bar: 0.95, ready: true, loading: loading("checking", 0.85, "Checking your connection"))?.fraction
+            == 0.95)
         #expect(screen(ready: true, pictureShown: true, waitedMs: 30_000) == nil, "the first picture ends it")
         #expect(screen(error: "Connection failed", ready: true, pictureShown: true) == StartScreen(label: "Connection failed"))
     }

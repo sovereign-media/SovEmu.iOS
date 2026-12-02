@@ -205,7 +205,7 @@ struct APITests {
         + #"{"urls":["turn:b","turns:c"],"username":"u","credential":"p"}]"#
 
     private static func status(_ phase: String, session: String = "null", iceServers: String? = nil) -> String {
-        #"{"phase":"\#(phase)","read":null,"total":null,"elapsedMs":10,"phaseMs":5,"error":null,"session":\#(session)"#
+        #"{"phase":"\#(phase)","read":null,"total":null,"elapsedMs":10,"phaseMs":5,"error":null,"fraction":0.1,"label":"Starting the emulator","detail":"","session":\#(session)"#
             + (iceServers.map { #","iceServers":\#($0)"# } ?? "") + "}"
     }
 

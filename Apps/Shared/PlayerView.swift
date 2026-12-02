@@ -167,7 +167,7 @@ struct PlayerView: View {
     @State private var disc: Int?
     @State private var toast: String?
     /// The stream's quality changed: the notice at the top of the screen, for a moment.
-    @State private var quality: WireProtocol.QualityNotice?
+    @State private var quality: WireProtocol.Notice?
     /// The stats overlay's rows (nil while it is off or has no sample yet) and its graph.
     @State private var stats = StatsState()
     @State private var decoration: GameDecoration?
@@ -786,12 +786,10 @@ struct PlayerView: View {
     private func streamBuilder(api: SovEmuAPI) -> ([IceServer]) -> Task<Stream, Never> {
         let capabilities = DeviceCapabilities.document()
         let clientName = ClientEvents.clientName
-        let clientNoun = ClientNoun.current
         let view = video
         return { iceServers in
             Task.detached {
-                Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName,
-                       clientNoun: clientNoun)
+                Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName)
             }
         }
     }
@@ -885,6 +883,7 @@ struct PlayerView: View {
             loading.start.shown()
         }
         s.onLink = { loading.start.linked($0) }
+        s.onLoading = { loading.start.loaded($0) }
         // Weak: the stream keeps this closure, and a strong `s` in it kept every stream alive.
         s.onStats = { [weak s] stats, reading in
             guard let s, settings.stats else { return }
@@ -952,7 +951,7 @@ struct PlayerView: View {
     private static let qualitySymbols = ["wifi-alert": "wifi.exclamationmark", "wifi-up": "wifi", "gauge": "speedometer"]
 
     /// Shown for Sovereign's 5 s.
-    private func showQuality(_ notice: WireProtocol.QualityNotice) {
+    private func showQuality(_ notice: WireProtocol.Notice) {
         quality = notice
         Task {
             try? await Task.sleep(for: .seconds(5))

@@ -339,6 +339,9 @@ fragment StartStatusFields on StartStatus {
   elapsedMs
   phaseMs
   error
+  fraction
+  label
+  detail
   session {
     ...SessionFields
   }
