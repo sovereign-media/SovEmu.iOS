@@ -149,11 +149,18 @@ extension SessionInfo {
 }
 
 extension StartStatus {
-    init(_ s: SovEmuGraphQL.StartProgressQuery.Data.StartProgress) {
+    init(_ s: SovEmuGraphQL.StartStatusFields, iceServers: [IceServer]? = nil) {
         // A phase a newer server knows is `unknown`.
         self.init(
             phase: StartPhase(rawValue: s.phase.name) ?? .unknown, read: s.read, total: s.total, elapsedMs: s.elapsedMs,
-            phaseMs: s.phaseMs, error: s.error)
+            phaseMs: s.phaseMs, error: s.error, session: s.session.map { SessionInfo($0.fragments.sessionFields) },
+            iceServers: iceServers)
+    }
+}
+
+extension IceServer {
+    init(_ f: SovEmuGraphQL.IceServerFields) {
+        self.init(urls: f.urls, username: f.username, credential: f.credential)
     }
 }
 

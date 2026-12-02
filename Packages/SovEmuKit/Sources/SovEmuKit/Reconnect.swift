@@ -20,6 +20,15 @@ public enum Reconnect {
 /// A connection's state, as WebRTC's `RTCPeerConnectionState` names it.
 public enum PeerState: Sendable {
     case new, connecting, connected, disconnected, failed, closed
+
+    /// The game's connection as `docs/GAMEPLAY.md` (section 3) counts it: connected once the
+    /// peer connection is and both channels (`input` and `control`) are open; connecting until
+    /// they are. A channel that closes (`channelsWereOpen`, and now not) while the peer
+    /// connection stays up is a failed connection.
+    public static func game(_ peer: PeerState, channelsOpen: Bool, channelsWereOpen: Bool = false) -> PeerState {
+        guard peer == .connected, !channelsOpen else { return peer }
+        return channelsWereOpen ? .failed : .connecting
+    }
 }
 
 /// Watches the game's connections and says when to replace one, counting reconnects in a row

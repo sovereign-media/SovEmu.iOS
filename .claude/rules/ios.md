@@ -53,9 +53,14 @@ below are from the parent repository's root.
 
 - **SovEmuKit is a port**: its files name their SovEmu.Web and SovEmu.Android counterparts in the
   header, and keep their names and test cases. Change a behaviour in all three clients together.
-- **The wire protocol** (`SovEmuKit/Protocol.swift`, `WireProtocol`) mirrors
-  `SovEmu.Backend/SovEmu.Protocol/src/input.rs`, `SovEmu.Web/src/lib/protocol.ts` and
-  SovEmu.Android's `Protocol.kt` byte for byte; `ProtocolTests` uses the same vectors.
+- **The gameplay contract** is SovEmu's `docs/GAMEPLAY.md` (revision 2): `beginSession`, whose
+  ICE servers make the connection ready while the game loads, then `startProgress` every 250 ms
+  to the session (`StartFollower`), and the offer once it is `READY`; the `input`
+  channel's controller state and ack and the `control` channel's JSON (`SovEmuKit/Protocol.swift`
+  and `WorkerMessage.swift`, `WireProtocol`) mirror `SovEmu.Backend/SovEmu.Protocol/src/controller.rs`
+  and `control.rs`, `SovEmu.Web/src/lib/protocol.ts` and SovEmu.Android's `Protocol.kt`;
+  `ProtocolTests` checks them against `Tests/SovEmuKitTests/vectors.json`, a byte-for-byte copy
+  of SovEmu's `SovEmu.Protocol/vectors.json` (copy it again when it changes).
 - **Controllers follow SovEmu's `docs/CONTROLLERS.md`** (IDs, families, positional input names,
   keyboard `KeyboardEvent.code` names, default mappings, hotkeys, players), in
   `SovEmuKit/Controllers.swift`; the app only reads GameController into it. Defaults map by

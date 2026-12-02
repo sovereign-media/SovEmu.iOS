@@ -22,6 +22,7 @@ let package = Package(
             ],
             exclude: ["GraphQL"]
         ),
-        .testTarget(name: "SovEmuKitTests", dependencies: ["SovEmuKit"]),
+        // `vectors.json` is a byte-for-byte copy of SovEmu's `SovEmu.Protocol/vectors.json`.
+        .testTarget(name: "SovEmuKitTests", dependencies: ["SovEmuKit"], resources: [.copy("vectors.json")]),
     ]
 )

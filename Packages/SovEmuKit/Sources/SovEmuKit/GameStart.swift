@@ -3,7 +3,7 @@ import Foundation
 // The loading screen while a game starts, as the other clients' (SovEmu.Web's launch.ts,
 // SovEmu.Android's GameStart.kt): the server's phases (saving the last session, starting the
 // emulator, opening the core, reading the game) turned into one bar that only moves forward,
-// then connecting, the worker's check of the connection (`0x83`, #243), and the wait for the
+// then connecting, the worker's check of the connection (`link`, #243), and the wait for the
 // first picture, which the server cannot see.
 //
 // Reading the game is most of a slow start. When the server knows how much it will read the bar
@@ -124,7 +124,7 @@ public func describeConnectionFailed() -> LaunchView {
                detail: "The server's game ports may be unreachable from here · \(menuKey) opens the menu", fraction: 0)
 }
 
-/// The check of the player's connection before the stream starts (`0x83`, #243): the worker
+/// The check of the player's connection before the stream starts (`link`, #243): the worker
 /// sends no video meanwhile, so it runs between the session being ready and the first picture.
 /// The bar follows its time against its budget. Where the player is shows in a chip of its own
 /// (`LinkLabels.networkLabel`).
@@ -188,6 +188,103 @@ public struct ForwardOnly: Sendable {
 
 /// An id for following one start (letters, digits and dashes, as the server requires).
 public func newStartId() -> String { UUID().uuidString }
+
+// MARK: - Following a start
+
+/// A start the server reports `FAILED`: its `error`, as the server words it.
+public struct StartFailure: Error, LocalizedError, Sendable, Equatable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
+
+/// A start that is `READY`: the session to offer to, and the ICE servers every connection to it
+/// uses.
+public struct ReadyStart: Sendable, Equatable {
+    public let session: SessionInfo
+    public let iceServers: [IceServer]
+}
+
+/// Starting a game as `docs/GAMEPLAY.md` (section 2) has it, as SovEmu.Web's and SovEmu.Android's
+/// start: `beginSession` answers at once with the ICE servers (the connection is made ready
+/// while the game loads), then `startProgress` is polled every `pollMs` until the start is
+/// `READY` (with the session to connect to) or `FAILED`.
+public enum StartFollower {
+    /// How often the start's progress is asked for.
+    public static let pollMs: Int64 = 250
+    /// How long the server may give no answer before the start is given up: it forgets a start
+    /// a minute after it finishes.
+    public static let giveUpMs: Int64 = 60_000
+
+    /// Begins the start (`begin`) and follows it (`progress`, asked for the ICE servers while
+    /// none are known) to the session. `onIceServers` is told them once, as soon as they come (to
+    /// make the connection ready), and `onStatus` each status (the loading bar), on the caller's
+    /// actor.
+    ///
+    /// A request with no answer (the network, a timeout, an answer that could not be read) is
+    /// followed by polling, a lost `beginSession` answer included, and the start is given up
+    /// after `giveUpMs` without one, with the last error. An error the server answered ends the
+    /// start (after a lost `beginSession`, `NOT_FOUND` means it never began); so does `FAILED`
+    /// (`StartFailure`, the server's words) and `READY` without a session (another start of this
+    /// player's replaced the game). Not cancelled when the player leaves: a start left before
+    /// `READY` is followed to it, so the session it gives can be stopped.
+    public static func follow(
+        isolation: isolated (any Actor)? = #isolation,
+        begin: () async throws -> StartStatus,
+        progress: (_ iceServers: Bool) async throws -> StartStatus,
+        nowMs: () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) },
+        sleep: (Int64) async throws -> Void = { try await Task.sleep(for: .milliseconds($0)) },
+        onIceServers: ([IceServer]) -> Void = { _ in },
+        onStatus: (StartStatus) -> Void
+    ) async throws -> ReadyStart {
+        var lastAnswerMs = nowMs()
+        var iceServers: [IceServer]?
+        var status: StartStatus?
+        do {
+            status = try await begin()
+        } catch where !answered(error) {
+            // Lost on the way back, perhaps after the start began: polling will say.
+        }
+        while true {
+            if let status {
+                lastAnswerMs = nowMs()
+                if iceServers == nil, let servers = status.iceServers {
+                    iceServers = servers
+                    onIceServers(servers)
+                }
+                onStatus(status)
+                switch status.phase {
+                case .ready:
+                    guard let session = status.session else {
+                        throw StartFailure(message: "Another start replaced this game.")
+                    }
+                    guard let iceServers else {
+                        throw APIError(status: 200, message: "The server did not say how to connect to the game.")
+                    }
+                    return ReadyStart(session: session, iceServers: iceServers)
+                case .failed:
+                    throw StartFailure(message: status.error ?? "The game could not start.")
+                default:
+                    break
+                }
+            }
+            try await sleep(pollMs)
+            do {
+                status = try await progress(iceServers == nil)
+            } catch where !answered(error) {
+                status = nil
+                if nowMs() - lastAnswerMs >= giveUpMs { throw error }
+            }
+        }
+    }
+
+    /// The server answered with an error (`NOT_FOUND`, `UNAUTHENTICATED` after renewing), or the
+    /// wait was cancelled: either ends the follow. Anything else had no answer.
+    private static func answered(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        guard let error = error as? APIError else { return false }
+        return error.code != nil || error.isUnauthenticated
+    }
+}
 
 /// What the player's loading screen shows: `label` and `detail`, over a bar at `fraction` (nil:
 /// no bar, an error).

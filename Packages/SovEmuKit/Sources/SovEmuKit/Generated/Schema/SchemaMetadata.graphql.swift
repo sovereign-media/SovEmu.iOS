@@ -40,6 +40,7 @@ extension SovEmuGraphQL {
       "Game": SovEmuGraphQL.Objects.Game,
       "GameSession": SovEmuGraphQL.Objects.GameSession,
       "Home": SovEmuGraphQL.Objects.Home,
+      "IceServer": SovEmuGraphQL.Objects.IceServer,
       "MusicTrack": SovEmuGraphQL.Objects.MusicTrack,
       "Mutation": SovEmuGraphQL.Objects.Mutation,
       "PadKey": SovEmuGraphQL.Objects.PadKey,

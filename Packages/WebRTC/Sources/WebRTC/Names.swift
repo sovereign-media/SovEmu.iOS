@@ -27,6 +27,7 @@ public typealias RTCPeerConnection = LKRTCPeerConnection
 public typealias RTCPeerConnectionDelegate = LKRTCPeerConnectionDelegate
 public typealias RTCPeerConnectionFactory = LKRTCPeerConnectionFactory
 public typealias RTCPeerConnectionState = LKRTCPeerConnectionState
+public typealias RTCRtpReceiver = LKRTCRtpReceiver
 public typealias RTCRtpTransceiver = LKRTCRtpTransceiver
 public typealias RTCRtpTransceiverInit = LKRTCRtpTransceiverInit
 public typealias RTCSessionDescription = LKRTCSessionDescription

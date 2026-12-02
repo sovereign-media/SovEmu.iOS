@@ -109,4 +109,120 @@ struct StatsReportTests {
         #expect(stats.path == "relay-tcp")
         #expect(stats.inputRttP50Ms == 30)
     }
+
+    // MARK: - The receivers' own reports
+
+    /// The video receiver's report, as `statistics(for:)` gives it: its inbound-rtp and what that
+    /// references (the codec, the transport, the transport's selected pair and its candidates),
+    /// and nothing else (no audio, no other pair, no certificates read).
+    static let videoReceiver = #"""
+    {
+      "IT01V": {"type": "inbound-rtp", "kind": "video", "transportId": "T01", "codecId": "CIT01_98",
+                "bytesReceived": 1250000, "jitterBufferDelay": 2.4, "jitterBufferEmittedCount": 120,
+                "totalDecodeTime": 0.36, "framesDecoded": 120, "framesPerSecond": 60, "frameWidth": 256,
+                "frameHeight": 224, "packetsLost": 4, "framesDropped": 1, "decoderImplementation": "libvpx"},
+      "CIT01_98": {"type": "codec", "mimeType": "video/VP9", "payloadType": 98},
+      "T01": {"type": "transport", "selectedCandidatePairId": "CPa_b", "dtlsState": "connected"},
+      "CPa_b": {"type": "candidate-pair", "state": "succeeded", "nominated": true,
+                "currentRoundTripTime": 0.0234, "localCandidateId": "Ia", "remoteCandidateId": "Ib"},
+      "Ia": {"type": "local-candidate", "candidateType": "relay", "protocol": "udp", "relayProtocol": "tcp"},
+      "Ib": {"type": "remote-candidate", "candidateType": "host", "protocol": "udp"}
+    }
+    """#
+
+    /// The audio receiver's: its inbound-rtp, the audio output it references, and the same
+    /// transport.
+    static let audioReceiver = #"""
+    {
+      "IT01A": {"type": "inbound-rtp", "kind": "audio", "transportId": "T01", "playoutId": "AP",
+                "packetsLost": 3, "jitterBufferDelay": 4.8, "jitterBufferTargetDelay": 3.6,
+                "jitterBufferEmittedCount": 96000},
+      "AP": {"type": "media-playout", "kind": "audio", "totalPlayoutDelay": 960, "totalSamplesCount": 96000},
+      "T01": {"type": "transport", "selectedCandidatePairId": "CPa_b"}
+    }
+    """#
+
+    @Test func theVideoReceiversReportHasEveryVideoNumberTheRoundTripAndThePath() throws {
+        let r = StatsReading(report: try Self.entries(Self.videoReceiver), timestampUs: 12_500_000)
+        #expect(r.hasVideo)
+        #expect([r.bytesReceived, r.jitterBufferDelay, r.jitterBufferEmittedCount, r.totalDecodeTime, r.framesDecoded]
+            == [1_250_000, 2.4, 120, 0.36, 120])
+        #expect(r.framesPerSecond == 60 && r.width == 256 && r.height == 224)
+        #expect(r.framesDropped == 1 && r.decoder == "libvpx" && r.packetsLost == 4)
+        #expect(abs((r.networkRttMs ?? 0) - 23.4) < 1e-9)
+        #expect(LinkLabels.clientPath(r.local) == "relay-tcp")
+        #expect(r.remote?.candidateType == "host")
+        #expect(r.audioJitterBufferEmittedCount == 0, "the audio is the audio receiver's")
+    }
+
+    @Test func theTwoReceiversReportsReadAsTheWholeConnectionsReport() throws {
+        // What the worker is sent and the overlay shows must not change with the reports asked.
+        var receivers = ReceiverStats()
+        let readsAudio = receivers.readsAudio()
+        #expect(readsAudio, "the first second reads the audio too")
+        let video = StatsReading(report: try Self.entries(Self.videoReceiver), timestampUs: 12_500_000)
+        let both = receivers.reading(video: video, audio: AudioStats(report: try Self.entries(Self.audioReceiver)))
+        var whole = StatsReading(report: try Self.entries(Self.playing), timestampUs: 12_500_000)
+        whole.packetsLost += 4 // `playing`'s video counts its duplicates: -2, read as none
+        #expect(both == whole)
+        #expect(both.packetsLost == 7)
+    }
+
+    @Test func theAudioIsReadEveryFifthSecondAndKeptInBetween() throws {
+        var receivers = ReceiverStats()
+        let reads = (0..<11).map { _ in receivers.readsAudio() }
+        #expect(reads == [true, false, false, false, false, true, false, false, false, false, true])
+        let video = StatsReading(report: try Self.entries(Self.videoReceiver), timestampUs: 1_000_000)
+        let first = receivers.reading(video: video, audio: AudioStats(report: try Self.entries(Self.audioReceiver)))
+        // A second without the audio receiver: its packets lost and delays are its last.
+        let between = receivers.reading(video: video, audio: nil)
+        #expect(between == first)
+        #expect(between.packetsLost == 7 && between.audioPlayoutSamples == 96000)
+    }
+
+    @Test func onlyTheEntriesReadAreCopiedOutOfTheReport() {
+        #expect(!StatsEntry.read.contains("codec") && !StatsEntry.read.contains("certificate"))
+        #expect(StatsEntry.read.isSuperset(of: ["inbound-rtp", "transport", "candidate-pair", "local-candidate",
+                                                 "remote-candidate", "media-playout"]))
+    }
+
+    @Test func theAudiosDelaysStayShownBetweenTheSecondsItIsRead() throws {
+        var sampler = StatsSampler()
+        var reading = StatsReading(at: 1, framesDecoded: 60)
+        (reading.audioJitterBufferDelay, reading.audioJitterBufferTargetDelay, reading.audioJitterBufferEmittedCount) = (0, 0, 0)
+        _ = sampler.sample(reading)
+        // Five seconds later the audio receiver is read again: 240000 samples, 50 ms each.
+        var later = reading
+        (later.at, later.framesDecoded) = (6, 360)
+        (later.audioJitterBufferDelay, later.audioJitterBufferTargetDelay, later.audioJitterBufferEmittedCount) =
+            (240_000 * 0.05, 240_000 * 0.04, 240_000)
+        let read = sampler.sample(later)
+        #expect(abs(try #require(read.audioBufferMs) - 50) < 1e-9)
+        // The next second it is not: the audio counters have not moved, and the delays stay.
+        var next = later
+        (next.at, next.framesDecoded) = (7, 420)
+        let kept = sampler.sample(next)
+        #expect(kept.audioBufferMs == read.audioBufferMs && kept.audioTargetMs == read.audioTargetMs)
+        #expect(kept.rows().first { $0.label == "Audio delay" }?.value == "50 ms · target 40")
+    }
+
+    @Test func theStatsMessageCarriesTheSameKeysFromTheReceiversReports() throws {
+        var receivers = ReceiverStats()
+        _ = receivers.readsAudio()
+        var sampler = StatsSampler()
+        let first = StatsReading(report: try Self.entries(Self.videoReceiver), timestampUs: 1_000_000)
+        let audio = AudioStats(report: try Self.entries(Self.audioReceiver))
+        _ = sampler.sample(receivers.reading(video: first, audio: audio))
+        var later = first
+        later.at = 2
+        (later.bytesReceived, later.totalDecodeTime, later.framesDecoded) = (1_375_000, 0.54, 180)
+        (later.jitterBufferDelay, later.jitterBufferEmittedCount) = (3.0, 180)
+        let stats = sampler.sample(receivers.reading(video: later, audio: nil), inputRtts: [20, 30], inputToFrameMs: 40)
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(WireProtocol.encodeStats(stats).utf8))
+            as? [String: Any])
+        #expect(Set(json.keys) == ["type", "estimate_ms", "input_to_frame_ms", "input_rtt_p50_ms", "input_rtt_p95_ms",
+                                   "net_rtt_ms", "jitter_ms", "decode_ms", "width", "height", "fps", "kbps",
+                                   "packets_lost", "frames_dropped", "path"])
+        #expect(json["packets_lost"] as? Int == 7 && json["path"] as? String == "relay-tcp")
+    }
 }

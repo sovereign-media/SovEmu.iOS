@@ -11,15 +11,17 @@ func streamTrace(_ line: @autoclosure () -> String) {
     #endif
 }
 
-/// A connection to one game session: receive-only video and audio, plus the unordered,
-/// no-retransmit `input` DataChannel, which `InputLoop` sends on. Signalling is one POST of the
-/// complete offer (non-trickle), exactly as the web and Android clients do.
+/// A connection to one game session (`docs/GAMEPLAY.md`, revision 2): receive-only video and
+/// audio, the unordered, no-retransmit `input` DataChannel, which `InputLoop` sends the
+/// controller state on, and the ordered, reliable `control` one (the pause, this client's facts
+/// and stats; the worker's check of the link and its pipeline). Signalling is one request with
+/// the complete offer (non-trickle), exactly as the web and Android clients do.
 ///
-/// Made off the main thread while the game loads (its peer connection takes a moment), then used
-/// on it. `@unchecked Sendable` for that handover: after `init`, its own state is touched on the
-/// main thread only (the callbacks, `link`, `pipeline`, `connected`, `closed`), but for what
-/// WebRTC's threads reach, which is under a lock (`FrameTap`, `FrameLatency`) or a Mutex
-/// (`gathered`, `inputRtts`, `unknown`).
+/// Made off the main thread as soon as the start answers, its offer and candidates ready while
+/// the game loads, then used on the main thread. `@unchecked Sendable` for that handover: after `init`, its own state is touched on
+/// the main thread only (the callbacks, `link`, `pipeline`, `paused`, `connected`, the states,
+/// `closed`), but for what WebRTC's threads reach, which is under a lock (`FrameTap`,
+/// `FrameLatency`) or a Mutex (`gathered`, `inputRtts`, `unknown`).
 final class Stream: NSObject, @unchecked Sendable {
     private static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
@@ -50,22 +52,49 @@ final class Stream: NSObject, @unchecked Sendable {
     private let clientNoun: ClientNoun
     private var pc: RTCPeerConnection!
     /// The input channel, for `InputLoop`.
-    private(set) var channel: RTCDataChannel!
+    private(set) var input: RTCDataChannel!
+    /// The control channel: what must arrive, both ways.
+    private var control: RTCDataChannel!
     /// ICE gathering finished, or the wait for it gave up.
     private let gathered = OneShot()
+    /// The offer being made, from `init`: set once there, before the stream is handed over.
+    private var offerReady: Task<String, Error>!
     private var sampler = StatsSampler()
+    /// The receivers asked for their stats once there is video, and the audio's last reading.
+    private var videoReceiver: RTCRtpReceiver?
+    private var audioReceiver: RTCRtpReceiver?
+    private var receiverStats = ReceiverStats()
+    /// A reading has had video: the receivers' reports have all there is to read. Main thread.
+    private var videoSeen = false
+    /// Where a report's entries are copied and read, off WebRTC's thread.
+    private static let statsQueue = DispatchQueue(label: "sovemu.stats", qos: .utility)
+    /// Tells this connection's worker the facts once, and again when they change.
+    private var facts = FactsSender()
     /// The answer is in: stats may be sampled. Main thread.
     private var connected = false
     private var closed = false
+    /// The peer connection's state and the channels', which together say whether the game is
+    /// connected (`PeerState.game`). Main thread.
+    private var peerState = PeerState.new
+    private var inputOpen = false
+    private var controlOpen = false
+    /// Both channels have been open: one closing now fails the connection.
+    private var channelsWereOpen = false
+    private var reported: PeerState?
 
-    /// Called on the main thread.
-    var onState: ((RTCPeerConnectionState) -> Void)?
-    /// How the worker makes this stream (`0x82`), the latest the worker sent; nil until it
-    /// sends one (an older server never does). Set on the main thread, for a stats overlay.
+    /// The game's connection changed (`PeerState.game`). Called on the main thread.
+    var onState: ((PeerState) -> Void)?
+    /// The in-game menu is open: the worker holds the game still. Sent on the control channel
+    /// when it changes, and as the channel opens if it already is. Main thread.
+    var paused = false {
+        didSet { if paused != oldValue, controlOpen { sendControl(WireProtocol.encodePause(paused)) } }
+    }
+    /// How the worker makes this stream (`pipeline`), the latest the worker sent; nil until it
+    /// sends one. Set on the main thread, for a stats overlay.
     private(set) var pipeline: WireProtocol.Pipeline?
     var onPipeline: ((WireProtocol.Pipeline) -> Void)?
-    /// The worker's check of the connection before the stream starts (`0x83`, #243), the latest
-    /// it sent; nil until it has (an older worker never does). Set on the main thread.
+    /// The worker's check of the connection before the stream starts (`link`, #243), the latest
+    /// it sent; nil until it has. Set on the main thread.
     private(set) var link: WireProtocol.Link?
     /// The check moved on: the loading screen follows it. Called on the main thread.
     var onLink: ((WireProtocol.Link) -> Void)?
@@ -94,7 +123,8 @@ final class Stream: NSObject, @unchecked Sendable {
     /// Frames shown so far (read once a second, to notice a picture that stops).
     var frames: Int64 { tap.frames }
 
-    /// Builds the peer connection, its transceivers and the input channel: any thread.
+    /// Builds the peer connection, its transceivers and both channels: any thread. `iceServers`
+    /// are the session's (`StartStatus.session`), for every connection to it.
     init(api: SovEmuAPI, iceServers: [IceServer], videoView: RTCVideoRenderer, capabilities: ClientCapabilities,
          clientName: String, clientNoun: ClientNoun) {
         self.api = api
@@ -107,7 +137,7 @@ final class Stream: NSObject, @unchecked Sendable {
         tap.onFirst = { [weak self] in DispatchQueue.main.async { self?.onFirstFrame?() } }
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
-        // One transport for video, audio and the channel, RTCP on it too: fewer candidate pairs
+        // One transport for video, audio and the channels, RTCP on it too: fewer candidate pairs
         // to check, and the worker offers nothing else.
         config.bundlePolicy = .maxBundle
         config.rtcpMuxPolicy = .require
@@ -120,19 +150,25 @@ final class Stream: NSObject, @unchecked Sendable {
         pc = Self.factory.peerConnection(with: config, constraints: constraints, delegate: self)
         let recvOnly = RTCRtpTransceiverInit()
         recvOnly.direction = .recvOnly
-        pc.addTransceiver(of: .video, init: recvOnly)
-        pc.addTransceiver(of: .audio, init: recvOnly)
-        let dc = RTCDataChannelConfiguration()
-        dc.isOrdered = false
-        dc.maxRetransmits = 0
-        channel = pc.dataChannel(forLabel: WireProtocol.inputChannel, configuration: dc)
-        channel.delegate = self
+        videoReceiver = pc.addTransceiver(of: .video, init: recvOnly)?.receiver
+        audioReceiver = pc.addTransceiver(of: .audio, init: recvOnly)?.receiver
+        // Both in-band, before the offer: `input` unordered without retransmits, `control`
+        // ordered and reliable (the defaults).
+        let unreliable = RTCDataChannelConfiguration()
+        unreliable.isOrdered = false
+        unreliable.maxRetransmits = 0
+        input = pc.dataChannel(forLabel: WireProtocol.inputChannel, configuration: unreliable)
+        input.delegate = self
+        control = pc.dataChannel(forLabel: WireProtocol.controlChannel, configuration: RTCDataChannelConfiguration())
+        control.delegate = self
+        // The offer and its candidates at once, while the game loads: by the time it is ready
+        // there is only the offer to send.
+        offerReady = Task { try await self.prepareOffer() }
     }
 
-    /// Offers to the session `sessionId` and connects. Cancelled (the player left, or the
-    /// connection is being replaced), it throws `CancellationError` and starts nothing; the
-    /// caller closes the stream.
-    func connect(sessionId: String) async throws {
+    /// The offer, set locally, with every candidate gathered (non-trickle) or what there is
+    /// after 1.5 s: its SDP.
+    private func prepareOffer() async throws -> String {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
         let offer: RTCSessionDescription = try await withCheckedThrowingContinuation { cont in
             pc.offer(for: constraints) { sdp, error in
@@ -154,8 +190,15 @@ final class Stream: NSObject, @unchecked Sendable {
         }
         await gathered.wait()
         timeout.cancel()
+        return pc.localDescription?.sdp ?? offer.sdp
+    }
+
+    /// Offers to the session `sessionId` (the offer made as the stream was built) and connects.
+    /// Cancelled (the player left, or the connection is being replaced), it throws
+    /// `CancellationError` and starts nothing; the caller closes the stream.
+    func connect(sessionId: String) async throws {
+        let local = try await offerReady.value
         try Task.checkCancellation()
-        let local = pc.localDescription?.sdp ?? offer.sdp
         let answer = try await api.offer(sessionId: sessionId, sdp: local, client: clientName, capabilities: capabilities)
         try Task.checkCancellation()
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
@@ -171,27 +214,82 @@ final class Stream: NSObject, @unchecked Sendable {
     }
 
     /// Sends this client's view of the stream to the worker: on the session clock's tick, once a
-    /// second, from the moment the channel opens. Before any video, while the worker checks the
-    /// connection, the round trip and the path it judges the link by (#243); then, while it
-    /// plays, how this device keeps up, for the worker lowers the video bitrate for one that does
-    /// not, which its estimate of the connection cannot see. On the main thread.
+    /// second, from the moment the control channel opens. Before any video, while the worker
+    /// checks the connection, the round trip and the path it judges the link by (#243); then,
+    /// while it plays, how this device keeps up, for the worker lowers the video bitrate for one
+    /// that does not, which its estimate of the connection cannot see. A second's stats are
+    /// skipped while the channel still holds some unsent (the next will do); the decoder goes once
+    /// known, in `facts`. On the main thread.
+    ///
+    /// Once there is video only the video receiver is asked (its report holds the inbound video,
+    /// the transport, the selected pair and its candidates), and the audio receiver every
+    /// `ReceiverStats.audioEvery`th second. Before it, the whole connection: a receiver has no
+    /// inbound-rtp, so no transport or pair, until its first packet, and the worker judges the
+    /// link by the round trip and the path meanwhile.
     func sampleStats() {
-        guard connected, !closed, channel.readyState == .open else { return }
-        pc.statistics { [weak self] report in
-            let entries = report.statistics.mapValues { StatsEntry(type: $0.type, values: $0.values) }
-            let reading = StatsReading(report: entries, timestampUs: report.timestamp_us)
-            DispatchQueue.main.async {
-                guard let self, !self.closed, self.channel.readyState == .open else { return }
-                let stats = self.sampler.sample(reading, client: self.clientName, inputRtts: self.inputRtts.values(),
-                                                inputToFrameMs: self.frameLatency.medianMs())
-                self.send(WireProtocol.encodeStats(stats))
-                self.onStats?(stats, reading)
+        guard connected, !closed, controlOpen else { return }
+        guard videoSeen, let videoReceiver, let audioReceiver else {
+            read(nil, parse: { StatsReading(report: $0, timestampUs: $1) }) { [weak self] reading in
+                if reading.hasVideo { self?.videoSeen = true }
+                self?.sampled(reading)
+            }
+            return
+        }
+        let withAudio = receiverStats.readsAudio()
+        read(videoReceiver, parse: { StatsReading(report: $0, timestampUs: $1) }) { [weak self] video in
+            guard let self else { return }
+            guard withAudio else { return self.sampled(self.receiverStats.reading(video: video, audio: nil)) }
+            self.read(audioReceiver, parse: { entries, _ in AudioStats(report: entries) }) { [weak self] audio in
+                guard let self else { return }
+                self.sampled(self.receiverStats.reading(video: video, audio: audio))
             }
         }
     }
 
-    private func send(_ data: Data) {
-        channel.sendData(RTCDataBuffer(data: data, isBinary: true))
+    /// Asks for `receiver`'s report (nil: the whole connection's) and reads it with `parse` on
+    /// `statsQueue`, copying only the entries read; `then` has the result on the main thread.
+    private func read<T>(_ receiver: RTCRtpReceiver?, parse: @escaping ([String: StatsEntry], Double) -> T,
+                         then: @escaping (T) -> Void) {
+        let handler: (RTCStatisticsReport) -> Void = { report in
+            // WebRTC's thread: only hand the report over.
+            Self.statsQueue.async {
+                var entries: [String: StatsEntry] = [:]
+                for (id, entry) in report.statistics where StatsEntry.read.contains(entry.type) {
+                    entries[id] = StatsEntry(type: entry.type, values: entry.values)
+                }
+                let result = parse(entries, report.timestamp_us)
+                DispatchQueue.main.async { then(result) }
+            }
+        }
+        if let receiver {
+            pc.statistics(for: receiver, completionHandler: handler)
+        } else {
+            pc.statistics(completionHandler: handler)
+        }
+    }
+
+    /// A second's reading, on the main thread: the stats for the worker and the overlay.
+    private func sampled(_ reading: StatsReading) {
+        guard !closed, controlOpen else { return }
+        let stats = sampler.sample(reading, inputRtts: inputRtts.values(), inputToFrameMs: frameLatency.medianMs())
+        if let facts = facts.next(WireProtocol.facts(stats)) { sendControl(facts) }
+        if control.bufferedAmount == 0 { sendControl(WireProtocol.encodeStats(stats)) }
+        onStats?(stats, reading)
+    }
+
+    /// One control message, as a text message. Main thread.
+    private func sendControl(_ text: String) {
+        control.sendData(RTCDataBuffer(data: Data(text.utf8), isBinary: false))
+    }
+
+    /// Tells `onState` the game's connection, when it changed. Main thread.
+    private func reportState() {
+        let open = inputOpen && controlOpen
+        let state = PeerState.game(peerState, channelsOpen: open, channelsWereOpen: channelsWereOpen)
+        if open { channelsWereOpen = true }
+        guard state != reported else { return }
+        reported = state
+        onState?(state)
     }
 
     /// The app's 32-bit millisecond clock, the one `client_time_ms` carries.
@@ -209,8 +307,10 @@ final class Stream: NSObject, @unchecked Sendable {
     func close() {
         guard !closed else { return }
         closed = true
+        offerReady?.cancel()
         gathered.fire()
-        channel?.close()
+        input?.close()
+        control?.close()
         pc?.close()
     }
 }
@@ -221,7 +321,10 @@ extension Stream: RTCPeerConnectionDelegate {
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCPeerConnectionState) {
-        DispatchQueue.main.async { self.onState?(newState) }
+        DispatchQueue.main.async {
+            self.peerState = PeerState(newState)
+            self.reportState()
+        }
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
@@ -254,23 +357,48 @@ extension Stream: RTCPeerConnectionDelegate {
 }
 
 extension Stream: RTCDataChannelDelegate {
-    func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {}
-    /// The worker sends acks (`0x81`), its pipeline (`0x82`) and its check of the connection
-    /// (`0x83`), each read by its first byte. A kind this app does not know (a newer worker's)
-    /// is counted, and said once; one that does not decode is ignored.
+    /// A channel opened or closed: the game is connected once both are open. As the control
+    /// channel opens it is told the pause, if the menu is already open (a reconnect's).
+    func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {
+        let open = dataChannel.readyState == .open
+        let isControl = dataChannel.label == WireProtocol.controlChannel
+        DispatchQueue.main.async {
+            guard !self.closed else { return }
+            if isControl {
+                if open, !self.controlOpen, self.paused { self.sendControl(WireProtocol.encodePause(true)) }
+                self.controlOpen = open
+            } else {
+                self.inputOpen = open
+            }
+            self.reportState()
+        }
+    }
+
+    /// The worker sends acks (`0x90`) on the input channel, and its check of the connection
+    /// (`link`) and its pipeline (`pipeline`) on the control channel. A kind this app does not
+    /// know (a newer worker's) is counted, and said once; one that does not decode is ignored.
     func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
+        if dataChannel.label == WireProtocol.controlChannel {
+            guard !buffer.isBinary else { return }
+            switch WireProtocol.decodeControl(String(decoding: buffer.data, as: UTF8.self)) {
+            case .link(let link):
+                DispatchQueue.main.async { self.setLink(link) }
+            case .pipeline(let pipeline):
+                DispatchQueue.main.async { self.received(pipeline) }
+            case .unknown(let type):
+                if unknown.add(type) { streamTrace("ignoring a control message this app does not know: \(type)") }
+            case .malformed:
+                break
+            }
+            return
+        }
         guard buffer.isBinary else { return }
-        switch WireProtocol.decodeWorkerMessage(buffer.data) {
+        switch WireProtocol.decodeInputMessage(buffer.data) {
         case .ack(let ack):
             acked(ack)
-        case .link(let link):
-            DispatchQueue.main.async { if LinkLabels.supersedes(self.link, link) { self.setLink(link) } }
-        case .pipeline(let pipeline):
-            DispatchQueue.main.async { self.received(pipeline) }
-        case .unknown(let type, let version):
-            if unknown.add(type: type, version: version) {
-                streamTrace(String(format: "ignoring a message this app does not know: type 0x%02x version %d", type, version))
-            }
+        case .unknown(let type):
+            let kind = String(format: "0x%02x", type)
+            if unknown.add(kind) { streamTrace("ignoring an input message this app does not know: type \(kind)") }
         case .malformed:
             break
         }
@@ -280,8 +408,6 @@ extension Stream: RTCDataChannelDelegate {
 extension Stream {
     /// A pipeline message, on the main thread.
     fileprivate func received(_ pipeline: WireProtocol.Pipeline) {
-        // The check's result comes again with the pipeline: a lost `0x83` is not missed.
-        if let link = pipeline.link, self.link != link, LinkLabels.supersedes(self.link, link) { setLink(link) }
         guard pipeline != self.pipeline else { return }
         let notice = WireProtocol.qualityNotice(before: self.pipeline, now: pipeline, client: clientNoun)
         self.pipeline = pipeline
@@ -291,10 +417,24 @@ extension Stream {
 }
 
 extension Stream {
-    /// On the main thread.
+    /// On the main thread. The channel is ordered: each report is the latest.
     fileprivate func setLink(_ link: WireProtocol.Link) {
         self.link = link
         onLink?(link)
+    }
+}
+
+extension PeerState {
+    init(_ state: RTCPeerConnectionState) {
+        switch state {
+        case .new: self = .new
+        case .connecting: self = .connecting
+        case .connected: self = .connected
+        case .disconnected: self = .disconnected
+        case .failed: self = .failed
+        case .closed: self = .closed
+        @unknown default: self = .new
+        }
     }
 }
 

@@ -238,11 +238,11 @@ struct LibraryTests {
 
     @Test func readsStartProgressWithPhasesANewerServerAdds() async throws {
         let status = try await api("""
-            {"data":{"startProgress":{"phase":"CONTENT","read":1048576,"total":null,"elapsedMs":3000,"phaseMs":500,"error":null}}}
+            {"data":{"startProgress":{"phase":"CONTENT","read":1048576,"total":null,"elapsedMs":3000,"phaseMs":500,"error":null,"session":null}}}
             """).startProgress(startId: "s")
         #expect(status.phase == .content && status.read == 1_048_576 && status.total == nil)
         let newer = try await api(
-            #"{"data":{"startProgress":{"phase":"WARMING","read":null,"total":null,"elapsedMs":0,"phaseMs":0,"error":null}}}"#
+            #"{"data":{"startProgress":{"phase":"WARMING","read":null,"total":null,"elapsedMs":0,"phaseMs":0,"error":null,"session":null}}}"#
         ).startProgress(startId: "s")
         #expect(newer.phase == .unknown)
     }
@@ -568,8 +568,8 @@ struct StatsRowsTests {
         #expect(stats.kbps == 1000)
         #expect(stats.inputRttP50Ms == 20 && stats.inputRttP95Ms == 30 && stats.inputToFrameMs == 39)
         #expect(abs((stats.estimateMs ?? 0) - (20 + 8 + 2 + 10 + 2 + 8)) < 1e-9)
-        let json = String(decoding: WireProtocol.encodeStats(stats).dropFirst(2), as: UTF8.self)
-        #expect(json.hasPrefix(#"{"estimate_ms":50,"input_to_frame_ms":39,"input_rtt_p50_ms":20,"input_rtt_p95_ms":30,"#))
+        let json = WireProtocol.encodeStats(stats)
+        #expect(json.hasPrefix(#"{"type":"stats","estimate_ms":50,"input_to_frame_ms":39,"input_rtt_p50_ms":20,"input_rtt_p95_ms":30,"#))
     }
 
     @Test func theOverlayShowsADashForWhatIsUnknown() {

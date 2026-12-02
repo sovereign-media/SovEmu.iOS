@@ -331,21 +331,44 @@ mutation DeleteCheat($gameId: Int!, $cheatId: Int!) {
   deleteCheat(gameId: $gameId, cheatId: $cheatId)
 }
 
-mutation StartSession($gameId: Int!, $startId: String, $slot: Int) {
-  startSession(gameId: $gameId, startId: $startId, slot: $slot) {
+# How far a start has got; once READY, the session to connect to.
+fragment StartStatusFields on StartStatus {
+  phase
+  read
+  total
+  elapsedMs
+  phaseMs
+  error
+  session {
     ...SessionFields
   }
 }
 
-query StartProgress($startId: String!) {
-  startProgress(startId: $startId) {
-    phase
-    read
-    total
-    elapsedMs
-    phaseMs
-    error
+# Answers at once, with the ICE servers (and the relay's credentials) for every connection to the
+# game: the connection is made ready while the game loads.
+mutation BeginSession($gameId: Int!, $startId: String!, $slot: Int) {
+  beginSession(gameId: $gameId, startId: $startId, slot: $slot) {
+    ...StartStatusFields
+    iceServers {
+      ...IceServerFields
+    }
   }
+}
+
+# `iceServers` only while the app has none: when `beginSession`'s answer was lost.
+query StartProgress($startId: String!, $iceServers: Boolean!) {
+  startProgress(startId: $startId) {
+    ...StartStatusFields
+    iceServers @include(if: $iceServers) {
+      ...IceServerFields
+    }
+  }
+}
+
+fragment IceServerFields on IceServer {
+  urls
+  username
+  credential
 }
 
 mutation SessionOffer($id: ID!, $sdp: String!, $client: String, $capabilities: ClientCapabilitiesInput) {

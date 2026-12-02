@@ -86,17 +86,30 @@ private final class StatsState {
 /// which only moves forward.
 private func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
-extension PeerState {
-    init(_ state: RTCPeerConnectionState) {
-        switch state {
-        case .new: self = .new
-        case .connecting: self = .connecting
-        case .connected: self = .connected
-        case .disconnected: self = .disconnected
-        case .failed: self = .failed
-        case .closed: self = .closed
-        @unknown default: self = .new
+/// The connection made ready while the game loads (`Stream` makes its offer and gathers its
+/// candidates at once), until `keepConnected` takes it; closed if it never does.
+@MainActor
+private final class FirstStream {
+    private var task: Task<Stream, Never>?
+    private var over = false
+
+    func made(_ stream: Task<Stream, Never>) {
+        guard !over else {
+            Task { await stream.value.close() }
+            return
         }
+        task = stream
+    }
+
+    func take() -> Task<Stream, Never>? {
+        defer { task = nil }
+        return task
+    }
+
+    /// The start is over, used or not: a stream not taken is not wanted, nor one made later.
+    func close() {
+        over = true
+        if let stream = take() { Task { await stream.value.close() } }
     }
 }
 
@@ -137,7 +150,7 @@ struct PlayerView: View {
     @State private var startId = newStartId()
     /// Reads the controllers and sends their input, from the player's first moment to its last.
     @State private var input: InputLoop?
-    @State private var starting: Task<SessionInfo, Error>?
+    @State private var starting: Task<ReadyStart, Error>?
     /// The stream has connected once: a failure after that is a lost connection.
     @State private var everConnected = false
     @State private var menuOpen = false
@@ -261,10 +274,10 @@ struct PlayerView: View {
         #endif
         .persistentSystemOverlays(.hidden)
         .task { await begin() }
-        .task(id: session?.id) { await pollProgress() }
         .onChange(of: phase) { _, phase in input?.inactive = phase != .active }
         .onChange(of: menuOpen) { _, open in
             input?.suspended = open
+            stream?.paused = open
             if !open { menuPage = .main }
         }
         .onChange(of: menuPage) { _, page in
@@ -703,18 +716,29 @@ struct PlayerView: View {
         input = loop
         // Started at once: the question, the mappings and the decoration come meanwhile. A save
         // chosen before the player opened is loaded by the start itself (`slot`), as the web's;
-        // one chosen on the loading screen, once the start is under way, by `loadState`.
+        // one chosen on the loading screen, once the start is under way, by `loadState`. The
+        // start is followed four times a second to the session, in a task of its own rather than
+        // the view's: a start left before it is ready is followed to it, so `leave` can stop it.
+        // Its first answer's ICE servers build the connection while the game loads.
         let id = startId
         let gameId = game.id
         let chosenSlot: Int? = if case .fromSlot(let slot) = start { slot } else { nil }
-        let task = Task { try await api.startSession(gameId: gameId, startId: id, slot: chosenSlot) }
+        let tracker = loading
+        let first = FirstStream()
+        let build = streamBuilder(api: api)
+        let task = Task {
+            try await StartFollower.follow(
+                begin: { try await api.beginSession(gameId: gameId, startId: id, slot: chosenSlot) },
+                progress: { try await api.startProgress(startId: id, iceServers: $0) },
+                onIceServers: { first.made(build($0)) },
+                onStatus: { tracker.start.progressed($0) })
+        }
         starting = task
         Task { decoration = try? await api.decoration(gameId: gameId) }
         // The system's display filter, before the first frame as a rule; without an answer the
         // picture stays sharp, the default, which is all a failure here costs.
         let systemId = system.id
         Task { if let filters = try? await api.displayFilters() { apply(filters.filter(for: systemId)) } }
-        async let config = try? api.config()
         async let mappings = try? Mappings.fetch(system: system.id, with: api)
         // The menu's Controllers, on this game's system from the start, so the page opens with
         // its controls loaded (SovEmu.Android's `PlayerViewModel.controllerSettings`).
@@ -723,9 +747,6 @@ struct PlayerView: View {
         }
         controllerSettings = settingsModel
         Task { await settingsModel.select(system.id) }
-        // The peer connection is built while the game loads, off the main thread.
-        let build = streamBuilder(api: api, iceServers: await config?.iceServers ?? [])
-        var first: Task<Stream, Never>? = build()
         do {
             var how = start
             // Nil when not asked for: a missing list only leaves the loading screen without the
@@ -739,7 +760,8 @@ struct PlayerView: View {
             // The mappings in force on this system (and on every system, for remapping); a
             // model without one, or no answer, uses the built-in defaults.
             controller.mappings = await mappings ?? Mappings(system: system.id)
-            let started = try await task.value
+            let ready = try await task.value
+            let started = ready.session
             try Task.checkCancellation()
             if case .fromSlot(let slot) = how, slot != chosenSlot {
                 do {
@@ -750,25 +772,23 @@ struct PlayerView: View {
             }
             session = started
             loading.start.sessionReady()
-            let made = first
-            first = nil
-            await keepConnected(sessionId: started.id, first: made, build: build)
+            // Every connection to the game, reconnects included, with the start's ICE servers.
+            await keepConnected(sessionId: started.id, first: first.take()) { build(ready.iceServers) }
         } catch is CancellationError {
         } catch {
             self.error = "Could not start: \(error.localizedDescription)"
         }
-        // Left (or the start failed) before the first stream was used: it is not wanted.
-        if let first { await first.value.close() }
+        first.close()
     }
 
-    /// Makes a stream, on another thread, for the session to come: what it needs from the main
-    /// thread is read here.
-    private func streamBuilder(api: SovEmuAPI, iceServers: [IceServer]) -> () -> Task<Stream, Never> {
+    /// Makes a stream with the start's ICE servers, on another thread (its peer connection takes
+    /// a moment): what it needs from the main thread is read here.
+    private func streamBuilder(api: SovEmuAPI) -> ([IceServer]) -> Task<Stream, Never> {
         let capabilities = DeviceCapabilities.document()
         let clientName = ClientEvents.clientName
         let clientNoun = ClientNoun.current
         let view = video
-        return {
+        return { iceServers in
             Task.detached {
                 Stream(api: api, iceServers: iceServers, videoView: view, capabilities: capabilities, clientName: clientName,
                        clientNoun: clientNoun)
@@ -804,7 +824,8 @@ struct PlayerView: View {
             loading.start.connecting(attempt: attempt)
             var clock = SessionClock(nowMs: uptimeMs())
             stream = s
-            input?.attach(s.channel)
+            s.paused = menuOpen
+            input?.attach(s.input)
             let connecting = Task {
                 do {
                     try await s.connect(sessionId: sessionId)
@@ -871,13 +892,14 @@ struct PlayerView: View {
             guard reading.hasVideo else { return }
             self.stats.history.add(measured: stats.inputToFrameMs.map(Double.init), estimated: stats.estimateMs)
         }
+        // Connected once the peer connection is and both channels are open (`PeerState.game`).
         s.onState = { state in
             if state == .connected { everConnected = true }
             if state == .failed || state == .disconnected {
                 let kind: ClientEventKind = everConnected ? .connectionLost : .connectionFailed
                 ClientEvents.report(kind, "WebRTC \(state == .failed ? "failed" : "disconnected")", sessionId: sessionId)
             }
-            events.yield(.state(PeerState(state)))
+            events.yield(.state(state))
         }
     }
 
@@ -895,16 +917,6 @@ struct PlayerView: View {
         let gameId = game.id
         // Without the list the screen falls back to the game's own picture: nothing to report.
         Task { saveShot = (try? await api.saves(gameId: gameId))?.first { $0.slot == slot }?.screenshotUrl }
-    }
-
-    /// The start's progress, polled four times a second while the session starts. A failed poll
-    /// keeps the last word.
-    private func pollProgress() async {
-        guard session == nil, let api = model.api else { return }
-        while !Task.isCancelled, session == nil, error == nil {
-            if let status = try? await api.startProgress(startId: startId) { loading.start.progressed(status) }
-            try? await Task.sleep(for: .milliseconds(250))
-        }
     }
 
     /// The session clock's tick for the connection `s`: the stats sampled for the worker (and
@@ -929,7 +941,7 @@ struct PlayerView: View {
         controller.clear()
         guard let api = model.api, let starting else { return }
         Task.detached {
-            if let started = try? await starting.value { try? await api.stopSession(started.id) }
+            if let ready = try? await starting.value { try? await api.stopSession(ready.session.id) }
         }
     }
 

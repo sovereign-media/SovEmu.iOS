@@ -1,41 +1,29 @@
 import Foundation
 
-/// The input channel's wire format, mirroring SovEmu.Protocol (`src/input.rs`) byte for byte.
-/// `ProtocolTests` uses the same vectors as the Rust, TypeScript and Kotlin tests; change all
-/// four together.
+// The gameplay contract's messages (SovEmu's `docs/GAMEPLAY.md`, revision 2), mirroring
+// SovEmu.Protocol's `controller.rs` and `control.rs` byte for byte, as SovEmu.Web's protocol.ts
+// and SovEmu.Android's Protocol.kt do. `ProtocolTests` checks them against a copy of SovEmu's
+// `vectors.json`; change every client together.
+
+/// The two DataChannels' messages: on `input` the controller state (`0x10`) and its ack
+/// (`0x90`), binary and little-endian; on `control` one JSON object per text message, its kind
+/// in `type`.
 public enum WireProtocol {
-    public static let inputVersion: UInt8 = 1
+    /// Unordered, no retransmits: a lost state is replaced by the next.
     public static let inputChannel = "input"
+    /// Ordered and reliable: what must arrive (`pause`, `facts`, `stats`; `link`, `pipeline`).
+    public static let controlChannel = "control"
     public static let maxPorts = 4
+    /// The longest control message, in bytes.
+    public static let maxControlLength = 16 * 1024
 
-    static let typeInput: UInt8 = 0x01
-    static let typeHotkeys: UInt8 = 0x02
-    static let typeAnalog: UInt8 = 0x03
-    static let typeAck: UInt8 = 0x81
-    static let typePipeline: UInt8 = 0x82
-    static let typeLink: UInt8 = 0x83
-    /// The longest pipeline message, header included.
-    public static let maxPipelineLength = 4096
-    /// The longest link message, header included.
-    public static let maxLinkLength = 1024
-
-    public static func encodeInput(seq: UInt32, clientTimeMs: UInt32, ports: [UInt16]) -> Data {
-        let ports = ports.prefix(maxPorts)
-        var out = Data([typeInput, inputVersion])
-        out.append(contentsOf: withUnsafeBytes(of: seq.littleEndian, Array.init))
-        out.append(contentsOf: withUnsafeBytes(of: clientTimeMs.littleEndian, Array.init))
-        out.append(UInt8(ports.count))
-        for state in ports {
-            out.append(contentsOf: withUnsafeBytes(of: state.littleEndian, Array.init))
-        }
-        return out
-    }
-
-    /// Flags: bit 0 fast-forward, bit 1 rewind, bit 2 pause (the in-game menu is open: no
-    /// frames run until it closes).
-    public static func encodeHotkeys(fastForward: Bool, rewind: Bool, pause: Bool = false) -> Data {
-        Data([typeHotkeys, inputVersion, (fastForward ? 1 : 0) | (rewind ? 2 : 0) | (pause ? 4 : 0)])
-    }
+    static let typeState: UInt8 = 0x10
+    static let typeAck: UInt8 = 0x90
+    private static let stateHeader = 11
+    private static let ackLength = 13
+    private static let flagFastForward: UInt8 = 1
+    private static let flagRewind: UInt8 = 1 << 1
+    private static let flagAnalog: UInt8 = 1 << 2
 
     /// One port's analog controls: sticks −32768...32767 (x right, y down, libretro's
     /// convention), triggers 0...32767.
@@ -48,7 +36,7 @@ public enum WireProtocol {
 
         public static let centred = Analog()
 
-        /// A stick axis (−1...1) in libretro's range, with the dead zone taken out.
+        /// A stick axis (−1...1) in libretro's range, with the dead zone (0.15) taken out.
         public static func stick(_ v: Float) -> Int {
             let deadzone: Float = 0.15
             let m = abs(v)
@@ -60,40 +48,109 @@ public enum WireProtocol {
         public static func trigger(_ v: Float) -> Int { Int(min(1, max(0, v)) * 32767) }
     }
 
-    /// Sticks and triggers (`0x03`): sent alongside button packets, with their own sequence.
-    public static func encodeAnalog(seq: UInt32, ports: [Analog]) -> Data {
-        let ports = ports.prefix(maxPorts)
-        var out = Data([typeAnalog, inputVersion])
-        out.append(contentsOf: withUnsafeBytes(of: seq.littleEndian, Array.init))
-        out.append(UInt8(ports.count))
-        for a in ports {
-            for v in [a.lx, a.ly, a.rx, a.ry, a.l2, a.r2] {
-                let clamped = Int16(max(-32768, min(32767, v)))
-                out.append(contentsOf: withUnsafeBytes(of: clamped.littleEndian, Array.init))
-            }
+    /// Everything the controllers hold (`0x10`): every port's buttons, the hotkeys and, when
+    /// `analog` is given, every port's sticks (without them the worker centres the sticks).
+    public struct ControllerState: Equatable, Sendable {
+        /// Up by one for each new state or heartbeat, wrapping; a resend keeps its number.
+        public var seq: UInt32
+        /// The app's monotonic clock in ms, modulo 2³², echoed in the ack.
+        public var clientTimeMs: UInt32
+        public var fastForward: Bool
+        public var rewind: Bool
+        /// Ports 0 up, one bit per libretro `RETRO_DEVICE_ID_JOYPAD_*` id; 1 to 4 of them.
+        public var buttons: [UInt16]
+        /// One per port in `buttons` (a missing one is centred); nil: every stick centred.
+        public var analog: [Analog]?
+
+        public init(seq: UInt32, clientTimeMs: UInt32, fastForward: Bool = false, rewind: Bool = false,
+                    buttons: [UInt16], analog: [Analog]? = nil) {
+            (self.seq, self.clientTimeMs, self.fastForward, self.rewind) = (seq, clientTimeMs, fastForward, rewind)
+            (self.buttons, self.analog) = (buttons, analog)
         }
-        return out
+
+        public func encode() -> Data {
+            let n = min(buttons.count, maxPorts)
+            var flags: UInt8 = 0
+            if fastForward { flags |= flagFastForward }
+            if rewind { flags |= flagRewind }
+            if analog != nil { flags |= flagAnalog }
+            var out = Data([typeState])
+            out.append(contentsOf: withUnsafeBytes(of: seq.littleEndian, Array.init))
+            out.append(contentsOf: withUnsafeBytes(of: clientTimeMs.littleEndian, Array.init))
+            out.append(flags)
+            out.append(UInt8(n))
+            for state in buttons.prefix(n) {
+                out.append(contentsOf: withUnsafeBytes(of: state.littleEndian, Array.init))
+            }
+            if let analog {
+                for i in 0..<n {
+                    let a = i < analog.count ? analog[i] : .centred
+                    for v in [a.lx, a.ly, a.rx, a.ry, a.l2, a.r2] {
+                        let clamped = Int16(max(-32768, min(32767, v)))
+                        out.append(contentsOf: withUnsafeBytes(of: clamped.littleEndian, Array.init))
+                    }
+                }
+            }
+            return out
+        }
+
+        /// The worker's reading of a state, for the tests' sake: nil for anything else, cut short,
+        /// or with no ports or more than four.
+        static func decode(_ data: Data) -> ControllerState? {
+            let b = [UInt8](data)
+            guard b.count >= stateHeader, b[0] == typeState else { return nil }
+            let (flags, n) = (b[9], Int(b[10]))
+            guard (1...maxPorts).contains(n) else { return nil }
+            let buttonsEnd = stateHeader + 2 * n
+            let analogEnd = buttonsEnd + (flags & flagAnalog != 0 ? 12 * n : 0)
+            guard b.count >= analogEnd else { return nil }
+            func i16(_ at: Int) -> Int { Int(Int16(bitPattern: UInt16(b[at]) | UInt16(b[at + 1]) << 8)) }
+            let buttons = (0..<n).map { UInt16(b[stateHeader + 2 * $0]) | UInt16(b[stateHeader + 2 * $0 + 1]) << 8 }
+            let analog = flags & flagAnalog == 0 ? nil : (0..<n).map { port in
+                let at = buttonsEnd + 12 * port
+                return Analog(lx: i16(at), ly: i16(at + 2), rx: i16(at + 4), ry: i16(at + 6), l2: i16(at + 8), r2: i16(at + 10))
+            }
+            return ControllerState(seq: u32(b, 1), clientTimeMs: u32(b, 5), fastForward: flags & flagFastForward != 0,
+                                   rewind: flags & flagRewind != 0, buttons: buttons, analog: analog)
+        }
     }
 
+    /// The worker took the state `seq` into a frame whose video follows (`0x90`), once a frame:
+    /// `clientTimeMs` echoed, for the input round trip and button to frame.
     public struct Ack: Equatable, Sendable {
         public let seq: UInt32
         public let clientTimeMs: UInt32
+        /// The emulated frame that took it. It rises by more than the frames shown while
+        /// fast-forwarding or running ahead; this app does not use it.
         public let frame: UInt32
-    }
 
-    /// Decodes an ack, or returns nil for anything else.
-    public static func decodeAck(_ data: Data) -> Ack? {
-        let bytes = [UInt8](data)
-        guard bytes.count >= 14, bytes[0] == typeAck, bytes[1] == inputVersion else { return nil }
-        func u32(_ at: Int) -> UInt32 {
-            UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24
+        public init(seq: UInt32, clientTimeMs: UInt32, frame: UInt32) {
+            (self.seq, self.clientTimeMs, self.frame) = (seq, clientTimeMs, frame)
         }
-        return Ack(seq: u32(2), clientTimeMs: u32(6), frame: u32(10))
+
+        /// The worker's writing of an ack, for the tests' sake.
+        func encode() -> Data {
+            var out = Data([typeAck])
+            for v in [seq, clientTimeMs, frame] { out.append(contentsOf: withUnsafeBytes(of: v.littleEndian, Array.init)) }
+            return out
+        }
     }
 
-    /// How the worker makes the stream (`0x82`: type, version, then a JSON object), sent when
-    /// the channel opens, on every change and every 2 s. Every key may be missing (an empty or
-    /// zero default) and unknown keys are ignored, as `Pipeline` in SovEmu.Protocol.
+    /// Decodes an ack, or returns nil for anything else (another type, or cut short). A data
+    /// slice that does not start at index 0 reads the same.
+    public static func decodeAck(_ data: Data) -> Ack? {
+        let b = [UInt8](data)
+        guard b.count >= ackLength, b[0] == typeAck else { return nil }
+        return Ack(seq: u32(b, 1), clientTimeMs: u32(b, 5), frame: u32(b, 9))
+    }
+
+    private static func u32(_ b: [UInt8], _ at: Int) -> UInt32 {
+        UInt32(b[at]) | UInt32(b[at + 1]) << 8 | UInt32(b[at + 2]) << 16 | UInt32(b[at + 3]) << 24
+    }
+
+    /// How the worker makes the stream (`pipeline` on the control channel), sent when the stream
+    /// starts and when any of it changes. Every key may be missing (an empty or zero default) and
+    /// unknown keys are ignored, as `Pipeline` in SovEmu.Protocol.
     public struct Pipeline: Equatable, Sendable, Decodable {
         /// The OpenGL renderer a 3D core draws with; nil for a core that draws on the CPU.
         public var renderer: String?
@@ -103,20 +160,15 @@ public enum WireProtocol {
         public var audio: Audio
         /// Frames the picture runs ahead of the game (0: off).
         public var runAhead: Int
-        /// The check of the connection before the stream started, once done: what the stats
-        /// overlay shows as measured at start. Nil while it runs, without one, or from an older
-        /// server.
-        public var link: Link?
 
         public init(renderer: String? = nil, rendererSoftware: Bool = false, video: Video = Video(),
-                    audio: Audio = Audio(), runAhead: Int = 0, link: Link? = nil) {
+                    audio: Audio = Audio(), runAhead: Int = 0) {
             (self.renderer, self.rendererSoftware, self.video, self.audio, self.runAhead) =
                 (renderer, rendererSoftware, video, audio, runAhead)
-            self.link = link
         }
 
         enum CodingKeys: String, CodingKey {
-            case renderer, video, audio, link
+            case renderer, video, audio
             case rendererSoftware = "renderer_software", runAhead = "run_ahead"
         }
 
@@ -127,11 +179,10 @@ public enum WireProtocol {
             video = try c.decodeIfPresent(Video.self, forKey: .video) ?? Video()
             audio = try c.decodeIfPresent(Audio.self, forKey: .audio) ?? Audio()
             runAhead = try c.decodeIfPresent(Int.self, forKey: .runAhead) ?? 0
-            link = try c.decodeIfPresent(Link.self, forKey: .link)
         }
 
         public struct Video: Equatable, Sendable, Decodable {
-            /// `vp8` or `vp9`.
+            /// `vp9`.
             public var codec: String
             /// `libvpx`.
             public var encoder: String
@@ -221,17 +272,8 @@ public enum WireProtocol {
         }
     }
 
-    /// Decodes a pipeline message, or returns nil for anything else (another type or version,
-    /// too long, or a body that is not a JSON object of the expected shape).
-    public static func decodePipeline(_ data: Data) -> Pipeline? {
-        let bytes = [UInt8](data)
-        guard bytes.count >= 2, bytes.count <= maxPipelineLength, bytes[0] == typePipeline, bytes[1] == inputVersion
-        else { return nil }
-        return try? JSONDecoder().decode(Pipeline.self, from: Data(bytes[2...]))
-    }
-
-    /// The check of the player's connection before a game starts (`0x83`: type, version, then a
-    /// JSON object; `Link` in SovEmu.Protocol, #243). While `state` is `probing` the worker sends
+    /// The check of the player's connection before a game starts (`link` on the control channel;
+    /// `Link` in SovEmu.Protocol, #243). While `state` is `probing` the worker sends
     /// no video and the loading bar shows "Checking your connection" from `elapsedMs` of
     /// `budgetMs`; once `done` the stream starts at `startKbps`. Every key may be missing (an
     /// empty or zero default) and unknown keys are ignored.
@@ -279,16 +321,6 @@ public enum WireProtocol {
             rttMs = try c.decodeIfPresent(Double.self, forKey: .rttMs)
             stoppedBy = try c.decodeIfPresent(String.self, forKey: .stoppedBy) ?? ""
         }
-    }
-
-    /// Decodes a link message, or returns nil for anything else (another type or version, too
-    /// long, or a body that is not a JSON object of the expected shape).
-    public static func decodeLink(_ data: Data) -> Link? {
-        let bytes = [UInt8](data)
-        guard bytes.count >= 3, bytes.count <= maxLinkLength, bytes[0] == typeLink, bytes[1] == inputVersion
-        else { return nil }
-        // A body that does not decode is not a link message: nil is the answer, not an error.
-        return try? JSONDecoder().decode(Link.self, from: Data(bytes[2...]))
     }
 }
 
