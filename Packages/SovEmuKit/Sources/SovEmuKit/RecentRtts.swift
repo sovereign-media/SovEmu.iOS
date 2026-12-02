@@ -8,7 +8,8 @@ import Synchronization
 /// a ring of `capacity`. Acks arrive on WebRTC's data channel thread and the stats read it on
 /// the main thread, so it sits behind a Mutex.
 public final class RecentRtts: Sendable {
-    /// About two seconds of acks while a button is held, and a minute's at the heartbeat.
+    /// About six seconds of acks at the 100 ms heartbeat, less while buttons change (the worker
+    /// acks the newest input packet once a frame). As the web and SovEmu.Android keep.
     public static let defaultCapacity = 60
 
     private struct Ring {

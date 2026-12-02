@@ -52,6 +52,20 @@ struct ReconnectTests {
         #expect(watch.state(.failed, nowMs: 60_001) == .keep)
     }
 
+    @Test func aConnectionThatStayedUpEarnsTheReconnectsBack() {
+        var watch = ReconnectWatch(nowMs: 0)
+        // Three drops soon after connecting use up the reconnects...
+        for i in 0..<3 {
+            _ = watch.state(.connected, nowMs: Int64(i) * 1_000)
+            _ = watch.state(.failed, nowMs: Int64(i) * 1_000 + 500)
+        }
+        #expect(watch.attempt == 3)
+        // ...but the last stays up long enough, so its drop starts the count again.
+        _ = watch.state(.connected, nowMs: 10_000)
+        _ = watch.state(.disconnected, nowMs: 10_000 + Reconnect.refillMs)
+        #expect(watch.tick(nowMs: 10_000 + Reconnect.refillMs + Reconnect.disconnectedGraceMs) == .reconnect(attempt: 1))
+    }
+
     @Test func reconnectsCountOverTheWholeGameNotPerConnection() {
         var watch = ReconnectWatch(nowMs: 0)
         var verdicts: [ReconnectWatch.Verdict] = []
