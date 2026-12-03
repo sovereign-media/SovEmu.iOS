@@ -114,14 +114,6 @@ struct AccountTests {
         #expect(AccountFormat.role(.viewer) == "Viewer")
     }
 
-    /// The Settings tab's chip: every choice the screensaver offers (0, 3, 5, 10) reads as words.
-    @Test func namesTheScreensaversChoice() {
-        #expect(AccountFormat.screensaver(minutes: 0) == "Off")
-        #expect(AccountFormat.screensaver(minutes: 3) == "After 3 minutes")
-        #expect(AccountFormat.screensaver(minutes: 10) == "After 10 minutes")
-        #expect(AccountFormat.screensaver(minutes: 1) == "After 1 minute")
-    }
-
     @Test func anEmptyValueIsADash() {
         #expect(AccountFormat.orEmpty(nil) == "—")
         #expect(AccountFormat.orEmpty("  ") == "—")

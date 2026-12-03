@@ -1,7 +1,7 @@
 // The TV's Account screen, which the dock's account entry opens: a header with the title and two
 // tabs, Profile (who is signed in, with Change user or server and Sign out, beside a panel of
-// facts about the account and this device) and Settings (music, the screensaver, the controllers
-// and each system's display filter). As SovEmu.Android's TV `AccountScreen` and SovEmu.Web's
+// facts about the account and this device) and Settings (music, the controllers and each
+// system's display filter). As SovEmu.Android's TV `AccountScreen` and SovEmu.Web's
 // `routes/account.tsx`; the words are SovEmuKit's `AccountFacts`. Sizes are points on the
 // 1920-point screen.
 import SovEmuKit
@@ -30,7 +30,7 @@ enum AccountTab: Hashable, CaseIterable {
 private enum AccountFocus: Hashable {
     case tab(AccountTab)
     case changeUser, signOut
-    case music, screensaver, controllers, displayFilters
+    case music, controllers, displayFilters
 }
 
 struct TVAccountView: View {
@@ -213,8 +213,8 @@ struct TVAccountView: View {
 
     // MARK: Settings
 
-    /// The app's settings, as the account's dropdown had them: kept on this device (music, the
-    /// screensaver) or on the account (the controllers, each system's display filter).
+    /// The app's settings, as the account's dropdown had them: kept on this device (music) or on
+    /// the account (the controllers, each system's display filter).
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 18) {
@@ -231,14 +231,6 @@ struct TVAccountView: View {
                     SettingSwitch(on: settings.music)
                 }
                 .focused($focus, equals: .music)
-                SettingRow(symbol: "sparkles.tv", label: "Screensaver", hint: "Dims the screen when nothing is pressed.") {
-                    let choices = AppSettings.screensaverChoices
-                    let at = choices.firstIndex(of: settings.screensaverMinutes) ?? 0
-                    settings.screensaverMinutes = choices[(at + 1) % choices.count]
-                } control: {
-                    ValueChip(text: AccountFormat.screensaver(minutes: settings.screensaverMinutes))
-                }
-                .focused($focus, equals: .screensaver)
                 SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
                     controllersOpen = true
                 } control: {
@@ -491,19 +483,6 @@ private struct SettingSwitch: View {
             }
             .animation(.easeOut(duration: 0.15), value: on)
             .accessibilityValue(on ? "On" : "Off")
-    }
-}
-
-/// A setting's value: the filter drawer's chip.
-private struct ValueChip: View {
-    let text: String
-
-    var body: some View {
-        Text(text).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-            .padding(.horizontal, 15)
-            .frame(height: 36)
-            .background(Sov.panel, in: Capsule())
-            .overlay(Capsule().strokeBorder(Sov.edge, lineWidth: 2))
     }
 }
 

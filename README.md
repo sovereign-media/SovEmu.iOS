@@ -19,7 +19,7 @@ Checked out as a submodule of `SovEmu` (unpinned, `branch = main`); it builds on
 | `Packages/Libvpx` | libvpx's VP9 decoder (`Libvpx.xcframework`, fetched by `scripts/fetch-libvpx.sh`) and `AppVp9`, the C over it: the Apple TV app decodes VP9 itself, on up to four threads and in 4:4:4, as the Android app does. Its tests decode real frames on the host. |
 | `Apps/Shared` | What both apps draw alike: the player, the stream, controllers, the in-game menu's logic and the screens a TV and a phone share. |
 | `Apps/TV` | The Apple TV app (`SovEmuTV`), after SovEmu.Android's TV app: the dock, Home, a system's page and game panel, search, sign-in with several accounts and servers, and the in-game menu. |
-| `Apps/Mobile` | Paused: the iPhone and iPad app (`SovEmu`), after the Android app's screens: sign-in; Home, Search, Systems and the account as tabs (a sidebar on an iPad); a system's cover grid and game panel; the player (WebRTC: LiveKit's libwebrtc build, GameController input, touch controller); the screensaver and menu music. |
+| `Apps/Mobile` | Paused: the iPhone and iPad app (`SovEmu`), after the Android app's screens: sign-in; Home, Search, Systems and the account as tabs (a sidebar on an iPad); a system's cover grid and game panel; the player (WebRTC: LiveKit's libwebrtc build, GameController input, touch controller); menu music. |
 
 ## Building
 
@@ -73,15 +73,12 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
 - **Search** looks across every system: a row per system with a match, the best match's system
   first, each a row of covers as on Home (on the Apple TV).
 - **The account tab:** music in the menus (on; it follows the silent switch; the server's tracks,
-  streamed from their signed URLs, the app ships none), the screensaver
-  (games' video snaps after 3, 5 or 10 minutes without a touch or a button; off by default on an
-  iPhone, five minutes on an iPad, and it keeps the screen awake in the menus while it is on),
-  *Display filters* (each system's, below), and signing out; CRT scan lines are always drawn over
+  streamed from their signed URLs, the app ships none), *Display filters* (each system's, below), and signing out; CRT scan lines are always drawn over
   the menus. On the Apple TV the dock's account entry opens the **Account** screen, with two
   tabs. *Profile*: the avatar, name and role, *Change user or server* and *Sign out*, beside a
   panel of facts: the account's (member since, games played, last played, saves) and this
   device's (the device, the app's version with its commit, the server, its version and uptime).
-  *Settings*: Music, Screensaver, *Controllers* (the in-game menu's Controllers pages outside a
+  *Settings*: Music, *Controllers* (the in-game menu's Controllers pages outside a
   game, opened on the system last chosen; players chosen there hold in the next game) and
   Display filters.
 
@@ -114,6 +111,8 @@ open SovEmu.xcodeproj    # or: xcodebuild -scheme SovEmuTV -destination 'generic
   device that falls behind.
 - **Touch controls** appear when no controller or keyboard is connected, and go and come back as
   they connect and disconnect.
+- **The screen** is kept awake only while a game plays, not while its menu is open; the app has no
+  screensaver of its own, so in the menus the device's own screensaver and sleep take over.
 
 **Controls** (as `docs/CONTROLLERS.md` in SovEmu describes, shared with the web and Android clients):
 - **Controllers** (Bluetooth or USB/Lightning) are recognised by model: Xbox, DualSense,

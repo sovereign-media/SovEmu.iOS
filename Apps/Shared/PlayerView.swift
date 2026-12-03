@@ -278,6 +278,7 @@ struct PlayerView: View {
         .onChange(of: menuOpen) { _, open in
             input?.suspended = open
             stream?.paused = open
+            keepAwake(!open)
             if !open { menuPage = .main }
         }
         .onChange(of: menuPage) { _, page in
@@ -294,7 +295,10 @@ struct PlayerView: View {
             showTouch = false
             Controller.claimHome(true)
         }
-        .onAppear { Controller.claimHome(true) }
+        .onAppear {
+            Controller.claimHome(true)
+            keepAwake(!menuOpen)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in showTouch = false }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in
             // The touch controls come back once nothing else is left to play with.
@@ -935,6 +939,7 @@ struct PlayerView: View {
     /// (if it does), so its worker writes the saves and exits.
     private func leave() {
         Controller.claimHome(false)
+        keepAwake(false)
         input?.stop()
         stream?.close()
         controller.clear()
@@ -942,6 +947,12 @@ struct PlayerView: View {
         Task.detached {
             if let ready = try? await starting.value { try? await api.stopSession(ready.session.id) }
         }
+    }
+
+    /// The screen stays awake only while a game plays: not in its menu (the game paused), and
+    /// never in the app's menus, so the system's own screensaver and sleep take over there.
+    private func keepAwake(_ on: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = on
     }
 
     // MARK: Notices
