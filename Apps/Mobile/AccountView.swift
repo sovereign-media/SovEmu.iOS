@@ -16,20 +16,13 @@ struct AccountView: View {
             }
             Section {
                 Toggle(isOn: $settings.music) { Label("Music", systemImage: "music.note") }
-                Picker(selection: $settings.screensaverMinutes) {
-                    ForEach(AppSettings.screensaverChoices, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Off" : "After \(minutes) min").tag(minutes)
-                    }
-                } label: {
-                    Label("Screensaver", systemImage: "play.rectangle")
-                }
                 NavigationLink {
                     DisplayFiltersView()
                 } label: {
                     Label("Display filters", systemImage: "tv")
                 }
             } footer: {
-                Text("The screensaver plays games' videos after a while without a touch or a button press, and keeps the screen awake in the menus until then. Music follows the silent switch.")
+                Text("Music follows the silent switch.")
             }
             Section {
                 // A TV signs itself in with a code; this approves one from here.

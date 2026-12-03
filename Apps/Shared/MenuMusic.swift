@@ -7,9 +7,9 @@ import SovEmuKit
 /// (`menuMusic`, signed `/media/music/…` URLs; the app ships none), shuffled, one after another
 /// (reshuffled after the last), and none again until at least two others have played: across a
 /// reshuffle too, and across launches, since the device remembers the last two (`MenuShuffle`).
-/// It fades in and out. Streamed with AVPlayer, as the screensaver's
-/// videos are. It plays in the ambient category, so the silent switch mutes it and it mixes with
-/// what else is playing; a game and the screensaver have their own sound, so it stops for them.
+/// It fades in and out. Streamed with AVPlayer. It plays in the ambient category, so the silent
+/// switch mutes it and it mixes with what else is playing; a game has its own sound, so it stops
+/// for one.
 /// The list is read again before the music starts once it is an hour old (`MenuTracks`), so a
 /// signed URL is never used past its expiry. Each track that starts is told to `onTrack`, for the
 /// now-playing toast; one playing again after a fade out is not.

@@ -102,11 +102,6 @@ public enum AccountFormat {
         role == .admin ? "Admin" : "Viewer"
     }
 
-    /// The screensaver setting's value: `After 5 minutes`, or `Off` for never (0).
-    public static func screensaver(minutes: Int) -> String {
-        minutes <= 0 ? "Off" : "After \(minutes) \(minutes == 1 ? "minute" : "minutes")"
-    }
-
     /// An SQLite UTC timestamp (`2026-12-01 16:51:40`) as a local date (`1 Dec 2026`); nil when
     /// there is none or it cannot be read.
     public static func localDate(_ sqliteUtc: String?, timeZone: TimeZone = .current) -> String? {

@@ -78,19 +78,6 @@ final class Library {
         run { await self.loadGames(system) }
     }
 
-    /// A random game with a video snap, for the screensaver: a system picked in proportion to its
-    /// games (so a big library shows more), then one of its games. Loads (and keeps) that
-    /// system's list the first time; nil while there is nothing to show.
-    func randomVideoGame() async -> Game? {
-        let withGames = systemList.filter { $0.gameCount > 0 }
-        guard !withGames.isEmpty else { return nil }
-        var pick = Int.random(in: 0..<withGames.reduce(0) { $0 + $1.gameCount })
-        guard let system = withGames.first(where: { pick -= $0.gameCount; return pick < 0 }) else { return nil }
-        if games[system.id] == nil { games[system.id] = .loading }
-        if games[system.id]?.value == nil { await loadGames(system.id) }
-        return games[system.id]?.value?.games.filter { $0.video != nil }.randomElement()
-    }
-
     /// After a game: its play count and the home rows changed.
     func played(_ system: String) {
         run { await self.loadHome() }
@@ -247,22 +234,13 @@ final class AppSettings {
     var controllersSystem: String? {
         didSet { defaults.set(controllersSystem, forKey: "controllersSystem") }
     }
-    /// Minutes without input before the screensaver (0: never). Five on an iPad and an Apple TV, as
-    /// on Android;
-    /// off on an iPhone, where keeping the screen awake for it costs the battery.
-    var screensaverMinutes: Int {
-        didSet { defaults.set(screensaverMinutes, forKey: "screensaver") }
-    }
-
-    /// The screensaver's choices, in minutes without input (0: never).
-    static let screensaverChoices = [0, 3, 5, 10]
 
     init() {
         sort = GameSort(rawValue: defaults.string(forKey: "sort") ?? "") ?? .title
         stats = defaults.bool(forKey: "stats")
         music = defaults.object(forKey: "music") as? Bool ?? true
         controllersSystem = defaults.string(forKey: "controllersSystem")
-        screensaverMinutes = defaults.object(forKey: "screensaver") as? Int
-            ?? (UIDevice.current.userInterfaceIdiom == .phone ? 0 : 5)
+        // The screensaver's minutes, kept by an earlier version: the app has none now.
+        defaults.removeObject(forKey: "screensaver")
     }
 }
