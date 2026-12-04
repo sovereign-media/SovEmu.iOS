@@ -1,8 +1,8 @@
 import Foundation
 
 // Where this client's link goes and how it was measured (#243), as SovEmu.Web's link.ts and
-// SovEmu.Android's: the path it reports to the worker (`Stats.path`), the stats overlay's Network
-// rows, and the loading screen's "Home network" / "Remote". The three clients word these the same.
+// SovEmu.Android's: the stats overlay's Network rows and the loading screen's "Home network" /
+// "Remote", all from the worker's `link` (SovEmu#393). The three clients word these the same.
 
 /// One end of the selected ICE candidate pair, as WebRTC's statistics report it: its
 /// `candidateType` (`host`, `srflx`, `prflx`, `relay`), `protocol` (`udp`, `tcp`) and, for a
@@ -15,36 +15,28 @@ public struct IceCandidateStats: Equatable, Sendable {
     public init(candidateType: String, protocol: String? = nil, relayProtocol: String? = nil) {
         (self.candidateType, self.protocol, self.relayProtocol) = (candidateType, `protocol`, relayProtocol)
     }
-
-    var isRelay: Bool { candidateType == "relay" }
 }
 
 public enum LinkLabels {
-    /// The path this client reports in its stats (`ClientStats.path`): through the relay over
-    /// `relay-udp`, `relay-tcp` or `relay-tls` when its own end of the pair is a relay
-    /// candidate, else `direct`. Only the client can tell the relay's transports apart: the relay
-    /// forwards UDP to the worker whichever it used.
-    public static func clientPath(_ local: IceCandidateStats?) -> String? {
-        guard let local else { return nil }
-        guard local.isRelay else { return "direct" }
-        let p = (local.relayProtocol ?? "udp").lowercased()
-        return "relay-\(p == "tcp" || p == "tls" ? p : "udp")"
+    private static let clientEnds = ["host": "host", "nat": "STUN", "relay": "relay"]
+    private static let serverEnds = ["host": "host", "public": "public address", "relay": "relay"]
+
+    /// `STUN → public address`, `host → host`, `relay`: the selected pair's ends, as the worker
+    /// sees them (`link`'s `client_end` and `server_end`). Not WebRTC's candidate types: its view
+    /// of the server's end named a public address `host` (SovEmu.Android#194).
+    public static func pathLabel(_ link: WireProtocol.Link?) -> String? {
+        guard let link, let client = clientEnds[link.clientEnd], let server = serverEnds[link.serverEnd] else { return nil }
+        return client == "relay" && server == "relay" ? "relay" : "\(client) → \(server)"
     }
 
-    private static let candidates = ["host": "host", "srflx": "STUN", "prflx": "STUN", "relay": "relay"]
-
-    /// `host → host`, `STUN → host`, `relay → host`: the selected pair's candidate types.
-    public static func pairLabel(_ local: IceCandidateStats?, _ remote: IceCandidateStats?) -> String? {
-        guard let l = local.flatMap({ candidates[$0.candidateType] }), let r = remote.flatMap({ candidates[$0.candidateType] })
-        else { return nil }
-        return "\(l) → \(r)"
-    }
-
-    /// `UDP`, or `TCP to the relay` / `TLS to the relay` when relayed.
-    public static func transportLabel(_ local: IceCandidateStats?) -> String? {
-        guard let local else { return nil }
-        if local.isRelay { return "\((local.relayProtocol ?? "udp").uppercased()) to the relay" }
-        return (local.protocol ?? "udp").uppercased()
+    /// `UDP`, or `UDP to the relay` / `TCP to the relay`, from the worker's `link.path`.
+    public static func transportLabel(_ path: String) -> String? {
+        switch path {
+        case "": nil
+        case "relay-udp": "UDP to the relay"
+        case "relay-tcp": "TCP to the relay"
+        default: "UDP"
+        }
     }
 
     /// The loading screen's word for where the player is: `Home network` on `lan`, else
@@ -82,17 +74,16 @@ public enum LinkLabels {
 }
 
 extension WireProtocol {
-    /// The stats overlay's Network rows: where the link goes and through what (this app's own
-    /// view of the selected pair, shown with any worker), then what the worker measured before
-    /// the stream started (`link`) and estimates now (`estimateKbps`; both blank with an older
-    /// worker).
-    public static func networkRows(local: IceCandidateStats?, remote: IceCandidateStats?, link: Link?,
-                                   estimateKbps: Int) -> [(label: String, value: String)] {
+    /// The stats overlay's Network rows: where the link goes and through what, as the worker sees
+    /// it (`link`), then what it measured before the stream started and estimates now
+    /// (`estimateKbps`).
+    public static func networkRows(link: Link?, estimateKbps: Int) -> [(label: String, value: String)] {
         var rows: [(label: String, value: String)] = []
-        if let network = LinkLabels.networkLabel(link?.path ?? "") { rows.append(("Network", network)) }
-        if let local { rows.append(("TURN server", local.isRelay ? "Yes" : "No")) }
-        if let transport = LinkLabels.transportLabel(local) { rows.append(("Transport", transport)) }
-        if let pair = LinkLabels.pairLabel(local, remote) { rows.append(("Path", pair)) }
+        let path = link?.path ?? ""
+        if let network = LinkLabels.networkLabel(path) { rows.append(("Network", network)) }
+        if !path.isEmpty { rows.append(("TURN server", path.hasPrefix("relay") ? "Yes" : "No")) }
+        if let transport = LinkLabels.transportLabel(path) { rows.append(("Transport", transport)) }
+        if let pair = LinkLabels.pathLabel(link) { rows.append(("Path", pair)) }
         rows.append(("Measured at start", LinkLabels.measuredLabel(link)))
         if let link, link.state == Link.done, link.startKbps != 0 {
             rows.append(("Started at", LinkLabels.rateLabel(link.startKbps)))

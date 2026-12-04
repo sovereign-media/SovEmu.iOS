@@ -116,12 +116,12 @@ struct ProtocolTests {
             inputRttP95Ms: whole("input_rtt_p95_ms"), netRttMs: n("net_rtt_ms"), jitterMs: n("jitter_ms"), decodeMs: n("decode_ms"),
             width: n("width").map { Int($0) }, height: n("height").map { Int($0) }, fps: n("fps"), kbps: n("kbps"),
             packetsLost: n("packets_lost").map { Int($0) }, framesDropped: n("frames_dropped").map { Int($0) },
-            decoder: "VideoToolbox", path: expected["path"] as? String)
+            decoder: "VideoToolbox")
         let written = try Self.object(WireProtocol.encodeStats(stats))
         #expect(Set(written.allKeys as? [String] ?? []) == Set(expected.allKeys as? [String] ?? []),
                 "every key of the vector, and nothing else: no client, no decoder")
-        #expect(written["type"] as? String == "stats" && written["path"] as? String == "relay-udp")
-        for case let key as String in expected.allKeys where key != "type" && key != "path" {
+        #expect(written["type"] as? String == "stats" && written["path"] == nil, "the worker's to say (SovEmu#393)")
+        for case let key as String in expected.allKeys where key != "type" {
             let (w, e) = ((written[key] as? NSNumber)?.doubleValue ?? .nan, n(key) ?? .nan)
             #expect(abs(w - e) <= 0.5, "\(key): \(w) for \(e)")
         }
@@ -132,9 +132,11 @@ struct ProtocolTests {
         let cases = Dictionary(uniqueKeysWithValues: vectors.controlOut.map { ($0.name, $0.json) })
         #expect(cases.count == vectors.controlOut.count)
         #expect(WireProtocol.decodeControl(try #require(cases["link, probing"])) == .link(WireProtocol.Link(
-            state: "probing", elapsedMs: 400, budgetMs: 2000, path: "direct", estimateKbps: 3000)))
+            state: "probing", elapsedMs: 400, budgetMs: 2000, path: "direct", clientEnd: "nat", serverEnd: "public",
+            estimateKbps: 3000)))
         #expect(WireProtocol.decodeControl(try #require(cases["link, done"])) == .link(WireProtocol.Link(
-            state: "done", elapsedMs: 1250, budgetMs: 2000, path: "relay-udp", estimateKbps: 9000, startKbps: 6500,
+            state: "done", elapsedMs: 1250, budgetMs: 2000, path: "relay-udp", clientEnd: "relay", serverEnd: "relay",
+            estimateKbps: 9000, startKbps: 6500,
             rttMs: 18.5, stoppedBy: "steady")))
         #expect(WireProtocol.decodeControl(try #require(cases["pipeline"])) == .pipeline(WireProtocol.Pipeline(
             rendererSoftware: false,
@@ -201,10 +203,10 @@ struct ProtocolTests {
         #expect(WireProtocol.encodeStats(stats) == #"{"type":"stats","jitter_ms":1.5,"packets_lost":2,"frames_dropped":3}"#)
         let rounded = WireProtocol.Stats(decodeMs: 4.04, fps: 60, kbps: 4999.96)
         #expect(WireProtocol.encodeStats(rounded) == #"{"type":"stats","decode_ms":4,"fps":60,"kbps":5000}"#)
-        // The decoder goes in `facts`, once; the path stays, last as `ClientStats` orders it.
-        let path = WireProtocol.Stats(netRttMs: 24, decoder: "VideoToolbox", path: "relay-tcp")
-        #expect(WireProtocol.encodeStats(path) == #"{"type":"stats","net_rtt_ms":24,"path":"relay-tcp"}"#)
-        #expect(WireProtocol.facts(path) == WireProtocol.Facts(decoder: "VideoToolbox"))
+        // The decoder goes in `facts`, once.
+        let decoded = WireProtocol.Stats(netRttMs: 24, decoder: "VideoToolbox")
+        #expect(WireProtocol.encodeStats(decoded) == #"{"type":"stats","net_rtt_ms":24}"#)
+        #expect(WireProtocol.facts(decoded) == WireProtocol.Facts(decoder: "VideoToolbox"))
         #expect(WireProtocol.encodeFacts(WireProtocol.Facts(decoder: #"app "vp9""#))
             == #"{"type":"facts","decoder":"app \"vp9\""}"#)
     }

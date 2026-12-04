@@ -74,7 +74,7 @@ struct StatsReportTests {
         // No transport names a pair: the nominated one that succeeded, not the one in progress.
         #expect(abs((r.networkRttMs ?? 0) - 12) < 1e-9)
         #expect(r.local?.candidateType == "srflx")
-        #expect(LinkLabels.clientPath(r.local) == "direct")
+        #expect(r.local?.protocol == "udp" || r.local?.protocol == nil)
     }
 
     @Test func anEmptyReportKnowsNothing() {
@@ -106,7 +106,6 @@ struct StatsReportTests {
         let stats = sampler.sample(later, inputRtts: [20, 30, 40])
         #expect(stats.kbps == 1000)
         #expect(abs((stats.decodeMs ?? 0) - 3) < 1e-9)
-        #expect(stats.path == "relay-tcp")
         #expect(stats.inputRttP50Ms == 30)
     }
 
@@ -150,7 +149,7 @@ struct StatsReportTests {
         #expect(r.framesPerSecond == 60 && r.width == 256 && r.height == 224)
         #expect(r.framesDropped == 1 && r.decoder == "libvpx" && r.packetsLost == 4)
         #expect(abs((r.networkRttMs ?? 0) - 23.4) < 1e-9)
-        #expect(LinkLabels.clientPath(r.local) == "relay-tcp")
+        #expect(r.local?.candidateType == "relay" && r.local?.relayProtocol == "tcp")
         #expect(r.remote?.candidateType == "host")
         #expect(r.audioJitterBufferEmittedCount == 0, "the audio is the audio receiver's")
     }
@@ -222,7 +221,7 @@ struct StatsReportTests {
             as? [String: Any])
         #expect(Set(json.keys) == ["type", "estimate_ms", "input_to_frame_ms", "input_rtt_p50_ms", "input_rtt_p95_ms",
                                    "net_rtt_ms", "jitter_ms", "decode_ms", "width", "height", "fps", "kbps",
-                                   "packets_lost", "frames_dropped", "path"])
-        #expect(json["packets_lost"] as? Int == 7 && json["path"] as? String == "relay-tcp")
+                                   "packets_lost", "frames_dropped"])
+        #expect(json["packets_lost"] as? Int == 7)
     }
 }

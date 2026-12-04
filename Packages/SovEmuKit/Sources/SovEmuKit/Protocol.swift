@@ -282,8 +282,14 @@ public enum WireProtocol {
         /// How long the check has run, and may run, milliseconds.
         public var elapsedMs: Int
         public var budgetMs: Int
-        /// `lan`, `direct`, `relay`, `relay-udp`, `relay-tcp` or `relay-tls`; empty while unknown.
+        /// `lan`, `direct`, `relay-udp` or `relay-tcp`; empty while unknown. How the player is
+        /// connected is the worker's to say, never this app's guess from its candidate statistics
+        /// (SovEmu#393).
         public var path: String
+        /// Whose address this app's end is: `host`, `nat` (its router's) or `relay`.
+        public var clientEnd: String
+        /// Whose address the server's end is: `host`, `public` (its router's) or `relay`.
+        public var serverEnd: String
         /// The send-bandwidth estimate, kbit/s, video and audio together.
         public var estimateKbps: Int
         /// The video rate the stream starts at, kbit/s, once done.
@@ -296,14 +302,17 @@ public enum WireProtocol {
         public static let probing = "probing"
         public static let done = "done"
 
-        public init(state: String = "", elapsedMs: Int = 0, budgetMs: Int = 0, path: String = "", estimateKbps: Int = 0,
-                    startKbps: Int = 0, rttMs: Double? = nil, stoppedBy: String = "") {
+        public init(state: String = "", elapsedMs: Int = 0, budgetMs: Int = 0, path: String = "", clientEnd: String = "",
+                    serverEnd: String = "", estimateKbps: Int = 0, startKbps: Int = 0, rttMs: Double? = nil,
+                    stoppedBy: String = "") {
             (self.state, self.elapsedMs, self.budgetMs, self.path) = (state, elapsedMs, budgetMs, path)
+            (self.clientEnd, self.serverEnd) = (clientEnd, serverEnd)
             (self.estimateKbps, self.startKbps, self.rttMs, self.stoppedBy) = (estimateKbps, startKbps, rttMs, stoppedBy)
         }
 
         enum CodingKeys: String, CodingKey {
             case state, path
+            case clientEnd = "client_end", serverEnd = "server_end"
             case elapsedMs = "elapsed_ms", budgetMs = "budget_ms", estimateKbps = "estimate_kbps"
             case startKbps = "start_kbps", rttMs = "rtt_ms", stoppedBy = "stopped_by"
         }
@@ -315,6 +324,8 @@ public enum WireProtocol {
             elapsedMs = try c.decodeIfPresent(Int.self, forKey: .elapsedMs) ?? 0
             budgetMs = try c.decodeIfPresent(Int.self, forKey: .budgetMs) ?? 0
             path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+            clientEnd = try c.decodeIfPresent(String.self, forKey: .clientEnd) ?? ""
+            serverEnd = try c.decodeIfPresent(String.self, forKey: .serverEnd) ?? ""
             estimateKbps = try c.decodeIfPresent(Int.self, forKey: .estimateKbps) ?? 0
             startKbps = try c.decodeIfPresent(Int.self, forKey: .startKbps) ?? 0
             rttMs = try c.decodeIfPresent(Double.self, forKey: .rttMs)

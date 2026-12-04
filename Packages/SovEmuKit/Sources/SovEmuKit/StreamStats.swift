@@ -30,9 +30,6 @@ extension WireProtocol {
         /// The video decoder (`decoderImplementation`), for the overlay; the worker is told it in
         /// `facts`, not in `stats`.
         public var decoder: String?
-        /// How this client reaches the worker (`LinkLabels.clientPath`): `direct`, or through the
-        /// relay over `relay-udp`, `relay-tcp` or `relay-tls`.
-        public var path: String?
         /// How long sound waits in the audio jitter buffer, the wait it is aiming for, and how
         /// long it then takes to leave the audio output (where WebRTC says). The overlay's only,
         /// as on SovEmu.Android: the worker is not sent them.
@@ -44,13 +41,12 @@ extension WireProtocol {
                     inputRttP50Ms: Int64? = nil, inputRttP95Ms: Int64? = nil, netRttMs: Double? = nil,
                     jitterMs: Double? = nil, decodeMs: Double? = nil,
                     width: Int? = nil, height: Int? = nil, fps: Double? = nil, kbps: Double? = nil,
-                    packetsLost: Int? = nil, framesDropped: Int? = nil, decoder: String? = nil, path: String? = nil) {
+                    packetsLost: Int? = nil, framesDropped: Int? = nil, decoder: String? = nil) {
             (self.estimateMs, self.inputToFrameMs) = (estimateMs, inputToFrameMs)
             (self.inputRttP50Ms, self.inputRttP95Ms) = (inputRttP50Ms, inputRttP95Ms)
             (self.netRttMs, self.jitterMs, self.decodeMs) = (netRttMs, jitterMs, decodeMs)
             (self.width, self.height, self.fps, self.kbps) = (width, height, fps, kbps)
             (self.packetsLost, self.framesDropped, self.decoder) = (packetsLost, framesDropped, decoder)
-            self.path = path
         }
     }
 
@@ -80,7 +76,6 @@ extension WireProtocol {
             ("kbps", number(stats.kbps)),
             ("packets_lost", integer(stats.packetsLost)),
             ("frames_dropped", integer(stats.framesDropped)),
-            ("path", jsonString(stats.path)),
         ]
         return controlMessage("stats", fields)
     }
@@ -205,10 +200,9 @@ public struct StatsSampler: Sendable {
                                 inputToFrameMs: Int64? = nil) -> WireProtocol.Stats {
         let prev = last
         last = now
-        let path = LinkLabels.clientPath(now.local)
-        // Before the first frame (the worker checking the connection): the round trip and the
-        // path already go to the worker, which judges the link by them.
-        guard now.hasVideo else { return WireProtocol.Stats(netRttMs: now.networkRttMs, path: path) }
+        // Before the first frame (the worker checking the connection): the round trip already goes
+        // to the worker, which judges the link by it.
+        guard now.hasVideo else { return WireProtocol.Stats(netRttMs: now.networkRttMs) }
         func perFrame(_ total: KeyPath<StatsReading, Double>, _ count: KeyPath<StatsReading, Double>) -> Double? {
             guard let prev else { return nil }
             let n = now[keyPath: count] - prev[keyPath: count]
@@ -237,8 +231,7 @@ public struct StatsSampler: Sendable {
             kbps: seconds.map { (now.bytesReceived - (prev?.bytesReceived ?? 0)) * 8 / 1000 / $0 },
             packetsLost: max(0, now.packetsLost),
             framesDropped: now.framesDropped,
-            decoder: now.decoder,
-            path: path)
+            decoder: now.decoder)
         sampleAudio(now)
         (stats.audioBufferMs, stats.audioTargetMs, stats.audioPlayoutMs) = (audioBufferMs, audioTargetMs, audioPlayoutMs)
         return stats
@@ -299,8 +292,7 @@ extension WireProtocol {
     /// Before the first frame only the Network rows: the rest would be dashes.
     public static func overlayRows(_ stats: Stats, reading: StatsReading, pipeline: Pipeline?,
                                    link: Link?) -> [(label: String, value: String)] {
-        let network = networkRows(local: reading.local, remote: reading.remote, link: link,
-                                  estimateKbps: pipeline?.video.estimateKbps ?? 0)
+        let network = networkRows(link: link, estimateKbps: pipeline?.video.estimateKbps ?? 0)
         guard reading.hasVideo else { return network }
         return stats.rows() + pipelineRows(pipeline, decoder: stats.decoder) + network
     }
