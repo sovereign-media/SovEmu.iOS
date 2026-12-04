@@ -107,11 +107,11 @@ struct SystemView: View {
     /// The system's name in the middle of the space before the chips, and the count beside the
     /// chips that change it; on a narrow screen the chips go under the name.
     private func header(shown: Int?, total: Int?, index: GameIndex?, jump: Bool = false) -> some View {
-        let title = Text(system.name).font(.system(size: 30, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        let title = Text(system.name).font(.sov(30, .bold)).foregroundStyle(.white).lineLimit(1)
         let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         let controls = HStack(spacing: 16) {
             if let total, let shown {
-                Text(shown == total ? "\(total) games" : "\(shown) of \(total)").font(.system(size: 14)).foregroundStyle(Sov.slate400)
+                Text(shown == total ? "\(total) games" : "\(shown) of \(total)").font(.sov(14)).foregroundStyle(Sov.slate400)
                     .fixedSize()
                 chips(filterCount: filterCount, jump: jump)
             }
@@ -123,7 +123,7 @@ struct SystemView: View {
             }
             if system.biosMissing {
                 Label("BIOS missing: games will not start", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Sov.amber200)
+                    .font(.sov(12, .semibold)).foregroundStyle(Sov.amber200)
                     .padding(.horizontal, 12).padding(.vertical, 4)
                     .background(Color(hex: 0xF59E0B).opacity(0.2), in: Capsule())
             }
@@ -184,7 +184,7 @@ private struct CoverCard: View {
                 ZStack {
                     if !loaded {
                         tile(system.accent)
-                        Text(game.title).font(.system(size: 14, weight: .bold)).foregroundStyle(.white.opacity(0.8))
+                        Text(game.title).font(.sov(14, .bold)).foregroundStyle(.white.opacity(0.8))
                             .lineLimit(4).multilineTextAlignment(.center).padding(12)
                     }
                     // Art of another shape than the system's boxes is shown whole, not cut.
@@ -199,24 +199,24 @@ private struct CoverCard: View {
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
                         Label("\(game.discs)", systemImage: partSymbol(game.partKind))
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                            .font(.sov(12, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).frame(height: 24)
                             .background(.black.opacity(0.7), in: Capsule()).padding(8)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(.white)
+                        Image(systemName: "checkmark.circle.fill").font(.sov(16)).foregroundStyle(.white)
                             .frame(width: 24, height: 24).background(.black.opacity(0.7), in: Circle()).padding(8)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay { if isOpen { RoundedRectangle(cornerRadius: 12).stroke(Sov.accent, lineWidth: 2) } }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(game.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                    Text(game.title).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     let players = maxPlayers(game.players)
                     let line = (game.year ?? game.tags.first ?? system.short) + (players.map { $0 >= 2 ? " · \($0) players" : "" } ?? "")
-                    releaseLine(game.release, line, first: true).font(.system(size: 12)).foregroundStyle(Sov.slate400).lineLimit(1)
+                    releaseLine(game.release, line, first: true).font(.sov(12)).foregroundStyle(Sov.slate400).lineLimit(1)
                 }
                 .padding(.horizontal, 2)
             }
@@ -248,15 +248,15 @@ struct GamePanel: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top, spacing: 12) {
-                            Text(game.title).font(.system(size: 24, weight: .black)).foregroundStyle(.white)
+                            Text(game.title).font(.sov(24, .black)).foregroundStyle(.white)
                             Spacer(minLength: 0)
                             if let esrb = game.esrb, let url = game.esrbBadgeUrl { EsrbBadge(rating: esrb, url: url, height: 56) }
                         }
                         if let release = game.release {
-                            Text(release).font(.system(size: 14, weight: .medium)).foregroundStyle(Sov.amber200)
+                            Text(release).font(.sov(14, .medium)).foregroundStyle(Sov.amber200)
                         }
                         if !game.tags.isEmpty {
-                            Text(game.tags.joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(Sov.slate500)
+                            Text(game.tags.joined(separator: " · ")).font(.sov(12)).foregroundStyle(Sov.slate500)
                         }
                         FlowLayout(spacing: 16, lineSpacing: 4) {
                             if let year = game.year { Fact(symbol: "calendar", text: year) }
@@ -298,9 +298,9 @@ struct GamePanel: View {
                         }
                         .buttonStyle(.sov(.outline, large: false))
                     }
-                    if let notice { Text(notice).font(.system(size: 14)).foregroundStyle(Sov.red300) }
+                    if let notice { Text(notice).font(.sov(14)).foregroundStyle(Sov.red300) }
                     if let description = game.description {
-                        Text(description).font(.system(size: 14)).foregroundStyle(Sov.slate300).lineSpacing(6)
+                        Text(description).font(.sov(14)).foregroundStyle(Sov.slate300).lineSpacing(6)
                     }
                     if !slots.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
@@ -317,7 +317,7 @@ struct GamePanel: View {
                         ? "Played \(game.playCount)× · last \(formatAgo(GameIndex.playedAt(game.lastPlayedAt), now: now))" : "Not played yet"
                     VStack(alignment: .leading, spacing: 12) {
                         Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
-                        Text("\(history) · \(game.path) · \(formatSize(game.size))").font(.system(size: 12)).foregroundStyle(Sov.slate500)
+                        Text("\(history) · \(game.path) · \(formatSize(game.size))").font(.sov(12)).foregroundStyle(Sov.slate500)
                     }
                     .padding(.top, 4)
                 }
@@ -331,7 +331,7 @@ struct GamePanel: View {
     private var art: some View {
         ZStack(alignment: .bottomLeading) {
             tile(system.accent)
-            Text(system.short).font(.system(size: 60, weight: .black)).foregroundStyle(.white.opacity(0.8))
+            Text(system.short).font(.sov(60, .black)).foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             RemoteImage(path: game.image ?? game.cover ?? game.thumb, contentMode: game.image != nil ? .fill : .fit)
             // Its video snap, after a moment, over the artwork (muted: the menus' music plays on).
@@ -349,7 +349,7 @@ struct GamePanel: View {
         .clipped()
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "xmark").font(.sov(14, .bold)).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(.black.opacity(0.5), in: Circle())
             }
             .padding(12)
@@ -372,8 +372,8 @@ private struct SaveThumb: View {
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.1), lineWidth: 1))
-                Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Sov.slate300)
-                Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.system(size: 11)).foregroundStyle(Sov.slate500)
+                Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.sov(12, .semibold)).foregroundStyle(Sov.slate300)
+                Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.sov(11)).foregroundStyle(Sov.slate500)
             }
             .frame(width: 112)
         }
@@ -423,21 +423,21 @@ private struct FilterSheet: View {
                                     if isOn { filters.genres.remove(entry.value) } else { filters.genres.insert(entry.value) }
                                 }) {
                                     Text(entry.value)
-                                    Text("\(entry.count)").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                                    Text("\(entry.count)").font(.sov(12)).foregroundStyle(.white.opacity(0.6))
                                 }
                             }
                         }
                     }
                     if !index.knowsPlayers && genres.isEmpty {
                         Text("Player and genre filters appear once game information has been fetched for these games.")
-                            .font(.system(size: 14)).foregroundStyle(Sov.slate500)
+                            .font(.sov(14)).foregroundStyle(Sov.slate500)
                     }
                     if on > 0 {
                         Button {
                             filters = GameFilters()
                             query = ""
                         } label: {
-                            Label("Clear search and filters", systemImage: "xmark").font(.system(size: 14)).foregroundStyle(Sov.slate400)
+                            Label("Clear search and filters", systemImage: "xmark").font(.sov(14)).foregroundStyle(Sov.slate400)
                         }
                     }
                 }
@@ -469,7 +469,7 @@ private struct JumpSheet: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 8)], spacing: 8) {
                 ForEach(stops, id: \.self) { stop in
                     Button { onPick(stop) } label: {
-                        Text(stop).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                        Text(stop).font(.sov(20, .bold)).foregroundStyle(.white)
                             .frame(width: 48, height: 48).background(Sov.accent.opacity(0.2), in: Circle())
                             .overlay(Circle().stroke(Sov.accent, lineWidth: 1))
                     }

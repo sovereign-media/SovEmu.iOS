@@ -64,12 +64,12 @@ struct TVGamePanel: View {
                         TVSovButton("Patch: \(game.patch ?? "Original")", symbol: "doc.badge.gearshape",
                                     variant: .outline, large: false) { onPatch(nextPatch(patches, after: game.patch)) }
                     }
-                    if let notice { Text(notice).font(.system(size: 14 * dp)).foregroundStyle(Sov.red300) }
+                    if let notice { Text(notice).font(.sov(14 * dp)).foregroundStyle(Sov.red300) }
                     if let description = game.description {
                         // A paragraph at a time, so each is a step for the remote.
                         ForEach(Array(paragraphs(description).enumerated()), id: \.offset) { _, paragraph in
                             TVReadable {
-                                Text(paragraph).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300).lineSpacing(6 * dp)
+                                Text(paragraph).font(.sov(14 * dp)).foregroundStyle(Sov.slate300).lineSpacing(6 * dp)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -112,13 +112,13 @@ struct TVGamePanel: View {
     private var facts: some View {
         HStack(alignment: .top, spacing: 16 * dp) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(game.title).font(.system(size: 24 * dp, weight: .black)).foregroundStyle(.white)
+                Text(game.title).font(.sov(24 * dp, .black)).foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                 if let release = game.release {
-                    Text(release).font(.system(size: 14 * dp, weight: .medium)).foregroundStyle(Sov.amber200).padding(.top, 4 * dp)
+                    Text(release).font(.sov(14 * dp, .medium)).foregroundStyle(Sov.amber200).padding(.top, 4 * dp)
                 }
                 if !game.tags.isEmpty {
-                    Text(game.tags.joined(separator: " · ")).font(.system(size: 12 * dp)).foregroundStyle(Sov.slate500)
+                    Text(game.tags.joined(separator: " · ")).font(.sov(12 * dp)).foregroundStyle(Sov.slate500)
                         .padding(.top, 4 * dp)
                 }
                 FlowLayout(spacing: 16 * dp, lineSpacing: 4 * dp) {
@@ -147,7 +147,7 @@ struct TVGamePanel: View {
             ? "Played \(game.playCount)× · last \(formatAgo(GameIndex.playedAt(game.lastPlayedAt), now: now))" : "Not played yet"
         return VStack(alignment: .leading, spacing: 12 * dp) {
             Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp)
-            Text("\(played) · \(game.path) · \(formatSize(game.size))").font(.system(size: 12 * dp)).foregroundStyle(Sov.slate500)
+            Text("\(played) · \(game.path) · \(formatSize(game.size))").font(.sov(12 * dp)).foregroundStyle(Sov.slate500)
         }
         .padding(.top, 4 * dp)
     }
@@ -185,7 +185,7 @@ private struct TVPanelArt: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Rectangle().fill(tile(system.accent))
-            Text(system.short).font(.system(size: 60 * dp, weight: .black)).foregroundStyle(.white.opacity(0.8))
+            Text(system.short).font(.sov(60 * dp, .black)).foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             // A vertical screenshot (an upright arcade game) would leave a strip of itself if it
             // filled the panel: it is shown whole, over a blur of itself (SovEmu.Web's GamePanel).
@@ -245,15 +245,15 @@ private struct TVSaveBody: View {
                 SaveShot(path: save.screenshotUrl, aspect: aspect)
                 if focused {
                     Color.black.opacity(0.35)
-                    Image(systemName: "play.fill").font(.system(size: 20 * dp)).foregroundStyle(.white)
+                    Image(systemName: "play.fill").font(.sov(20 * dp)).foregroundStyle(.white)
                 }
             }
             .aspectRatio(aspect, contentMode: .fit)
             .clipShape(shape)
             .overlay(shape.strokeBorder(.white.opacity(focused ? 0.8 : 0.1), lineWidth: (focused ? 3 : 1) * dp))
-            Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.system(size: 12 * dp, weight: .semibold))
+            Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.sov(12 * dp, .semibold))
                 .foregroundStyle(focused ? .white : Sov.slate300)
-            Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.system(size: 11 * dp))
+            Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.sov(11 * dp))
                 .foregroundStyle(Sov.slate500)
         }
         .frame(width: 112 * dp)
@@ -282,11 +282,11 @@ struct TVCollectionsDrawer: View {
             TVDrawerHeader(symbol: "folder.badge.person.crop", title: "Collections")
             ScrollView {
                 VStack(alignment: .leading, spacing: 20 * dp) {
-                    Text(game.title).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300)
+                    Text(game.title).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
                     if let choices {
                         if choices.isEmpty {
                             Text("No collections yet: name one below to start it with this game.")
-                                .font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+                                .font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
                         } else {
                             VStack(alignment: .leading, spacing: 8 * dp) {
                                 ForEach(Array(choices.enumerated()), id: \.element.id) { i, c in
@@ -299,7 +299,7 @@ struct TVCollectionsDrawer: View {
                             }
                         }
                     } else if error == nil {
-                        Text("Loading…").font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+                        Text("Loading…").font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
                     }
                     VStack(alignment: .leading, spacing: 8 * dp) {
                         TVEyebrow("New collection")
@@ -309,7 +309,7 @@ struct TVCollectionsDrawer: View {
                         TVSovButton("Create", symbol: "folder.badge.plus", variant: .outline, large: false, action: create)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    if let error { Text(error).font(.system(size: 14 * dp)).foregroundStyle(Sov.red300) }
+                    if let error { Text(error).font(.sov(14 * dp)).foregroundStyle(Sov.red300) }
                 }
                 .padding(20 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -24,7 +24,7 @@ struct SignInTVView: View {
                     TextField(TvSignIn.fieldLabel, text: $code)
                         .font(.system(.title3, design: .monospaced))
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    if let error { Text(error).foregroundStyle(.red).font(.callout) }
+                    if let error { Text(error).foregroundStyle(.red).font(.sov(.callout)) }
                 } header: {
                     Text(TvSignIn.intro)
                 }

@@ -45,11 +45,11 @@ struct TVGameMenu: View {
         VStack(alignment: .leading, spacing: dp(2)) {
             HStack(spacing: dp(8)) {
                 TVMenuBadge(short: system.short, colour: system.accent)
-                Text(title).font(.system(size: dp(16), weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(title).font(.sov(dp(16), .bold)).foregroundStyle(.white).lineLimit(1)
             }
             .padding(dp(8))
             if let note {
-                Text(note).font(.system(size: dp(14))).foregroundStyle(Sov.slate400).padding(dp(12))
+                Text(note).font(.sov(dp(14))).foregroundStyle(Sov.slate400).padding(dp(12))
             }
             switch style {
             case .main, .disc, .choice: menuRows
@@ -121,20 +121,20 @@ private struct TVMenuRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             if let icon = item.icon {
-                Image(systemName: icon).font(.system(size: dp(16)))
+                Image(systemName: icon).font(.sov(dp(16)))
                     .foregroundStyle(focused ? .white : Sov.slate400)
                     .frame(width: dp(18), height: dp(18))
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.system(size: dp(16))).foregroundStyle(.white).lineLimit(1)
+                Text(item.title).font(.sov(dp(16))).foregroundStyle(.white).lineLimit(1)
                 if let detail = item.detail {
-                    Text(detail).font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+                    Text(detail).font(.sov(dp(12))).foregroundStyle(Sov.slate400)
                 }
             }
             .padding(.vertical, item.detail == nil ? 0 : dp(6))
             Spacer(minLength: 0)
             if item.checked {
-                Image(systemName: "checkmark").font(.system(size: dp(16), weight: .semibold))
+                Image(systemName: "checkmark").font(.sov(dp(16), .semibold))
                     .foregroundStyle(focused ? .white : Sov.accent)
             }
         }
@@ -162,9 +162,9 @@ private struct TVSlotRow: View {
             .clipShape(RoundedRectangle(cornerRadius: dp(6)))
             .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.system(size: dp(16), weight: .semibold)).foregroundStyle(.white)
+                Text(item.title).font(.sov(dp(16), .semibold)).foregroundStyle(.white)
                 if let detail = item.detail {
-                    Text(detail).font(.system(size: dp(13))).foregroundStyle(Sov.slate400)
+                    Text(detail).font(.sov(dp(13))).foregroundStyle(Sov.slate400)
                 }
             }
             Spacer(minLength: 0)
@@ -187,7 +187,7 @@ private struct TVCheatRow: View {
         HStack(spacing: dp(6)) {
             HStack(spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.title).font(.system(size: dp(15), weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(item.title).font(.sov(dp(15), .semibold)).foregroundStyle(.white).lineLimit(1)
                     if let detail = item.detail {
                         Text(detail).font(.system(size: dp(12), design: .monospaced)).foregroundStyle(Sov.slate400).lineLimit(1)
                     }
@@ -198,7 +198,7 @@ private struct TVCheatRow: View {
             .padding(.horizontal, dp(12))
             .frame(height: dp(56))
             .background(focused && !deleteFocused ? Sov.accent.opacity(0.45) : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
-            Image(systemName: "xmark").font(.system(size: dp(16)))
+            Image(systemName: "xmark").font(.sov(dp(16)))
                 .foregroundStyle(deleteFocused ? .white : Sov.slate400)
                 .frame(width: dp(44), height: dp(44))
                 .background(deleteFocused ? Color(hex: 0xEF4444).opacity(0.33) : .white.opacity(0.06), in: Circle())
@@ -228,7 +228,7 @@ struct TVMenuBadge: View {
 
     var body: some View {
         Text(short)
-            .font(.system(size: dp(large ? 14 : 12), weight: .black))
+            .font(.sov(dp(large ? 14 : 12), .black))
             .foregroundStyle(.white)
             .padding(.horizontal, dp(large ? 10 : 8)).padding(.vertical, dp(large ? 4 : 2))
             .background(colour, in: RoundedRectangle(cornerRadius: dp(large ? 8 : 6)))
@@ -240,7 +240,7 @@ struct TVMenuEyebrow: View {
     let text: String
 
     var body: some View {
-        Text(text.uppercased()).font(.system(size: dp(12), weight: .semibold)).kerning(dp(1.2)).foregroundStyle(Sov.slate500)
+        Text(text.uppercased()).font(.sov(dp(12), .semibold)).kerning(dp(1.2)).foregroundStyle(Sov.slate500)
     }
 }
 
@@ -265,8 +265,8 @@ struct TVButtonLabel: View {
         case .glass: .white.opacity(focused ? 0.25 : 0.15)
         }
         HStack(spacing: dp(8)) {
-            if let symbol { Image(systemName: symbol).font(.system(size: dp(15), weight: .semibold)) }
-            Text(title).font(.system(size: dp(large ? 16 : 14), weight: .semibold)).lineLimit(1)
+            if let symbol { Image(systemName: symbol).font(.sov(dp(15), .semibold)) }
+            Text(title).font(.sov(dp(large ? 16 : 14), .semibold)).lineLimit(1)
         }
         .foregroundStyle(fg)
         .padding(.horizontal, dp(large ? 20 : 12))
@@ -307,8 +307,8 @@ struct TVMenuButtonStyle: ButtonStyle {
             case .glass: .white.opacity(focused ? 0.25 : 0.15)
             }
             HStack(spacing: dp(8)) {
-                if let symbol { Image(systemName: symbol).font(.system(size: dp(15), weight: .semibold)) }
-                configuration.label.font(.system(size: dp(16), weight: .semibold)).lineLimit(1)
+                if let symbol { Image(systemName: symbol).font(.sov(dp(15), .semibold)) }
+                configuration.label.font(.sov(dp(16), .semibold)).lineLimit(1)
             }
             .foregroundStyle(fg)
             .padding(.horizontal, dp(20))

@@ -46,7 +46,7 @@ struct LaunchBrand: View {
             Image("SovEmuMark").resizable().scaledToFit().frame(height: size * 1.5 * launchDp).foregroundStyle(Sov.accent)
             Text("Sov").foregroundStyle(.white) + Text("Emu").foregroundStyle(Sov.accent)
         }
-        .font(.system(size: size * launchDp, weight: .black))
+        .font(.sov(size * launchDp, .black))
     }
 }
 
@@ -58,8 +58,8 @@ struct LaunchErrorLine: View {
 
     var body: some View {
         HStack(spacing: 8 * launchDp) {
-            Image(systemName: "exclamationmark.circle").font(.system(size: 16 * launchDp))
-            Text(message).font(.system(size: 14 * launchDp))
+            Image(systemName: "exclamationmark.circle").font(.sov(16 * launchDp))
+            Text(message).font(.sov(14 * launchDp))
             Spacer(minLength: 0)
         }
         .foregroundStyle(Sov.red300)
@@ -97,7 +97,7 @@ private struct LaunchButtonBody: View {
         case .ghost: (focused ? .white.opacity(0.1) : .clear, Sov.slate400)
         }
         configuration.label
-            .font(.system(size: 16 * launchDp, weight: .semibold))
+            .font(.sov(16 * launchDp, .semibold))
             .labelStyle(LaunchLabelStyle())
             .lineLimit(1)
             .foregroundStyle(fg)
@@ -120,7 +120,7 @@ private struct LaunchButtonBody: View {
 private struct LaunchLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 8 * launchDp) {
-            configuration.icon.font(.system(size: 18 * launchDp, weight: .regular))
+            configuration.icon.font(.sov(18 * launchDp, .regular))
             configuration.title
         }
     }
@@ -155,8 +155,8 @@ struct LaunchToggle: View {
 
         var body: some View {
             HStack(spacing: 6 * launchDp) {
-                if on { Image(systemName: "checkmark").font(.system(size: 14 * launchDp, weight: .semibold)) }
-                configuration.label.font(.system(size: 14 * launchDp)).padding(.horizontal, 4 * launchDp)
+                if on { Image(systemName: "checkmark").font(.sov(14 * launchDp, .semibold)) }
+                configuration.label.font(.sov(14 * launchDp)).padding(.horizontal, 4 * launchDp)
             }
             .foregroundStyle(on ? .white : Sov.slate200)
             .padding(.horizontal, 12 * launchDp)
@@ -229,7 +229,7 @@ struct LaunchField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * launchDp) {
-            Text(label).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate200)
+            Text(label).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate200)
             LaunchInput(placeholder: label, text: $text, secret: secret, content: content, keyboard: keyboard, focus: focus, tag: tag)
         }
     }
@@ -258,7 +258,7 @@ struct LaunchInput: View {
                     Text(secret ? String(repeating: "•", count: text.count) : text).foregroundStyle(.white)
                 }
             }
-            .font(.system(size: 16 * launchDp))
+            .font(.sov(16 * launchDp))
             .lineLimit(1)
             .truncationMode(.head)
         }

@@ -117,7 +117,7 @@ private struct Hero: View {
         let wide = size == .regular
         if games.isEmpty {
             VStack(spacing: 12) {
-                Image(systemName: "gamecontroller").font(.system(size: 44)).foregroundStyle(Sov.slate500)
+                Image(systemName: "gamecontroller").font(.sov(44)).foregroundStyle(Sov.slate500)
                 Text(empty
                      ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                      : "No artwork yet: fetch game information on the Library page to fill this space.")
@@ -166,17 +166,17 @@ private struct Slide: View {
             backdrop
             // Outlined, so every line reads over any picture.
             VStack(alignment: .leading, spacing: 0) {
-                OutlinedText(text: game.title, font: .system(size: wide ? 44 : 30, weight: .black), lineLimit: 2, reach: 2)
+                OutlinedText(text: game.title, font: .sov(wide ? 44 : 30, .black), lineLimit: 2, reach: 2)
                 if let system {
-                    OutlinedText(text: system.name, font: .system(size: 18, weight: .semibold), lineLimit: 1, reach: 1.5)
+                    OutlinedText(text: system.name, font: .sov(18, .semibold), lineLimit: 1, reach: 1.5)
                         .padding(.top, 4)
                 }
                 if !game.byline.isEmpty {
-                    OutlinedText(text: game.byline, colour: Sov.slate300, font: .system(size: 14), lineLimit: 1, reach: 1.5)
+                    OutlinedText(text: game.byline, colour: Sov.slate300, font: .sov(14), lineLimit: 1, reach: 1.5)
                         .padding(.top, 8)
                 }
                 if let description = game.description {
-                    OutlinedText(text: description, colour: Sov.slate300, font: .system(size: 14), lineLimit: wide ? 3 : 2,
+                    OutlinedText(text: description, colour: Sov.slate300, font: .sov(14), lineLimit: wide ? 3 : 2,
                                  lineSpacing: 7, reach: 1.5)
                         .padding(.top, 12)
                 }
@@ -293,7 +293,7 @@ struct GameCard: View {
                 } else {
                     if !covered {
                         tile(system?.accent ?? Sov.accent)
-                        Text(short).font(.system(size: 28, weight: .black)).foregroundStyle(.white.opacity(0.8))
+                        Text(short).font(.sov(28, .black)).foregroundStyle(.white.opacity(0.8))
                     }
                     RemoteImage(path: game.imageSmall ?? game.thumb, contentMode: wide ? .fill : .fit) { loaded in
                         if wide { covered = loaded }
@@ -303,11 +303,11 @@ struct GameCard: View {
             .aspectRatio(wide ? 16 / 9 : 3 / 4, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
-                Text(game.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                Text(game.title).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                 // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
                 let ago = wide ? game.lastPlayedAt.map { " · " + formatAgo(GameIndex.playedAt($0), now: Int64(Date().timeIntervalSince1970)) } ?? "" : ""
                 releaseLine(game.release, (system?.name ?? short) + ago, first: false)
-                    .font(.system(size: 12)).foregroundStyle(Sov.slate400).lineLimit(1)
+                    .font(.sov(12)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2)
         }
@@ -323,10 +323,10 @@ private struct SystemCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .bottomTrailing) {
                     tile(system.accent, mix: 0.35)
-                    Text(system.short).font(.system(size: 36, weight: .black)).foregroundStyle(.white)
+                    Text(system.short).font(.sov(36, .black)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if let badge = system.badge {
-                        Text(badge).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                        Text(badge).font(.sov(11, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 2)
                             .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
                             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -336,9 +336,9 @@ private struct SystemCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.1), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(system.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                    Text(system.name).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     Text("\(system.manufacturer) · \(String(system.year)) · \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")")
-                        .font(.system(size: 12)).foregroundStyle(Sov.slate400).lineLimit(1)
+                        .font(.sov(12)).foregroundStyle(Sov.slate400).lineLimit(1)
                 }
                 .padding(.horizontal, 2)
             }

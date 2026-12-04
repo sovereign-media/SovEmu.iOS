@@ -12,7 +12,7 @@ struct DisplayFiltersView: View {
     var body: some View {
         Form {
             if let error = settings.error {
-                Section { Text(error).foregroundStyle(.red).font(.callout) }
+                Section { Text(error).foregroundStyle(.red).font(.sov(.callout)) }
             }
             Section {
                 if let filters = settings.filters {

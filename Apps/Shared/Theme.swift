@@ -38,7 +38,7 @@ struct SystemBadge: View {
 
     var body: some View {
         Text(short)
-            .font(.system(size: large ? 14 : 12, weight: .black))
+            .font(.sov(large ? 14 : 12, .black))
             .foregroundStyle(.white)
             .padding(.horizontal, large ? 10 : 8).padding(.vertical, large ? 4 : 2)
             .background(colour, in: RoundedRectangle(cornerRadius: large ? 8 : 6))
@@ -53,7 +53,7 @@ struct SectionTitle: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).foregroundStyle(Sov.slate400)
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+            Text(title).font(.sov(18, .bold)).foregroundStyle(.white).lineLimit(1)
         }
     }
 }
@@ -65,7 +65,7 @@ struct Eyebrow: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 12, weight: .semibold)).kerning(1.2).foregroundStyle(Sov.slate500)
+        Text(text.uppercased()).font(.sov(12, .semibold)).kerning(1.2).foregroundStyle(Sov.slate500)
     }
 }
 
@@ -139,7 +139,7 @@ struct SovButtonStyle: ButtonStyle {
         case .glass: (.white.opacity(0.15), .white)
         }
         configuration.label
-            .font(.system(size: large ? 16 : 14, weight: .semibold))
+            .font(.sov(large ? 16 : 14, .semibold))
             .lineLimit(1)
             .foregroundStyle(fg)
             .padding(.horizontal, large ? 20 : 12)
@@ -166,8 +166,8 @@ struct ChipLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 13))
-            Text(title).font(.system(size: 14, weight: on ? .semibold : .regular)).lineLimit(1)
+            Image(systemName: symbol).font(.sov(13))
+            Text(title).font(.sov(14, on ? .semibold : .regular)).lineLimit(1)
         }
         .foregroundStyle(on ? .white : Sov.slate300)
         .padding(.horizontal, 14)
@@ -185,10 +185,10 @@ struct TogglePill<Label: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
+                if on { Image(systemName: "checkmark").font(.sov(12, .bold)) }
                 label()
             }
-            .font(.system(size: 14))
+            .font(.sov(14))
             .foregroundStyle(on ? .white : Sov.slate200)
             .padding(.horizontal, 12)
             .frame(height: 32)
@@ -206,8 +206,8 @@ struct Fact: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(Sov.slate500)
-            Text(text).font(.system(size: 14)).foregroundStyle(Sov.slate300)
+            Image(systemName: symbol).font(.sov(14)).foregroundStyle(Sov.slate500)
+            Text(text).font(.sov(14)).foregroundStyle(Sov.slate300)
         }
     }
 }

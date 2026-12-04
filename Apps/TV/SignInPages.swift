@@ -88,7 +88,7 @@ struct SignInFormPage: View {
                 VStack(alignment: .leading, spacing: 4 * launchDp) {
                     LaunchBrand(size: 30)
                     Text(addUser ? LaunchText.addAUser : "Sign in to play.")
-                        .font(.system(size: 14 * launchDp)).foregroundStyle(launchMuted)
+                        .font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
                 }
                 LaunchField("Server address", text: $server, content: .URL, keyboard: .URL, focus: $focus, tag: .server)
                     .onChange(of: server) { _, typed in
@@ -112,7 +112,7 @@ struct SignInFormPage: View {
                         .onChange(of: password) { error = nil }
                 }
                 if let notice, error == nil {
-                    Text(notice).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate300)
+                    Text(notice).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate300)
                 }
                 if let error { LaunchErrorLine(error) }
                 Button { Task { await submit() } } label: {
@@ -233,10 +233,10 @@ struct PairingPage: View {
     var body: some View {
         LaunchBackdrop {
             LaunchCard(width: 640, spacing: 20) {
-                Text(PairingText.title).font(.system(size: 24 * launchDp, weight: .semibold)).foregroundStyle(.white)
+                Text(PairingText.title).font(.sov(24 * launchDp, .semibold)).foregroundStyle(.white)
                 switch phase {
                 case .asking:
-                    Text(PairingText.asking).font(.system(size: 16 * launchDp)).foregroundStyle(launchMuted)
+                    Text(PairingText.asking).font(.sov(16 * launchDp)).foregroundStyle(launchMuted)
                 case let .showing(code, deadline, trouble):
                     showing(code, deadline: deadline, trouble: trouble)
                 case let .failed(message):
@@ -266,16 +266,16 @@ struct PairingPage: View {
     private func showing(_ code: DeviceCode, deadline: TimeInterval, trouble: Bool) -> some View {
         HStack(alignment: .center, spacing: 28 * launchDp) {
             VStack(alignment: .leading, spacing: 8 * launchDp) {
-                Text(PairingText.goTo).font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate300)
-                Text(code.shownURI).font(.system(size: 20 * launchDp, weight: .semibold)).foregroundStyle(.white)
-                Text(PairingText.enter).font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate300).padding(.top, 8 * launchDp)
+                Text(PairingText.goTo).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate300)
+                Text(code.shownURI).font(.sov(20 * launchDp, .semibold)).foregroundStyle(.white)
+                Text(PairingText.enter).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate300).padding(.top, 8 * launchDp)
                 Text(code.grouped).font(.system(size: 40 * launchDp, weight: .bold, design: .monospaced)).foregroundStyle(.white)
                     .fixedSize()
                     .accessibilityLabel(code.grouped.map(String.init).joined(separator: " "))
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let left = deadline - ProcessInfo.processInfo.systemUptime
                     Text("\(trouble ? PairingText.trouble : PairingText.waiting) · \(PairingText.expiresIn(left))")
-                        .font(.system(size: 14 * launchDp)).foregroundStyle(trouble ? Sov.amber200 : launchMuted)
+                        .font(.sov(14 * launchDp)).foregroundStyle(trouble ? Sov.amber200 : launchMuted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

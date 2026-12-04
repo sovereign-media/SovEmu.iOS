@@ -26,7 +26,7 @@ struct PairingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(PairingText.title).font(.title2.weight(.semibold))
+            Text(PairingText.title).font(.sov(.title2, .semibold))
             switch phase {
             case .asking:
                 Text(PairingText.asking).foregroundStyle(.secondary)
@@ -48,10 +48,10 @@ struct PairingView: View {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let left = deadline - ProcessInfo.processInfo.systemUptime
                     Text("\(trouble ? PairingText.trouble : PairingText.waiting) · \(PairingText.expiresIn(left))")
-                        .font(.footnote).foregroundStyle(trouble ? .orange : .secondary)
+                        .font(.sov(.footnote)).foregroundStyle(trouble ? .orange : .secondary)
                 }
             case let .failed(message):
-                Text(message).foregroundStyle(.red).font(.callout)
+                Text(message).foregroundStyle(.red).font(.sov(.callout))
                 Button(PairingText.newCode) { attempt += 1 }
                     .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
             }
@@ -106,7 +106,7 @@ private struct CodeWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(PairingText.goTo).foregroundStyle(.secondary)
-            Text(code.shownURI).font(.headline).selectable().fixedSize()
+            Text(code.shownURI).font(.sov(.headline)).selectable().fixedSize()
             Text(PairingText.enter).foregroundStyle(.secondary).padding(.top, 6)
             Text(code.grouped).font(.system(size: 34, weight: .bold, design: .monospaced)).fixedSize()
                 .accessibilityLabel(code.grouped.map(String.init).joined(separator: " "))

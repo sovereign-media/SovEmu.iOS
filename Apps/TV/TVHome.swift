@@ -207,11 +207,11 @@ private struct TVHero: View {
             ZStack {
                 RadialGradient(colors: [Color(hex: 0x1E2A4A), Sov.surface], center: .center, startRadius: 0, endRadius: 700)
                 VStack(spacing: 12 * dp) {
-                    Image(systemName: "gamecontroller").font(.system(size: 40 * dp)).foregroundStyle(Sov.slate500)
+                    Image(systemName: "gamecontroller").font(.sov(40 * dp)).foregroundStyle(Sov.slate500)
                     Text(empty
                          ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                          : "No artwork yet: fetch game information on the Library page to fill this space.")
-                        .font(.system(size: 16 * dp)).foregroundStyle(Sov.slate400).multilineTextAlignment(.center)
+                        .font(.sov(16 * dp)).foregroundStyle(Sov.slate400).multilineTextAlignment(.center)
                 }
                 .padding(32 * dp)
             }
@@ -234,17 +234,17 @@ private struct TVHero: View {
     /// every line outlined so it reads over any picture.
     private func copy(_ game: Game, _ system: SystemSummary?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            OutlinedText(text: game.title, font: .system(size: 44 * dp, weight: .black), lineLimit: 1, reach: 2 * dp)
+            OutlinedText(text: game.title, font: .sov(44 * dp, .black), lineLimit: 1, reach: 2 * dp)
             if let system {
-                OutlinedText(text: system.name, font: .system(size: 20 * dp, weight: .semibold), lineLimit: 1, reach: 1.5 * dp)
+                OutlinedText(text: system.name, font: .sov(20 * dp, .semibold), lineLimit: 1, reach: 1.5 * dp)
                     .padding(.top, 4 * dp)
             }
             if !game.byline.isEmpty {
-                OutlinedText(text: game.byline, colour: Sov.slate300, font: .system(size: 16 * dp), lineLimit: 1, reach: 1.5 * dp)
+                OutlinedText(text: game.byline, colour: Sov.slate300, font: .sov(16 * dp), lineLimit: 1, reach: 1.5 * dp)
                     .padding(.top, 8 * dp)
             }
             if let description = game.description {
-                OutlinedText(text: description, colour: Sov.slate200, font: .system(size: 18 * dp), lineLimit: 4,
+                OutlinedText(text: description, colour: Sov.slate200, font: .sov(18 * dp), lineLimit: 4,
                              lineSpacing: 9 * dp, reach: 1.5 * dp)
                     .padding(.top, 12 * dp)
             }
@@ -256,7 +256,7 @@ private struct TVHero: View {
     /// The hint over the ticker, bottom right: the band's one control and what it does.
     private func ticker(_ current: Int) -> some View {
         VStack(alignment: .trailing, spacing: 4 * dp) {
-            OutlinedText(text: "Press OK for details", font: .system(size: 18 * dp, weight: .medium), reach: 1.5 * dp)
+            OutlinedText(text: "Press OK for details", font: .sov(18 * dp, .medium), reach: 1.5 * dp)
                 // Faded rather than removed, so the ticker does not move as the focus arrives.
                 .opacity(focused ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: focused)
@@ -364,9 +364,9 @@ struct TVHomeRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 4 * dp) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).font(.system(size: 18 * dp)).foregroundStyle(Sov.slate400)
+                    Image(systemName: symbol).font(.sov(18 * dp)).foregroundStyle(Sov.slate400)
                 }
-                Text(title).font(.system(size: 18 * dp, weight: .bold)).foregroundStyle(.white)
+                Text(title).font(.sov(18 * dp, .bold)).foregroundStyle(.white)
             }
             .padding(.horizontal, 32 * dp)
             ScrollView(.horizontal) {
@@ -404,11 +404,11 @@ struct TVGameCard: View {
                 .buttonStyle(TVFocusCardStyle())
                 .focused(focus, equals: key)
             VStack(alignment: .leading, spacing: 0) {
-                Text(game.title).font(.system(size: 14 * dp, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                Text(game.title).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                 // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
                 let ago = wide ? game.lastPlayedAt.map { " · " + formatAgo(GameIndex.playedAt($0), now: Int64(Date().timeIntervalSince1970)) } ?? "" : ""
                 releaseLine(game.release, (system?.name ?? short) + ago, first: false)
-                    .font(.system(size: 12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
+                    .font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
         }
@@ -427,7 +427,7 @@ struct TVGameCard: View {
                 let fill = wide || art?.aspect != nil
                 if !covered {
                     tile(system?.accent ?? Sov.accent)
-                    Text(short).font(.system(size: 28 * dp, weight: .black)).foregroundStyle(.white.opacity(0.8))
+                    Text(short).font(.sov(28 * dp, .black)).foregroundStyle(.white.opacity(0.8))
                 }
                 RemoteImage(path: art?.url, contentMode: fill ? .fill : .fit) { loaded in
                     if fill { covered = loaded }
@@ -447,7 +447,7 @@ private struct TVSystemCard: View {
             NavigationLink(value: Route.system(system, open: nil)) {
                 ZStack {
                     tile(system.accent, mix: 0.35)
-                    let short = Text(system.short).font(.system(size: 36 * dp, weight: .black)).foregroundStyle(.white)
+                    let short = Text(system.short).font(.sov(36 * dp, .black)).foregroundStyle(.white)
                     if let photo = system.photoUrl {
                         // The server's photo of the hardware on the right, the short name on the
                         // left, as on the web and Android TV.
@@ -462,7 +462,7 @@ private struct TVSystemCard: View {
                         short
                     }
                     if let badge = system.badge {
-                        Text(badge).font(.system(size: 11 * dp, weight: .semibold)).foregroundStyle(.white)
+                        Text(badge).font(.sov(11 * dp, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8 * dp).padding(.vertical, 2 * dp)
                             .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4 * dp))
                             .padding(.horizontal, 12 * dp).padding(.vertical, 8 * dp)
@@ -475,9 +475,9 @@ private struct TVSystemCard: View {
             .buttonStyle(TVFocusCardStyle(radius: 16 * dp))
             .focused(focus, equals: "system:\(system.id)")
             VStack(alignment: .leading, spacing: 0) {
-                Text(system.name).font(.system(size: 14 * dp, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                Text(system.name).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                 Text("\(system.manufacturer) · \(system.year) · \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")")
-                    .font(.system(size: 12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
+                    .font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
         }
@@ -537,7 +537,7 @@ struct TVButtonStyle: ButtonStyle {
             }
             label
                 .labelStyle(TVButtonLabelStyle())
-                .font(.system(size: (large ? 16 : 14) * dp, weight: .semibold))
+                .font(.sov((large ? 16 : 14) * dp, .semibold))
                 .foregroundStyle(fg)
                 .lineLimit(1)
                 .padding(.horizontal, (large ? 20 : 12) * dp)
@@ -554,7 +554,7 @@ struct TVButtonStyle: ButtonStyle {
 private struct TVButtonLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 8 * dp) {
-            configuration.icon.font(.system(size: 14 * dp))
+            configuration.icon.font(.sov(14 * dp))
             configuration.title
         }
     }

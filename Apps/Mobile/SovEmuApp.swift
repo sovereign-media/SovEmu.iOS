@@ -21,6 +21,8 @@ struct SovEmuApp: App {
                 .environment(settings)
                 .preferredColorScheme(.dark)
                 .tint(Sov.accent)
+                // Roboto for text that sets no font of its own, so none falls back to San Francisco.
+                .font(.sov(.body))
         }
     }
 }

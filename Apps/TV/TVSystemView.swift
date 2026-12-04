@@ -54,7 +54,7 @@ struct TVSystemView: View {
                     .padding(.horizontal, 32 * dp)
                     .ignoresSafeArea()
             case .failed(let message):
-                Text(message).font(.system(size: 14 * dp)).foregroundStyle(Sov.red300)
+                Text(message).font(.sov(14 * dp)).foregroundStyle(Sov.red300)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let index):
                 games(index)
@@ -157,7 +157,7 @@ struct TVSystemView: View {
 
     private func empty(_ index: GameIndex) -> some View {
         Text(index.games.isEmpty ? "No games for this system yet." : "No games match. Try fewer words, or clear the filters.")
-            .font(.system(size: 16 * dp)).foregroundStyle(Sov.slate400)
+            .font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
             .padding(.vertical, 80 * dp).padding(.horizontal, 32 * dp)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12 * dp))
             .overlay(RoundedRectangle(cornerRadius: 12 * dp).strokeBorder(.white.opacity(0.15), lineWidth: 1 * dp))
@@ -176,11 +176,11 @@ struct TVSystemView: View {
         let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         return HStack(alignment: .center, spacing: 16 * dp) {
             HStack(spacing: 12 * dp) {
-                Text(system.name).font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(system.name).font(.sov(30 * dp, .bold)).foregroundStyle(.white).lineLimit(1)
                 if system.biosMissing {
                     HStack(spacing: 6 * dp) {
-                        Image(systemName: "cpu").font(.system(size: 13 * dp))
-                        Text("BIOS missing: games will not start").font(.system(size: 12 * dp, weight: .semibold))
+                        Image(systemName: "cpu").font(.sov(13 * dp))
+                        Text("BIOS missing: games will not start").font(.sov(12 * dp, .semibold))
                     }
                     .foregroundStyle(Sov.amber200)
                     .padding(.horizontal, 12 * dp).padding(.vertical, 4 * dp)
@@ -192,7 +192,7 @@ struct TVSystemView: View {
             if let total, let shown {
                 HStack(spacing: 16 * dp) {
                     Text(shown == total ? "\(total) games" : "\(shown) of \(total)")
-                        .font(.system(size: 14 * dp)).foregroundStyle(Sov.slate400).fixedSize()
+                        .font(.sov(14 * dp)).foregroundStyle(Sov.slate400).fixedSize()
                     TVChipStrip {
                         TVChip(title: settings.sort.label, symbol: "arrow.up.arrow.down") { sortOpen = true }
                             .focused($focus, equals: .sort)
@@ -304,7 +304,7 @@ struct TVCoverCard: View {
                 ZStack {
                     if !loaded {
                         Rectangle().fill(tile(system.accent))
-                        Text(game.title).font(.system(size: 14 * dp, weight: .bold)).foregroundStyle(.white.opacity(0.8))
+                        Text(game.title).font(.sov(14 * dp, .bold)).foregroundStyle(.white.opacity(0.8))
                             .lineLimit(4).multilineTextAlignment(.center).padding(12 * dp)
                     }
                     // Art of another shape than the system's boxes is shown whole, not cut. The
@@ -320,8 +320,8 @@ struct TVCoverCard: View {
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
                         HStack(spacing: 4 * dp) {
-                            Image(systemName: partSymbol(game.partKind)).font(.system(size: 12 * dp))
-                            Text("\(game.discs)").font(.system(size: 12 * dp, weight: .semibold))
+                            Image(systemName: partSymbol(game.partKind)).font(.sov(12 * dp))
+                            Text("\(game.discs)").font(.sov(12 * dp, .semibold))
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8 * dp).frame(height: 24 * dp)
@@ -330,7 +330,7 @@ struct TVCoverCard: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle").font(.system(size: 15 * dp)).foregroundStyle(.white)
+                        Image(systemName: "checkmark.circle").font(.sov(15 * dp)).foregroundStyle(.white)
                             .frame(width: 24 * dp, height: 24 * dp).background(.black.opacity(0.7), in: Circle()).padding(8 * dp)
                     }
                 }
@@ -340,10 +340,10 @@ struct TVCoverCard: View {
             .buttonStyle(TVCoverStyle(isOpen: isOpen))
             .accessibilityLabel(game.title)
             VStack(alignment: .leading, spacing: 2 * dp) {
-                Text(game.title).font(.system(size: 14 * dp, weight: .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
+                Text(game.title).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                 let players = maxPlayers(game.players)
                 let line = (game.year ?? game.tags.first ?? system.short) + (players.map { $0 >= 2 ? " · \($0) players" : "" } ?? "")
-                releaseLine(game.release, line, first: true).font(.system(size: 12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
+                releaseLine(game.release, line, first: true).font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
         }
@@ -403,7 +403,7 @@ private struct TVJumpStrip: View {
                         ForEach(max(0, index - 3)..<index, id: \.self) { disc(stops[$0]) }
                     }
                     .frame(width: 152 * dp, alignment: .trailing)
-                    Text(stops[index]).font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white)
+                    Text(stops[index]).font(.sov(30 * dp, .bold)).foregroundStyle(.white)
                         .frame(width: 64 * dp, height: 64 * dp)
                         .background(Sov.accent.opacity(0.2), in: Circle())
                         .overlay(Circle().strokeBorder(Sov.accent, lineWidth: 2 * dp))
@@ -432,11 +432,11 @@ private struct TVJumpStrip: View {
     }
 
     private func disc(_ stop: String) -> some View {
-        Text(stop).font(.system(size: 18 * dp, weight: .bold)).foregroundStyle(.white).frame(width: 44 * dp, height: 44 * dp)
+        Text(stop).font(.sov(18 * dp, .bold)).foregroundStyle(.white).frame(width: 44 * dp, height: 44 * dp)
     }
 
     private func chevron(_ symbol: String, shown: Bool) -> some View {
-        ZStack { if shown { Image(systemName: symbol).font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.slate400) } }
+        ZStack { if shown { Image(systemName: symbol).font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate400) } }
             .frame(width: 32 * dp, height: 32 * dp)
     }
 }

@@ -30,7 +30,7 @@ struct ConnectView: View {
                 // SovEmu's mark (the SovEmuMark asset, a template image) in the accent, then the name.
                 HStack(spacing: 10) {
                     Image("SovEmuMark").resizable().scaledToFit().frame(height: 44).foregroundStyle(Sov.accent)
-                    Text("SovEmu").font(.system(size: 34, weight: .black))
+                    Text("SovEmu").font(.sov(34, .black))
                 }
                 Text("Connect to your SovEmu server.").foregroundStyle(.secondary)
                 TextField("Server address (http://192.168.1.20:8080)", text: $server)
@@ -44,7 +44,7 @@ struct ConnectView: View {
                     }
                 if let connected, let problem = connected.signInProblem {
                     // No form: this app cannot sign in here (yet).
-                    Text(problem).font(.callout)
+                    Text(problem).font(.sov(.callout))
                     Button(busy ? "Connecting…" : "Try again") { Task { await connect() } }
                         .buttonStyle(.bordered).disabled(busy).frame(maxWidth: .infinity)
                 } else if let connected, let api = model.api,
@@ -90,7 +90,7 @@ struct ConnectView: View {
                     Button(busy ? "Connecting…" : "Connect") { Task { await connect() } }
                         .buttonStyle(.borderedProminent).disabled(busy).frame(maxWidth: .infinity)
                 }
-                if let error { Text(error).foregroundStyle(.red).font(.callout) }
+                if let error { Text(error).foregroundStyle(.red).font(.sov(.callout)) }
             }
             .textFieldStyle(.roundedBorder)
             .padding(24)

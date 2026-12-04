@@ -23,7 +23,7 @@ private extension View {
 /// A gamepad in an accent circle: a device's mark.
 private struct DeviceMark: View {
     var body: some View {
-        Image(systemName: "gamecontroller").font(.system(size: dp(17))).foregroundStyle(Sov.accent)
+        Image(systemName: "gamecontroller").font(.sov(dp(17))).foregroundStyle(Sov.accent)
             .frame(width: dp(40), height: dp(40))
             .background(Sov.accent.opacity(0.2), in: Circle())
     }
@@ -44,16 +44,16 @@ struct TVControllerList: View {
         let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
-                Image(systemName: "gamecontroller").font(.system(size: dp(20))).foregroundStyle(Sov.accent)
-                Text("Controllers").font(.system(size: dp(22), weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(Sov.accent)
+                Text("Controllers").font(.sov(dp(22), .bold)).foregroundStyle(.white)
             }
             Text("Any paired controller appears here.")
-                .font(.system(size: dp(13))).foregroundStyle(muted).lineSpacing(dp(5))
+                .font(.sov(dp(13))).foregroundStyle(muted).lineSpacing(dp(5))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, dp(6)).padding(.bottom, dp(12))
             VStack(spacing: dp(10)) {
                 if devices.isEmpty {
-                    Text("No controller or keyboard connected.").font(.system(size: dp(14))).foregroundStyle(Sov.slate300)
+                    Text("No controller or keyboard connected.").font(.sov(dp(14))).foregroundStyle(Sov.slate300)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, dp(8))
                 }
                 ForEach(devices) { device in
@@ -74,10 +74,10 @@ struct TVControllerList: View {
             HStack(spacing: dp(12)) {
                 DeviceMark()
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(device.identity.name).font(.system(size: dp(16), weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(device.identity.name).font(.sov(dp(16), .semibold)).foregroundStyle(.white).lineLimit(1)
                     // Its kind. Android adds how it is connected ("Xbox · USB"); tvOS doesn't say.
                     Text(pad ? device.identity.family.displayName : "Keyboard")
-                        .font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+                        .font(.sov(dp(12))).foregroundStyle(Sov.slate400)
                 }
                 Spacer(minLength: 0)
                 if pad {
@@ -89,7 +89,7 @@ struct TVControllerList: View {
             }
             if menu.cannotIdentify.contains(key) {
                 Text(Identify.unsupported(device.identity.name, on: .current))
-                    .font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                    .font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(6)) {
@@ -121,18 +121,18 @@ private struct LatencyPanel: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             switch state {
             case .measuring:
-                Text(LatencyCheck.instruction).font(.system(size: dp(14))).foregroundStyle(.white)
+                Text(LatencyCheck.instruction).font(.sov(dp(14))).foregroundStyle(.white)
             case .noAnalog:
-                Text(LatencyCheck.noAnalog).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                Text(LatencyCheck.noAnalog).font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
             case .done(nil):
-                Text(LatencyCheck.tooFew).font(.system(size: dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                Text(LatencyCheck.tooFew).font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
             case .done(let result?):
-                Text(result.summary(.current)).font(.system(size: dp(14), weight: .semibold)).lineSpacing(dp(5))
+                Text(result.summary(.current)).font(.sov(dp(14), .semibold)).lineSpacing(dp(5))
                     .foregroundStyle(colour(result.verdict))
-                Text(result.detail).font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+                Text(result.detail).font(.sov(dp(12))).foregroundStyle(Sov.slate400)
             }
             if state != .noAnalog {
-                Text(LatencyCheck.help(.current)).font(.system(size: dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
+                Text(LatencyCheck.help(.current)).font(.sov(dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -156,8 +156,8 @@ private struct PlayerToggle: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            if on { Image(systemName: "checkmark").font(.system(size: dp(12), weight: .bold)) }
-            Text("\(number)").font(.system(size: dp(14), weight: .semibold))
+            if on { Image(systemName: "checkmark").font(.sov(dp(12), .bold)) }
+            Text("\(number)").font(.sov(dp(14), .semibold))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, dp(12))
@@ -195,7 +195,7 @@ struct TVDevicePage: View {
                 banner(rows: rows)
                 if menu.loading || menu.loadError != nil {
                     // Another system chosen: its mappings load in place.
-                    Text(menu.loadError ?? "Loading \(menu.systemChoice)…").font(.system(size: dp(16)))
+                    Text(menu.loadError ?? "Loading \(menu.systemChoice)…").font(.sov(dp(16)))
                         .foregroundStyle(menu.loadError != nil ? Sov.amber200 : Sov.slate300)
                         .padding(.vertical, dp(8))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -238,10 +238,10 @@ struct TVDevicePage: View {
         HStack(spacing: dp(12)) {
             DeviceMark()
             VStack(alignment: .leading, spacing: 0) {
-                Text(menu.openDevice?.identity.name ?? "").font(.system(size: dp(20), weight: .bold)).foregroundStyle(.white)
+                Text(menu.openDevice?.identity.name ?? "").font(.sov(dp(20), .bold)).foregroundStyle(.white)
                     .lineLimit(1)
                 if let device = menu.openDevice {
-                    Text("In force here: \(menu.inForce(device))").font(.system(size: dp(12))).foregroundStyle(Sov.slate400)
+                    Text("In force here: \(menu.inForce(device))").font(.sov(dp(12))).foregroundStyle(Sov.slate400)
                 }
             }
             Spacer(minLength: 0)
@@ -261,15 +261,15 @@ struct TVDevicePage: View {
     private func banner(rows: [(offset: Int, element: MenuItem)]) -> some View {
         let capture = menu.capture
         return HStack(spacing: dp(10)) {
-            Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.system(size: dp(16)))
+            Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.sov(dp(16)))
                 .foregroundStyle(capture == nil ? Sov.slate400 : .white)
             if let capture {
                 let back = capture.identity.isKeyboard ? "Esc" : capture.identity.family.label(.east)
-                Text("Press a button for ").font(.system(size: dp(15))).foregroundStyle(.white)
+                Text("Press a button for ").font(.sov(dp(15))).foregroundStyle(.white)
                 KeyCap(text: capture.label, accent: true)
-                Text("  ·  tap \(back) to cancel, hold it to bind \(back)").font(.system(size: dp(13))).foregroundStyle(Sov.slate300)
+                Text("  ·  tap \(back) to cancel, hold it to bind \(back)").font(.sov(dp(13))).foregroundStyle(Sov.slate300)
             } else {
-                Text(menu.note ?? "Pick a button, then press what should drive it.").font(.system(size: dp(14)))
+                Text(menu.note ?? "Pick a button, then press what should drive it.").font(.sov(dp(14)))
                     .foregroundStyle(Sov.slate300)
             }
             Spacer(minLength: 0)
@@ -308,8 +308,8 @@ private struct SystemField: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             TVMenuEyebrow(text: "System")
             HStack(spacing: dp(8)) {
-                Text(name).font(.system(size: dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down").font(.system(size: dp(13), weight: .semibold))
+                Text(name).font(.sov(dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.down").font(.sov(dp(13), .semibold))
                     .foregroundStyle(Sov.slate400)
             }
             .foregroundStyle(.white)
@@ -339,10 +339,10 @@ private struct SystemChoices: View {
                     ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
                         HStack(spacing: dp(12)) {
                             ZStack {
-                                if choice.id == chosen { Image(systemName: "checkmark").font(.system(size: dp(12), weight: .bold)) }
+                                if choice.id == chosen { Image(systemName: "checkmark").font(.sov(dp(12), .bold)) }
                             }
                             .frame(width: dp(14))
-                            Text(choice.label).font(.system(size: dp(14))).lineLimit(1)
+                            Text(choice.label).font(.sov(dp(14))).lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(Sov.slate200)
@@ -371,7 +371,7 @@ private struct KeyCap: View {
     var accent = false
 
     var body: some View {
-        Text(text).font(.system(size: dp(13), weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        Text(text).font(.sov(dp(13), .bold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, dp(8)).padding(.vertical, dp(3))
             .background(accent ? Sov.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6)))
             .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(accent ? 0.4 : 0.15), lineWidth: dp(1)))
@@ -387,13 +387,13 @@ private struct BindingRow: View {
 
     var body: some View {
         HStack(spacing: dp(8)) {
-            Text(item.title).font(.system(size: dp(15), weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+            Text(item.title).font(.sov(dp(15), .semibold)).foregroundStyle(.white).lineLimit(1)
             Spacer(minLength: 0)
             let keys = item.keys ?? []
             if capturing {
-                Text("Press an input…").font(.system(size: dp(13))).foregroundStyle(.white)
+                Text("Press an input…").font(.sov(dp(13))).foregroundStyle(.white)
             } else if keys.isEmpty {
-                Text("Not bound").font(.system(size: dp(13))).foregroundStyle(Sov.slate500)
+                Text("Not bound").font(.sov(dp(13))).foregroundStyle(Sov.slate500)
             } else {
                 ForEach(Array(keys.prefix(3).enumerated()), id: \.offset) { _, key in KeyCap(text: key) }
             }
@@ -430,7 +430,7 @@ private struct DiagramPanels: View {
         if let controller = diagrams.controller {
             panel(controller, diagrams.highlight.controllerKeys)
         } else {
-            Text("Keyboard: keys are listed by name.").font(.system(size: dp(13))).foregroundStyle(Sov.slate400)
+            Text("Keyboard: keys are listed by name.").font(.sov(dp(13))).foregroundStyle(Sov.slate400)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
         }
@@ -438,7 +438,7 @@ private struct DiagramPanels: View {
 
     private func panel(_ layout: PadLayout, _ lit: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(layout.name).font(.system(size: dp(12))).foregroundStyle(muted).padding(.leading, dp(4))
+            Text(layout.name).font(.sov(dp(12))).foregroundStyle(muted).padding(.leading, dp(4))
             TVPadDiagram(layout: layout, lit: lit)
         }
         .padding(dp(12))
@@ -543,7 +543,7 @@ struct TVPadDiagram: View {
                 guard !key.label.isEmpty else { continue }
                 let px = min(key.h * 0.62, key.w * 1.5 / Double(max(1, key.label.count))) * k
                 let colour = on ? Color.white : faceColour(layout.id, key.key) ?? .white
-                context.draw(Text(key.label).font(.system(size: max(4, px), weight: .bold)).foregroundStyle(colour),
+                context.draw(Text(key.label).font(.sov(max(4, px), .bold)).foregroundStyle(colour),
                              at: CGPoint(x: r.midX, y: r.midY))
             }
         }

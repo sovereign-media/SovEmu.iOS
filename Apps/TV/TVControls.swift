@@ -35,10 +35,10 @@ struct TVSovButton: View {
         Button(action: action) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).font(.system(size: 16 * dp, weight: .semibold))
+                    Image(systemName: symbol).font(.sov(16 * dp, .semibold))
                         .foregroundStyle(iconTint ?? foreground)
                 }
-                Text(title).font(.system(size: (large ? 16 : 14) * dp, weight: .semibold)).lineLimit(1)
+                Text(title).font(.sov((large ? 16 : 14) * dp, .semibold)).lineLimit(1)
                     .foregroundStyle(foreground)
             }
         }
@@ -112,8 +112,8 @@ struct TVChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                Image(systemName: symbol).font(.system(size: 13 * dp))
-                Text(title).font(.system(size: 14 * dp, weight: on ? .semibold : .regular)).lineLimit(1)
+                Image(systemName: symbol).font(.sov(13 * dp))
+                Text(title).font(.sov(14 * dp, on ? .semibold : .regular)).lineLimit(1)
             }
         }
         .buttonStyle(TVChipStyle(on: on))
@@ -204,11 +204,11 @@ struct TVDropdown<Value: Hashable>: View {
 
     private func row(_ label: String, count: Int?, symbol: String?, colour: Color) -> some View {
         HStack(spacing: 12 * dp) {
-            ZStack { if let symbol { Image(systemName: symbol).font(.system(size: 12 * dp, weight: .bold)) } }
+            ZStack { if let symbol { Image(systemName: symbol).font(.sov(12 * dp, .bold)) } }
                 .frame(width: 14 * dp)
-            Text(label).font(.system(size: 14 * dp)).lineLimit(1)
+            Text(label).font(.sov(14 * dp)).lineLimit(1)
             Spacer(minLength: 0)
-            if let count { Text("\(count)").font(.system(size: 12 * dp)).foregroundStyle(Sov.slate500).padding(.leading, 8 * dp) }
+            if let count { Text("\(count)").font(.sov(12 * dp)).foregroundStyle(Sov.slate500).padding(.leading, 8 * dp) }
         }
         .foregroundStyle(colour)
         .padding(.horizontal, 12 * dp)
@@ -243,10 +243,10 @@ struct TVFieldBox: View {
             TVEyebrow(label)
             Button(action: action) {
                 HStack(spacing: 8 * dp) {
-                    Text(summary).font(.system(size: 14 * dp)).lineLimit(1)
+                    Text(summary).font(.sov(14 * dp)).lineLimit(1)
                         .foregroundStyle(summary == "Any" ? Sov.slate400 : .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down").font(.system(size: 13 * dp, weight: .semibold)).foregroundStyle(Sov.slate400)
+                    Image(systemName: "chevron.down").font(.sov(13 * dp, .semibold)).foregroundStyle(Sov.slate400)
                 }
             }
             .buttonStyle(TVBoxStyle())
@@ -285,7 +285,7 @@ struct TVTextBox: View {
     var body: some View {
         TextField(label, text: $text)
             .textFieldStyle(.plain)
-            .font(.system(size: 15 * dp))
+            .font(.sov(15 * dp))
             .foregroundStyle(Sov.slate100)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -305,10 +305,10 @@ struct TVToggleRow: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 4 * dp).fill(on ? Sov.accent : .clear)
                     RoundedRectangle(cornerRadius: 4 * dp).strokeBorder(on ? Sov.accent : Sov.slate500, lineWidth: 1.5 * dp)
-                    if on { Image(systemName: "checkmark").font(.system(size: 11 * dp, weight: .bold)).foregroundStyle(.white) }
+                    if on { Image(systemName: "checkmark").font(.sov(11 * dp, .bold)).foregroundStyle(.white) }
                 }
                 .frame(width: 18 * dp, height: 18 * dp)
-                Text(title).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate200).lineLimit(1)
+                Text(title).font(.sov(14 * dp)).foregroundStyle(Sov.slate200).lineLimit(1)
             }
         }
         .buttonStyle(TVBoxStyle())
@@ -324,7 +324,7 @@ struct TVEyebrow: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 12 * dp, weight: .semibold)).kerning(1.2 * dp).foregroundStyle(Sov.slate500)
+        Text(text.uppercased()).font(.sov(12 * dp, .semibold)).kerning(1.2 * dp).foregroundStyle(Sov.slate500)
     }
 }
 
@@ -335,8 +335,8 @@ struct TVFact: View {
 
     var body: some View {
         HStack(spacing: 6 * dp) {
-            Image(systemName: symbol).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
-            Text(text).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate300)
+            Image(systemName: symbol).font(.sov(14 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
+            Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
         }
     }
 }
@@ -347,7 +347,7 @@ struct TVFact: View {
 /// a TV, as Back does on Android's (its `PanelClose` cannot take the focus).
 struct TVPanelClose: View {
     var body: some View {
-        Image(systemName: "xmark").font(.system(size: 15 * dp, weight: .semibold)).foregroundStyle(.white)
+        Image(systemName: "xmark").font(.sov(15 * dp, .semibold)).foregroundStyle(.white)
             .frame(width: 36 * dp, height: 36 * dp)
             .background(.black.opacity(0.5), in: Circle())
             .padding(12 * dp)
@@ -396,15 +396,15 @@ struct TVDrawerHeader: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12 * dp) {
-                Image(systemName: symbol).font(.system(size: 18 * dp)).foregroundStyle(.white)
-                Text(title).font(.system(size: 18 * dp, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: symbol).font(.sov(18 * dp)).foregroundStyle(.white)
+                Text(title).font(.sov(18 * dp, .semibold)).foregroundStyle(.white)
                 if count > 0 {
-                    Text("\(count) on").font(.system(size: 12 * dp, weight: .semibold)).foregroundStyle(.white)
+                    Text("\(count) on").font(.sov(12 * dp, .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 10 * dp).padding(.vertical, 2 * dp)
                         .background(Sov.accent, in: Capsule())
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "xmark").font(.system(size: 16 * dp)).foregroundStyle(Sov.slate400)
+                Image(systemName: "xmark").font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
                     .frame(width: 36 * dp, height: 36 * dp)
             }
             .padding(.horizontal, 20 * dp).padding(.top, 20 * dp).padding(.bottom, 16 * dp)

@@ -95,7 +95,7 @@ struct TVAccountView: View {
     /// whichever tab is nearer.
     private var header: some View {
         HStack(spacing: 24 * dp) {
-            Text("Account").font(.system(size: 30 * dp, weight: .bold)).foregroundStyle(.white)
+            Text("Account").font(.sov(30 * dp, .bold)).foregroundStyle(.white)
             HStack(spacing: 2 * dp) {
                 ForEach(AccountTab.allCases, id: \.self) { item in
                     Button { tab = item } label: {
@@ -155,13 +155,13 @@ struct TVAccountView: View {
             // The picker's initials (the name's first two letters), so the disc reads the same on
             // *Who's watching?* and here.
             Text(session.current?.initials ?? name.map { String($0.prefix(2)).uppercased() } ?? "")
-                .font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
+                .font(.sov(64, .bold)).foregroundStyle(.white)
                 .frame(width: 180, height: 180)
                 .background(Sov.accent, in: Circle())
                 .padding(12)
                 .overlay(Circle().strokeBorder(Sov.accent, lineWidth: 6))
             Text(name ?? AccountFormat.loading)
-                .font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
+                .font(.sov(40, .bold)).foregroundStyle(.white)
                 .lineLimit(1).truncationMode(.tail)
                 .padding(.top, 30)
             if let role {
@@ -206,7 +206,7 @@ struct TVAccountView: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+        Text(title).font(.sov(24, .bold)).foregroundStyle(.white)
             .padding(.leading, 18)
             .frame(height: 48)
     }
@@ -218,8 +218,8 @@ struct TVAccountView: View {
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 18) {
-                Image(systemName: "gearshape").font(.system(size: 36))
-                Text("Settings").font(.system(size: 40, weight: .bold))
+                Image(systemName: "gearshape").font(.sov(36))
+                Text("Settings").font(.sov(40, .bold))
             }
             .foregroundStyle(.white)
             .frame(height: 60)
@@ -319,8 +319,8 @@ private struct AccountTabLabelStyle: LabelStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6 * dp) {
-            configuration.icon.font(.system(size: 14 * dp))
-            configuration.title.font(.system(size: 14 * dp, weight: selected ? .semibold : .regular))
+            configuration.icon.font(.sov(14 * dp))
+            configuration.title.font(.sov(14 * dp, selected ? .semibold : .regular))
         }
         .lineLimit(1)
         // Its own width: the header's row would otherwise squeeze the labels to an ellipsis.
@@ -334,7 +334,7 @@ private struct RolePill: View {
 
     var body: some View {
         Text(AccountFormat.role(role))
-            .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+            .font(.sov(20, .bold)).foregroundStyle(.white)
             .padding(.horizontal, 18)
             .frame(height: 36)
             .background(role == .admin ? Sov.accent.opacity(0.35) : Color.white.opacity(0.1), in: Capsule())
@@ -387,8 +387,8 @@ private struct AccountButtonLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(glyph)
-            Text(label).font(.system(size: 24, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+            Image(systemName: symbol).font(.sov(26)).foregroundStyle(glyph)
+            Text(label).font(.sov(24, .bold)).foregroundStyle(.white).lineLimit(1)
         }
         .frame(width: 360, height: 60)
     }
@@ -407,14 +407,14 @@ private struct FactRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Sov.slate400)
+            Image(systemName: symbol).font(.sov(26)).foregroundStyle(Sov.slate400)
                 .frame(width: 30)
                 .padding(.leading, 18)
-            Text(label).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+            Text(label).font(.sov(24, .bold)).foregroundStyle(.white)
                 .lineLimit(1).fixedSize()
                 .padding(.leading, 18)
             Spacer(minLength: 24)
-            Text(value).font(.system(size: 24)).foregroundStyle(Sov.slate200)
+            Text(value).font(.sov(24)).foregroundStyle(Sov.slate200)
                 .lineLimit(1).truncationMode(.tail)
                 .padding(.trailing, 24)
         }
@@ -435,10 +435,10 @@ private struct SettingRow<Control: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 18) {
-                Image(systemName: symbol).font(.system(size: 32)).frame(width: 40)
+                Image(systemName: symbol).font(.sov(32)).frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
-                    Text(hint).font(.system(size: 20)).foregroundStyle(Sov.slate400)
+                    Text(label).font(.sov(26, .bold)).foregroundStyle(.white)
+                    Text(hint).font(.sov(20)).foregroundStyle(Sov.slate400)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 24)
@@ -489,7 +489,7 @@ private struct SettingSwitch: View {
 /// A setting that opens a screen of its own.
 private struct Chevron: View {
     var body: some View {
-        Image(systemName: "chevron.right").font(.system(size: 24, weight: .semibold)).foregroundStyle(Sov.slate400)
+        Image(systemName: "chevron.right").font(.sov(24, .semibold)).foregroundStyle(Sov.slate400)
     }
 }
 
@@ -560,7 +560,7 @@ private struct DisplayFiltersMenu: View {
             ForEach(DisplayFilter.allCases, id: \.self) { filter in
                 MenuRow(label: filter.label) {
                     if filter == current {
-                        Image(systemName: "checkmark").font(.system(size: 16 * dp, weight: .semibold)).foregroundStyle(Sov.accent)
+                        Image(systemName: "checkmark").font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.accent)
                     }
                 } action: {
                     Task { await settings.set(filter, for: system.id, api: api) }
@@ -578,7 +578,7 @@ private struct DisplayFiltersMenu: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+        Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
             .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
     }
 }
