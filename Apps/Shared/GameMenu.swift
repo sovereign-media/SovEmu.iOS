@@ -756,9 +756,9 @@ struct GameMenuView: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary).padding(8)
+            Text(title).font(.sov(.subheadline)).foregroundStyle(.secondary).padding(8)
             if let heading {
-                Text(heading).font(.headline).foregroundStyle(.white).padding(.horizontal, 12).padding(.bottom, 4)
+                Text(heading).font(.sov(.headline)).foregroundStyle(.white).padding(.horizontal, 12).padding(.bottom, 4)
             }
             if let diagrams {
                 DiagramPair(diagrams: diagrams).frame(maxWidth: .infinity).padding(.bottom, 6)
@@ -786,7 +786,7 @@ struct GameMenuView: View {
 
     private func row(_ item: MenuItem, focused: Bool) -> some View {
         HStack(spacing: 12) {
-            if item.adjust != nil && focused { Image(systemName: "chevron.left").font(.caption) }
+            if item.adjust != nil && focused { Image(systemName: "chevron.left").font(.sov(.caption)) }
             if let image = item.image {
                 ZStack {
                     Color.black
@@ -798,20 +798,20 @@ struct GameMenuView: View {
             }
             if item.image != nil, let detail = item.detail {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.title3)
-                    Text(detail).font(.callout).foregroundStyle(.secondary)
+                    Text(item.title).font(.sov(.title3))
+                    Text(detail).font(.sov(.callout)).foregroundStyle(.secondary)
                 }
                 Spacer()
             } else {
-                Text(item.title).font(.title3)
+                Text(item.title).font(.sov(.title3))
                 Spacer()
-                if let detail = item.detail { Text(detail).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+                if let detail = item.detail { Text(detail).font(.sov(.body)).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
             }
-            if item.adjust != nil && focused { Image(systemName: "chevron.right").font(.caption) }
-            if item.checked { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Sov.accent) }
+            if item.adjust != nil && focused { Image(systemName: "chevron.right").font(.sov(.caption)) }
+            if item.checked { Image(systemName: "checkmark").font(.sov(.body, .semibold)).foregroundStyle(Sov.accent) }
             if let onDelete = item.onDelete {
                 Button(action: onDelete) {
-                    Image(systemName: "trash").font(.callout).foregroundStyle(Sov.slate400).frame(width: 36, height: 36)
+                    Image(systemName: "trash").font(.sov(.callout)).foregroundStyle(Sov.slate400).frame(width: 36, height: 36)
                         .background(.white.opacity(0.06), in: Circle())
                 }
                 .buttonStyle(.plain)

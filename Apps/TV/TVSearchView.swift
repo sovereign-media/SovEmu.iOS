@@ -27,14 +27,14 @@ struct TVSearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16 * launchDp) {
                 // The heading on the wordmark's line; the field under it.
-                Text("Search").font(.system(size: 30 * launchDp, weight: .bold)).foregroundStyle(.white)
+                Text("Search").font(.sov(30 * launchDp, .bold)).foregroundStyle(.white)
                     .onBrandLine(brandLine, leading: 32 * launchDp, fallback: 40 * launchDp)
                 LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default,
                             focus: $focus, tag: .search)
                     .frame(maxWidth: 640 * launchDp)
                     .onChange(of: query) { _, typed in if typed.count > 100 { query = String(typed.prefix(100)) } }
                 Text(SearchView.summary(results) ?? " ")
-                    .font(.system(size: 14 * launchDp))
+                    .font(.sov(14 * launchDp))
                     .foregroundStyle(SearchView.isFailure(results) ? Sov.red300 : Sov.slate400)
             }
             .padding(.horizontal, 32 * launchDp)

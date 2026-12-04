@@ -6,7 +6,7 @@
 #   SovEmuTV   Apple TV        the same, drawn after SovEmu.Android's TV app
 #
 # Apps/Shared is compiled into both: the stream, the controller, the library store, artwork,
-# music and the theme. Each app's own screens are in Apps/Mobile and Apps/TV.
+# music and the theme, with its font (Apps/Shared/Fonts: Roboto and its licence, resources). Each app's own screens are in Apps/Mobile and Apps/TV.
 name: SovEmu
 
 options:
@@ -80,6 +80,7 @@ targets:
         GCSupportsControllerUserInteraction: true
         GCSupportedGameControllers:
           - ProfileName: ExtendedGamepad
+        UIAppFonts: [Roboto-wdth-wght.ttf]
 
   SovEmuTV:
     type: application
@@ -138,3 +139,8 @@ targets:
           - ProfileName: ExtendedGamepad
           - ProfileName: MicroGamepad
         UIRequiredDeviceCapabilities: [arm64]
+        # Roboto, Google's variable font (SIL OFL 1.1, Roboto-OFL.txt beside it), so every text
+        # reads as on the Android apps (SovEmu.Android#186). Listed here rather than registered
+        # in code: the system registers it before the first view is drawn, and its named
+        # instances (Roboto-Bold, ...) come with it, which is how `Font.sov` picks a weight.
+        UIAppFonts: [Roboto-wdth-wght.ttf]

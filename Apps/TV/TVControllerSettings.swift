@@ -21,8 +21,10 @@ struct TVControllerSettings: View {
 
     var body: some View {
         // As in a game, the controllers and the remote are read through GameController only, so
-        // a controller's presses can be bound rather than move tvOS's focus.
-        GameControllers(owned: true, content: page.environment(\.colorScheme, .dark).tint(Sov.accent))
+        // a controller's presses can be bound rather than move tvOS's focus. Hosted apart, so it is
+        // given the app's font too.
+        GameControllers(owned: true, content: page.environment(\.colorScheme, .dark).tint(Sov.accent)
+            .font(.sov(.body)))
             .ignoresSafeArea()
     }
 

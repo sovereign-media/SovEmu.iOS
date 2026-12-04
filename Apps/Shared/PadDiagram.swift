@@ -35,7 +35,7 @@ struct PadDiagram: View {
                 if lit { context.stroke(p, with: .color(.white), lineWidth: max(1, scale * 0.6)) }
                 // Long labels ("Start", "Options") shrink to fit their key.
                 let fontSize = min(r.height * 0.62, r.width / Double(max(1, key.label.count)) * 1.5)
-                let text = Text(key.label).font(.system(size: max(5, fontSize), weight: .bold)).foregroundStyle(lit ? .white : Color(white: 0.92))
+                let text = Text(key.label).font(.sov(max(5, fontSize), .bold)).foregroundStyle(lit ? .white : Color(white: 0.92))
                 context.draw(text, at: CGPoint(x: r.midX, y: r.midY))
             }
         }
@@ -63,7 +63,7 @@ struct DiagramPair: View {
         if let controller = diagrams.controller {
             panel(controller, diagrams.highlight.controllerKeys)
         } else {
-            Text("Keyboard: keys are listed by name.").font(.footnote).foregroundStyle(.secondary).frame(width: 200)
+            Text("Keyboard: keys are listed by name.").font(.sov(.footnote)).foregroundStyle(.secondary).frame(width: 200)
         }
     }
 
@@ -72,7 +72,7 @@ struct DiagramPair: View {
             // Cropped, a flat pad is shorter than a gamepad: the width is fixed, the height follows.
             let bounds = layout.visibleBounds
             PadDiagram(layout: layout, highlighted: lit).frame(width: 200, height: min(125, 200 * bounds.h / bounds.w))
-            Text(layout.name).font(.caption).foregroundStyle(.secondary)
+            Text(layout.name).font(.sov(.caption)).foregroundStyle(.secondary)
         }
     }
 }

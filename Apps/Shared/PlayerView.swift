@@ -190,7 +190,7 @@ struct PlayerView: View {
         // The player is hosted apart, so it is given the environment it reads.
         GameControllers(owned: !addingCheat, content: player
             .environment(model).environment(settings).environment(\.api, model.api)
-            .environment(\.colorScheme, .dark).tint(Sov.accent))
+            .environment(\.colorScheme, .dark).tint(Sov.accent).font(.sov(.body)))
             .ignoresSafeArea()
             .onAppear { inputTrace("player: controllers \(Controller.describeControllers())") }
             .onDisappear(perform: leave)
@@ -216,7 +216,7 @@ struct PlayerView: View {
                 HStack {
                     Spacer()
                     Button { menuOpen = true } label: {
-                        Image(systemName: "line.3.horizontal").font(.title2).padding(12)
+                        Image(systemName: "line.3.horizontal").font(.sov(.title2)).padding(12)
                             .background(.black.opacity(0.4), in: Circle())
                     }
                     .foregroundStyle(.white)
@@ -224,7 +224,7 @@ struct PlayerView: View {
                 #endif
                 Spacer()
                 if let toast {
-                    Text(toast).font(.system(size: sized(17, tv: 16))).foregroundStyle(.white)
+                    Text(toast).font(.sov(sized(17, tv: 16))).foregroundStyle(.white)
                         .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
                         .background(.black.opacity(0.8), in: Capsule()).padding(.bottom, sized(24))
                 }
@@ -239,7 +239,7 @@ struct PlayerView: View {
                         if let symbol = Self.qualitySymbols[quality.icon] { Image(systemName: symbol) }
                         Text(quality.line).lineLimit(2)
                     }
-                    .font(platform(.body, tv: .system(size: 24))).foregroundStyle(.white)
+                    .font(platform(.sov(.body), tv: .sov(24))).foregroundStyle(.white)
                     .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
                     .frame(minHeight: sized(40))
                     .background(Color(red: 3 / 255, green: 7 / 255, blue: 18 / 255).opacity(0.75), in: RoundedRectangle(cornerRadius: sized(20)))
@@ -1093,7 +1093,7 @@ private struct Splash: View {
             // margin.
             Group {
                 if let network {
-                    Text(network).font(.system(size: sized(14), weight: .semibold)).foregroundStyle(Sov.slate100)
+                    Text(network).font(.sov(sized(14), .semibold)).foregroundStyle(Sov.slate100)
                         .padding(.horizontal, sized(16)).padding(.vertical, sized(6))
                         .background(.black.opacity(0.6), in: Capsule())
                         .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: sized(1)))
@@ -1106,14 +1106,14 @@ private struct Splash: View {
                         #else
                         SystemBadge(short: system.short, colour: system.accent)
                         #endif
-                        Text(game.title).font(.system(size: sized(32), weight: .black)).foregroundStyle(.white).lineLimit(1)
+                        Text(game.title).font(.sov(sized(32), .black)).foregroundStyle(.white).lineLimit(1)
                         if !status.isEmpty {
-                            Text(status).font(.system(size: sized(14))).monospacedDigit().foregroundStyle(Sov.slate300)
+                            Text(status).font(.sov(sized(14))).monospacedDigit().foregroundStyle(Sov.slate300)
                         }
                     }
                     Spacer(minLength: 0)
                     if failed {
-                        Image(systemName: "exclamationmark.circle").font(.system(size: sized(36, tv: 40))).foregroundStyle(Sov.red300)
+                        Image(systemName: "exclamationmark.circle").font(.sov(sized(36, tv: 40))).foregroundStyle(Sov.red300)
                     } else {
                         ProgressView().controlSize(.large).tint(.white.opacity(0.8))
                             .frame(width: sized(36, tv: 40), height: sized(36, tv: 40))
@@ -1167,13 +1167,13 @@ private struct Splash: View {
                     .animation(.easeOut(duration: 0.25), value: fraction)
                 #endif
             }
-            Text(screen.label).font(.system(size: sized(20), weight: .semibold))
+            Text(screen.label).font(.sov(sized(20), .semibold))
                 .foregroundStyle(failed ? Sov.red300 : Sov.slate100).multilineTextAlignment(.center)
             if !screen.detail.isEmpty {
-                Text(screen.detail).font(.system(size: sized(16))).monospacedDigit().foregroundStyle(Sov.slate300)
+                Text(screen.detail).font(.sov(sized(16))).monospacedDigit().foregroundStyle(Sov.slate300)
                     .multilineTextAlignment(.center)
             }
-            Text(loadingHint).font(.system(size: sized(13))).foregroundStyle(Sov.slate400)
+            Text(loadingHint).font(.sov(sized(13))).foregroundStyle(Sov.slate400)
         }
         .frame(maxWidth: sized(560, tv: 560))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1194,7 +1194,7 @@ private struct StatsOverlay: View {
                 column(Array(rows.dropFirst(half)))
             }
             LatencyGraph(history: history).frame(height: sized(64, tv: 48))
-            Text(statsWarning).font(.system(size: sized(10, tv: 9))).foregroundStyle(Sov.slate400)
+            Text(statsWarning).font(.sov(sized(10, tv: 9))).foregroundStyle(Sov.slate400)
         }
         .padding(.horizontal, sized(12, tv: 8)).padding(.vertical, sized(8, tv: 6))
         .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: sized(8)))

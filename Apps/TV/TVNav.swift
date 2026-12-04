@@ -194,17 +194,17 @@ private struct DockLabel: View {
             ZStack {
                 if let avatar {
                     // On the current pill (the accent) the disc is lighter, so it still shows.
-                    Text(avatar).font(.system(size: 10 * dp, weight: .bold)).foregroundStyle(.white)
+                    Text(avatar).font(.sov(10 * dp, .bold)).foregroundStyle(.white)
                         .frame(width: 28 * dp, height: 28 * dp)
                         .background(current ? Color.white.opacity(0.25) : Sov.accent, in: Circle())
                 } else if let symbol {
-                    Image(systemName: symbol).font(.system(size: 18 * dp, weight: .regular))
+                    Image(systemName: symbol).font(.sov(18 * dp, .regular))
                         .foregroundStyle(current || focused ? .white : Sov.slate400)
                 }
             }
             .frame(width: 44 * dp, height: 44 * dp)
             if open {
-                Text(label).font(.system(size: 14 * dp, weight: .medium)).lineLimit(1)
+                Text(label).font(.sov(14 * dp, .medium)).lineLimit(1)
                     .foregroundStyle(current || focused ? .white : Sov.slate400)
                     .padding(.trailing, 16 * dp)
                 Spacer(minLength: 0)
@@ -242,7 +242,7 @@ private struct Wordmark: View {
             // One word, with no gap between "Sov" and "Emu".
             Text("Sov").foregroundStyle(.white) + Text("Emu").foregroundStyle(Sov.accent)
         }
-        .font(.system(size: 18 * dp, weight: .black))
+        .font(.sov(18 * dp, .black))
         .allowsHitTesting(false)
     }
 }
@@ -258,7 +258,7 @@ struct DockMenuPane<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(heading.uppercased())
-                .font(.system(size: 12 * dp, weight: .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
+                .font(.sov(12 * dp, .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
                 .padding(.horizontal, 16 * dp).padding(.top, 8 * dp).padding(.bottom, 8 * dp)
             Rectangle().fill(Sov.edge).frame(height: 1 * dp)
             ScrollView { VStack(alignment: .leading, spacing: 0) { content() }.padding(.vertical, 4 * dp) }
@@ -287,13 +287,13 @@ struct MenuRow<Leading: View>: View {
             HStack(spacing: 12 * dp) {
                 leading().frame(width: 16 * dp)
                 VStack(alignment: .leading, spacing: 2 * dp) {
-                    Text(label).font(.system(size: 14 * dp)).lineLimit(1)
+                    Text(label).font(.sov(14 * dp)).lineLimit(1)
                     if let detail {
-                        Text(detail).font(.system(size: 11 * dp)).foregroundStyle(Sov.slate500).lineLimit(2)
+                        Text(detail).font(.sov(11 * dp)).foregroundStyle(Sov.slate500).lineLimit(2)
                     }
                 }
                 Spacer(minLength: 12 * dp)
-                if let trailing { Text(trailing).font(.system(size: 12 * dp)).foregroundStyle(Sov.slate500) }
+                if let trailing { Text(trailing).font(.sov(12 * dp)).foregroundStyle(Sov.slate500) }
             }
             .padding(.horizontal, 12 * dp)
             .frame(height: detail == nil ? 40 * dp : nil)
@@ -334,12 +334,12 @@ private struct SystemsMenu: View {
         let groups = groupByMaker(systems.filter { $0.gameCount > 0 })
         DockMenuPane(heading: "Systems") {
             if groups.isEmpty {
-                Text("No games yet.").font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+                Text("No games yet.").font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
                     .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
             }
             ForEach(groups, id: \.maker) { group in
                 Text(group.maker.uppercased())
-                    .font(.system(size: 11 * dp, weight: .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
+                    .font(.sov(11 * dp, .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
                     .padding(.leading, 16 * dp).padding(.top, 8 * dp).padding(.bottom, 4 * dp)
                 ForEach(group.systems) { s in
                     MenuRow(label: s.name, trailing: s.badge ?? String(s.gameCount),

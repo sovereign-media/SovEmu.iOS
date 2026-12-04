@@ -93,7 +93,7 @@ struct TVFilterDrawer: View {
                     }
                     if !index.knowsPlayers && !index.knowsRatings && lists.allSatisfy({ $0.1.isEmpty }) {
                         Text("Rating, player, genre and series filters appear once game information has been fetched for these games.")
-                            .font(.system(size: 14 * dp)).foregroundStyle(Sov.slate500)
+                            .font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
                     }
                 }
                 .padding(20 * dp)
@@ -108,8 +108,8 @@ struct TVFilterDrawer: View {
                     focus = .played
                 } label: {
                     HStack(spacing: 6 * dp) {
-                        Image(systemName: "xmark").font(.system(size: 14 * dp))
-                        Text("Clear search and filters").font(.system(size: 14 * dp))
+                        Image(systemName: "xmark").font(.sov(14 * dp))
+                        Text("Clear search and filters").font(.sov(14 * dp))
                     }
                     .foregroundStyle(Sov.slate400)
                 }

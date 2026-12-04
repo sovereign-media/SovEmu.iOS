@@ -19,12 +19,12 @@ struct ContinuePanel: View {
                 leftOff(short: short)
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(game.title).font(.system(size: 24, weight: .black)).foregroundStyle(.white)
+                        Text(game.title).font(.sov(24, .black)).foregroundStyle(.white)
                         // The system's full name under the title, not its short name in a chip.
                         Text(system?.name ?? game.system.uppercased())
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Sov.slate300).lineLimit(1)
+                            .font(.sov(16, .semibold)).foregroundStyle(Sov.slate300).lineLimit(1)
                         if let release = game.release {
-                            Text(release).font(.system(size: 14, weight: .medium)).foregroundStyle(Sov.amber200)
+                            Text(release).font(.sov(14, .medium)).foregroundStyle(Sov.amber200)
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
@@ -62,7 +62,7 @@ struct ContinuePanel: View {
                 RemoteImage(path: shot, contentMode: .fit, pixelated: true)
             } else {
                 tile(system?.accent ?? Sov.accent)
-                Text(short).font(.system(size: 60, weight: .black)).foregroundStyle(.white.opacity(0.8))
+                Text(short).font(.sov(60, .black)).foregroundStyle(.white.opacity(0.8))
                 RemoteImage(path: game.image ?? game.cover ?? game.thumb, contentMode: game.image != nil ? .fill : .fit)
             }
         }
@@ -70,7 +70,7 @@ struct ContinuePanel: View {
         .clipped()
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "xmark").font(.sov(14, .bold)).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(.black.opacity(0.5), in: Circle())
             }
             .padding(12)

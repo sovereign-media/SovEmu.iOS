@@ -14,7 +14,7 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let line = summary {
-                    Text(line).font(.system(size: 14)).foregroundStyle(isFailure ? Sov.red300 : Sov.slate400)
+                    Text(line).font(.sov(14)).foregroundStyle(isFailure ? Sov.red300 : Sov.slate400)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: onTV(160, tv: 250)), spacing: onTV(16, tv: 40))], spacing: 24) {
                     ForEach((results?.value ?? []).flatMap(\.games)) { GameCard(game: $0, wide: false) }
@@ -171,7 +171,7 @@ struct SystemsList: View {
                                             Circle().fill(s.accent).frame(width: 10, height: 10)
                                             Text(s.name)
                                             Spacer()
-                                            Text(s.badge ?? "\(s.gameCount)").font(.system(size: 13)).foregroundStyle(Sov.slate500)
+                                            Text(s.badge ?? "\(s.gameCount)").font(.sov(13)).foregroundStyle(Sov.slate500)
                                         }
                                     }
                                     .listRowBackground(Sov.panel)

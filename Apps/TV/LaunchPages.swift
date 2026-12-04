@@ -30,7 +30,7 @@ struct WhoIsWatchingPage: View {
         let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
         LaunchBackdrop {
             Text(LaunchText.whoIsWatching)
-                .font(.system(size: 32 * launchDp, weight: .bold)).foregroundStyle(.white)
+                .font(.sov(32 * launchDp, .bold)).foregroundStyle(.white)
                 .padding(.bottom, 24 * launchDp)
             ForEach(rows.indices, id: \.self) { row in
                 HStack(spacing: 24 * launchDp) {
@@ -44,7 +44,7 @@ struct WhoIsWatchingPage: View {
             HStack(spacing: 12 * launchDp) {
                 Button(action: onChangeServer) { Label(LaunchText.changeServer, systemImage: "server.rack") }
                     .buttonStyle(.launch(.ghost))
-                Text(server).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate500).lineLimit(1).truncationMode(.middle)
+                Text(server).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate500).lineLimit(1).truncationMode(.middle)
             }
             .frame(maxWidth: 480 * launchDp)
             .padding(.top, 8 * launchDp)
@@ -73,18 +73,18 @@ private struct AccountTile: View {
             ZStack {
                 if account == nil {
                     Circle().stroke(Sov.edge, lineWidth: 2 * launchDp)
-                    Image(systemName: "person.badge.plus").font(.system(size: size / 3 * launchDp)).foregroundStyle(Sov.slate300)
+                    Image(systemName: "person.badge.plus").font(.sov(size / 3 * launchDp)).foregroundStyle(Sov.slate300)
                 } else {
                     Circle().fill(LinearGradient(colors: [Sov.accent, Color(hex: 0x1E3A8A)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Text(account?.initials ?? "").font(.system(size: size / 3 * launchDp, weight: .bold)).foregroundStyle(.white)
+                    Text(account?.initials ?? "").font(.sov(size / 3 * launchDp, .bold)).foregroundStyle(.white)
                 }
             }
             .frame(width: size * launchDp, height: size * launchDp)
             Text(account?.label ?? LaunchText.addUser)
-                .font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
+                .font(.sov(16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
                 .padding(.top, 10 * launchDp)
             if let caption {
-                Text(caption).font(.system(size: 12 * launchDp)).foregroundStyle(Sov.slate500)
+                Text(caption).font(.sov(12 * launchDp)).foregroundStyle(Sov.slate500)
             }
             Spacer(minLength: 0)
         }
@@ -113,8 +113,8 @@ struct ChooseServerPage: View {
     var body: some View {
         ZStack {
             LaunchBackdrop {
-                Text(KnownServers.title).font(.system(size: 26 * launchDp, weight: .bold)).foregroundStyle(.white)
-                Text(KnownServers.hint(.current)).font(.system(size: 14 * launchDp)).foregroundStyle(launchMuted)
+                Text(KnownServers.title).font(.sov(26 * launchDp, .bold)).foregroundStyle(.white)
+                Text(KnownServers.hint(.current)).font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
                     .padding(.top, 4 * launchDp).padding(.bottom, 20 * launchDp)
                 VStack(spacing: 10 * launchDp) {
                     ForEach(Array(servers.enumerated()), id: \.element.key) { i, server in
@@ -134,7 +134,7 @@ struct ChooseServerPage: View {
                             .buttonStyle(.launch(.outline, fill: true))
                             .padding(.top, 6 * launchDp)
                     } else {
-                        Text(KnownServers.capLine(.current)).font(.system(size: 14 * launchDp)).foregroundStyle(Sov.slate500)
+                        Text(KnownServers.capLine(.current)).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate500)
                     }
                 }
                 .frame(width: 560 * launchDp)
@@ -152,10 +152,10 @@ struct ChooseServerPage: View {
 
     private func row(_ server: KnownServer) -> some View {
         HStack(spacing: 14 * launchDp) {
-            Image(systemName: "server.rack").font(.system(size: 22 * launchDp)).foregroundStyle(Sov.slate300)
+            Image(systemName: "server.rack").font(.sov(22 * launchDp)).foregroundStyle(Sov.slate300)
             VStack(alignment: .leading, spacing: 2 * launchDp) {
-                Text(server.address).font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
-                Text(server.countLine).font(.system(size: 13 * launchDp)).foregroundStyle(Sov.slate500)
+                Text(server.address).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
+                Text(server.countLine).font(.sov(13 * launchDp)).foregroundStyle(Sov.slate500)
             }
             Spacer(minLength: 0)
         }
@@ -177,8 +177,8 @@ private struct RemoveServerConfirm: View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16 * launchDp) {
-                Text(server.removeTitle).font(.system(size: 20 * launchDp, weight: .bold)).foregroundStyle(.white)
-                Text(server.removeMessage(.current)).font(.system(size: 15 * launchDp)).foregroundStyle(Sov.slate300)
+                Text(server.removeTitle).font(.sov(20 * launchDp, .bold)).foregroundStyle(.white)
+                Text(server.removeMessage(.current)).font(.sov(15 * launchDp)).foregroundStyle(Sov.slate300)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 12 * launchDp) {
                     Button(KnownServers.cancel, action: onCancel).buttonStyle(.launch(.outline)).focused($cancel)
@@ -232,8 +232,8 @@ struct CustomHeadersPage: View {
     var body: some View {
         LaunchBackdrop {
             VStack(alignment: .leading, spacing: 12 * launchDp) {
-                Text(CustomHeadersText.title).font(.system(size: 26 * launchDp, weight: .bold)).foregroundStyle(.white)
-                Text(CustomHeadersText.hint).font(.system(size: 14 * launchDp)).foregroundStyle(launchMuted)
+                Text(CustomHeadersText.title).font(.sov(26 * launchDp, .bold)).foregroundStyle(.white)
+                Text(CustomHeadersText.hint).font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let row = editing { form(row) } else { list }
             }
@@ -248,9 +248,9 @@ struct CustomHeadersPage: View {
         ForEach(Array(headers.enumerated()), id: \.offset) { i, header in
             Button { open(i) } label: {
                 HStack {
-                    Text(header.name).font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
+                    Text(header.name).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
                     Spacer()
-                    Text(CustomHeadersText.hidden).font(.system(size: 16 * launchDp)).foregroundStyle(Sov.slate500)
+                    Text(CustomHeadersText.hidden).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate500)
                 }
                 .padding(.horizontal, 16 * launchDp)
                 .frame(maxWidth: .infinity, minHeight: 60 * launchDp, maxHeight: 60 * launchDp)

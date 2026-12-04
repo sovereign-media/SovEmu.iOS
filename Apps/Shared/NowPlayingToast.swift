@@ -13,15 +13,15 @@ struct NowPlayingToast: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "music.note")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.sov(14, .semibold))
                 .foregroundStyle(Color(red: 0x41 / 255, green: 0x69 / 255, blue: 0xE1 / 255))
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.sov(15, .medium))
                     .foregroundStyle(.white)
                 if let artist = track.shownArtist {
                     Text(artist)
-                        .font(.system(size: 13))
+                        .font(.sov(13))
                         .foregroundStyle(Color(white: 0.65))
                 }
             }
