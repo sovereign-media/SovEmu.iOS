@@ -39,8 +39,8 @@ struct TVGameMenu: View {
         // 20 dp, as every question's panel: room for a row's halo, which reaches 15 dp out.
         .padding(dp(20))
         .frame(width: preview != nil ? dp(720) : style == .main ? dp(360) : dp(480), alignment: .leading)
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
-        .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(16), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
     }
 
     private var column: some View {
@@ -145,7 +145,7 @@ private struct TVMenuRow: View {
         }
         .padding(.horizontal, dp(12))
         .frame(minHeight: dp(44))
-        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
     }
@@ -165,8 +165,8 @@ private struct TVSlotRow: View {
                 if let image = item.image, !image.isEmpty { SaveShot(path: image, aspect: aspect) }
             }
             .frame(width: dp(56) * aspect, height: dp(56))
-            .clipShape(RoundedRectangle(cornerRadius: dp(6)))
-            .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(Sov.hairline, lineWidth: dp(1)))
+            .clipShape(RoundedRectangle(cornerRadius: dp(6), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).font(.sov(dp(16), .semibold)).foregroundStyle(.white)
                 if let detail = item.detail {
@@ -177,7 +177,7 @@ private struct TVSlotRow: View {
         }
         .padding(.horizontal, dp(10))
         .frame(height: dp(72))
-        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
     }
@@ -205,7 +205,7 @@ private struct TVCheatRow: View {
             }
             .padding(.horizontal, dp(12))
             .frame(height: dp(56))
-            .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+            .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
             .focusHalo(focused && !deleteFocused, corner: dp(10))
             Image(systemName: "xmark").font(.sov(dp(16)))
                 .foregroundStyle(deleteFocused ? Sov.red400 : Sov.slate400)
@@ -242,7 +242,7 @@ struct TVMenuBadge: View {
             .font(.sov(dp(large ? 14 : 12), .black))
             .foregroundStyle(.white)
             .padding(.horizontal, dp(large ? 10 : 8)).padding(.vertical, dp(large ? 4 : 2))
-            .background(colour, in: RoundedRectangle(cornerRadius: dp(large ? 8 : 6)))
+            .background(colour, in: RoundedRectangle(cornerRadius: dp(large ? 8 : 6), style: .circular))
     }
 }
 
@@ -284,9 +284,9 @@ struct TVButtonLabel: View {
         .padding(.horizontal, dp(large ? 20 : 12))
         .frame(maxWidth: wide ? .infinity : nil)
         .frame(height: dp(large ? 44 : 36))
-        .background(bg, in: RoundedRectangle(cornerRadius: dp(6)))
+        .background(bg, in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
         .overlay {
-            if variant == .outline { RoundedRectangle(cornerRadius: dp(6)).strokeBorder(Sov.edge, lineWidth: dp(1)) }
+            if variant == .outline { RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)) }
         }
         .focusHalo(focused, corner: dp(6))
         .padding(dp(3))
@@ -323,9 +323,9 @@ struct TVMenuButtonStyle: ButtonStyle {
             .foregroundStyle(fg)
             .padding(.horizontal, dp(20))
             .frame(height: dp(44))
-            .background(bg, in: RoundedRectangle(cornerRadius: dp(6)))
+            .background(bg, in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: dp(6)).strokeBorder(Sov.edge, lineWidth: dp(1)) }
+                if variant == .outline { RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)) }
             }
             .opacity(configuration.isPressed ? 0.8 : 1)
             .focusHalo(focused, corner: dp(6))

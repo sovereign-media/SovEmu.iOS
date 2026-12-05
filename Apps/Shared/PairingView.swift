@@ -125,7 +125,7 @@ struct QRCodeImage: View {
     var body: some View {
         if let image = Self.render(text) {
             Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
-                .padding(margin).background(.white, in: RoundedRectangle(cornerRadius: corner))
+                .padding(margin).background(.white, in: RoundedRectangle(cornerRadius: corner, style: .circular))
         }
     }
 

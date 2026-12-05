@@ -169,7 +169,7 @@ private struct TVReadable<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6 * dp).fill(focused ? Sov.focusFill : .clear).padding(-6 * dp))
+            .background(RoundedRectangle(cornerRadius: 6 * dp, style: .circular).fill(focused ? Sov.focusFill : .clear).padding(-6 * dp))
             .focusable()
             .focused($focused)
             .animation(.easeOut(duration: 0.15), value: focused)
@@ -203,7 +203,7 @@ private struct TVPanelArt: View {
                     RemoteImage(path: cover, contentMode: .fit)
                         .frame(width: proxy.size.height * 0.5 * (game.thumbAspect ?? defaultBoxAspect),
                                height: proxy.size.height * 0.5)
-                        .clipShape(RoundedRectangle(cornerRadius: 6 * dp))
+                        .clipShape(RoundedRectangle(cornerRadius: 6 * dp, style: .circular))
                         .padding(.leading, 20 * dp).padding(.bottom, 12 * dp)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
@@ -237,7 +237,7 @@ private struct TVSaveBody: View {
     @Environment(\.isFocused) private var focused
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6 * dp)
+        let shape = RoundedRectangle(cornerRadius: 6 * dp, style: .circular)
         VStack(alignment: .leading, spacing: 4 * dp) {
             // At the shape the player shows it, the raw frame stretched to it (SovEmu.Web's).
             let aspect = save.screenshotAspect ?? 4 / 3

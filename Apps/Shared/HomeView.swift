@@ -301,7 +301,7 @@ struct GameCard: View {
                 }
             }
             .aspectRatio(wide ? 16 / 9 : 3 / 4, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .circular))
             VStack(alignment: .leading, spacing: 2) {
                 Text(game.title).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                 // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
@@ -328,13 +328,13 @@ private struct SystemCard: View {
                     if let badge = system.badge {
                         Text(badge).font(.sov(11, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4))
+                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4, style: .circular))
                             .padding(.horizontal, 12).padding(.vertical, 8)
                     }
                 }
                 .frame(width: onTV(224, tv: 340), height: onTV(128, tv: 194))
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Sov.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .circular).stroke(Sov.hairline, lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(system.name).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     Text("\(system.manufacturer) · \(String(system.year)) · \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")")

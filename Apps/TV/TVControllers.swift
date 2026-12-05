@@ -12,8 +12,8 @@ private func dp(_ value: CGFloat) -> CGFloat { value * 1.5 }
 private extension View {
     func controllersPanel() -> some View {
         padding(dp(20))
-            .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
-            .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+            .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(16), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
     }
 }
 
@@ -104,8 +104,8 @@ struct TVControllerList: View {
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.hairline, lineWidth: dp(1)))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(12), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
     }
 }
 
@@ -270,8 +270,8 @@ struct TVDevicePage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, dp(14)).padding(.vertical, dp(10))
-        .background(capture == nil ? .white.opacity(0.04) : Sov.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: dp(10)))
-        .overlay { if capture != nil { RoundedRectangle(cornerRadius: dp(10)).strokeBorder(Sov.accent, lineWidth: dp(1)) } }
+        .background(capture == nil ? .white.opacity(0.04) : Sov.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
+        .overlay { if capture != nil { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(1)) } }
         .padding(.vertical, dp(12))
     }
 
@@ -311,8 +311,8 @@ private struct SystemField: View {
             .padding(.horizontal, dp(12))
             .frame(height: dp(40))
             // As `TVBoxStyle`: the focus fill and the halo with the focus, the hairline always.
-            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: dp(8)))
-            .overlay(RoundedRectangle(cornerRadius: dp(8)).strokeBorder(Sov.hairline, lineWidth: dp(1)))
+            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: dp(8), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(8), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
             .focusHalo(focused, corner: dp(8))
         }
         .frame(width: dp(280))
@@ -355,9 +355,9 @@ private struct SystemChoices: View {
         }
         .frame(width: dp(280), height: min(CGFloat(choices.count) * dp(40) + dp(16), dp(420)))
         // tvOS's scroll views don't clip: the lit row stays inside the box.
-        .clipShape(RoundedRectangle(cornerRadius: dp(12)))
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .clipShape(RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(12), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 }
@@ -370,8 +370,8 @@ private struct KeyCap: View {
     var body: some View {
         Text(text).font(.sov(dp(13), .bold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, dp(8)).padding(.vertical, dp(3))
-            .background(accent ? Sov.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6)))
-            .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(accent ? 0.4 : 0.15), lineWidth: dp(1)))
+            .background(accent ? Sov.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(.white.opacity(accent ? 0.4 : 0.15), lineWidth: dp(1)))
     }
 }
 
@@ -400,9 +400,9 @@ private struct BindingRow: View {
         .frame(height: dp(48))
         .background(
             capturing ? Sov.accent.opacity(0.35) : focused ? Sov.focusFill : .clear,
-            in: RoundedRectangle(cornerRadius: dp(10)))
+            in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .overlay {
-            if capturing { RoundedRectangle(cornerRadius: dp(10)).strokeBorder(Sov.accent, lineWidth: dp(2)) }
+            if capturing { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(2)) }
         }
         .focusHalo(focused && !capturing, corner: dp(10))
     }
@@ -428,7 +428,7 @@ private struct DiagramPanels: View {
         } else {
             Text("Keyboard: keys are listed by name.").font(.sov(dp(13))).foregroundStyle(Sov.slate400)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12)))
+                .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
         }
     }
 
@@ -439,7 +439,7 @@ private struct DiagramPanels: View {
         }
         .padding(dp(12))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12)))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
     }
 }
 
@@ -489,7 +489,7 @@ struct TVPadDiagram: View {
                 CGRect(x: dx + (x - box.x) * k, y: dy + (y - box.y) * k, width: w * k, height: h * k)
             }
             func rounded(_ r: CGRect, _ radius: Double) -> Path {
-                Path(roundedRect: r, cornerRadius: min(radius * k, min(r.width, r.height) / 2))
+                Path(roundedRect: r, cornerRadius: min(radius * k, min(r.width, r.height) / 2), style: .circular)
             }
             func vertical(_ top: Color, _ bottom: Color, _ r: CGRect) -> GraphicsContext.Shading {
                 .linearGradient(Gradient(colors: [top, bottom]), startPoint: CGPoint(x: r.midX, y: r.minY),
@@ -518,7 +518,7 @@ struct TVPadDiagram: View {
                 let column = rect(up.x, up.y, up.w, down.y + down.h - up.y)
                 let row = rect(left.x, left.y, right.x + right.w - left.x, left.h)
                 for r in [column, row] {
-                    context.fill(Path(roundedRect: r, cornerRadius: 1.5 * k), with: vertical(keyTop, keyBottom, column))
+                    context.fill(Path(roundedRect: r, cornerRadius: 1.5 * k, style: .circular), with: vertical(keyTop, keyBottom, column))
                 }
             }
 

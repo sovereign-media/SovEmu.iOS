@@ -72,7 +72,7 @@ struct SystemBadge: View {
             .font(.sov(large ? 14 : 12, .black))
             .foregroundStyle(.white)
             .padding(.horizontal, large ? 10 : 8).padding(.vertical, large ? 4 : 2)
-            .background(colour, in: RoundedRectangle(cornerRadius: large ? 8 : 6))
+            .background(colour, in: RoundedRectangle(cornerRadius: large ? 8 : 6, style: .circular))
     }
 }
 
@@ -175,9 +175,9 @@ struct SovButtonStyle: ButtonStyle {
             .foregroundStyle(fg)
             .padding(.horizontal, large ? 20 : 12)
             .frame(height: large ? 44 : 36)
-            .background(bg, in: RoundedRectangle(cornerRadius: 6))
+            .background(bg, in: RoundedRectangle(cornerRadius: 6, style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: 6).stroke(Sov.edge, lineWidth: 1) }
+                if variant == .outline { RoundedRectangle(cornerRadius: 6, style: .circular).stroke(Sov.edge, lineWidth: 1) }
             }
             .opacity(configuration.isPressed ? 0.7 : 1)
     }

@@ -87,9 +87,9 @@ private struct TVSovButtonBody<Label: View>: View {
         label
             .padding(.horizontal, (large ? 20 : 12) * dp)
             .frame(height: (large ? 44 : 36) * dp)
-            .background(fill, in: RoundedRectangle(cornerRadius: 6 * dp))
+            .background(fill, in: RoundedRectangle(cornerRadius: 6 * dp, style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: 6 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp) }
+                if variant == .outline { RoundedRectangle(cornerRadius: 6 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp) }
             }
             .opacity(enabled ? (pressed ? 0.8 : 1) : 0.4)
             .focusHalo(focused, corner: 6 * dp)
@@ -208,8 +208,8 @@ struct TVDropdown<Value: Hashable>: View {
         // A fixed height: as an overlay it would be offered only the size of the field it opens from.
         .frame(height: min(CGFloat(options.count + (onClear == nil ? 0 : 1)) * 40 * dp + 16 * dp, 420 * dp))
         .fixedSize()
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 12 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 12 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp))
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         .focusSection()
         .onExitCommand(perform: onClose)
@@ -287,8 +287,8 @@ private struct TVBox<Label: View>: View {
         label
             .padding(.horizontal, 12 * dp)
             .frame(maxWidth: .infinity, minHeight: 40 * dp, alignment: .leading)
-            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8 * dp))
-            .overlay(RoundedRectangle(cornerRadius: 8 * dp).strokeBorder(Sov.hairline, lineWidth: 1 * dp))
+            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8 * dp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 8 * dp, style: .circular).strokeBorder(Sov.hairline, lineWidth: 1 * dp))
             .focusHalo(focused, corner: 8 * dp)
     }
 }

@@ -159,8 +159,8 @@ struct TVSystemView: View {
         Text(index.games.isEmpty ? "No games for this system yet." : "No games match. Try fewer words, or clear the filters.")
             .font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
             .padding(.vertical, 80 * dp).padding(.horizontal, 32 * dp)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12 * dp))
-            .overlay(RoundedRectangle(cornerRadius: 12 * dp).strokeBorder(.white.opacity(0.15), lineWidth: 1 * dp))
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12 * dp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 12 * dp, style: .circular).strokeBorder(.white.opacity(0.15), lineWidth: 1 * dp))
             .padding(.vertical, 48 * dp)
     }
 
@@ -366,7 +366,7 @@ private struct TVCoverBody<Label: View>: View {
     @Environment(\.isFocused) private var focused
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12 * dp)
+        let shape = RoundedRectangle(cornerRadius: 12 * dp, style: .circular)
         label
             .clipShape(shape)
             // The halo grows with the cover, as Android's (its scale is applied before the halo).

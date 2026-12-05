@@ -230,7 +230,7 @@ struct PlayerView: View {
                     // Android's toast: a black chip over the game, as every notice.
                     Text(toast).font(.sov(sized(17, tv: 16))).foregroundStyle(.white)
                         .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
-                        .background(Sov.overlay, in: RoundedRectangle(cornerRadius: sized(16))).padding(.bottom, sized(24))
+                        .background(Sov.overlay, in: RoundedRectangle(cornerRadius: sized(16), style: .circular)).padding(.bottom, sized(24))
                 }
             }
             .padding(onTV(16, tv: 0))
@@ -246,8 +246,8 @@ struct PlayerView: View {
                     .font(platform(.sov(.body), tv: .sov(24))).foregroundStyle(.white)
                     .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
                     .frame(minHeight: sized(40))
-                    .background(Color(red: 3 / 255, green: 7 / 255, blue: 18 / 255).opacity(0.75), in: RoundedRectangle(cornerRadius: sized(20)))
-                    .overlay(RoundedRectangle(cornerRadius: sized(20)).strokeBorder(.white.opacity(0.4), lineWidth: sized(2)))
+                    .background(Color(red: 3 / 255, green: 7 / 255, blue: 18 / 255).opacity(0.75), in: RoundedRectangle(cornerRadius: sized(20), style: .circular))
+                    .overlay(RoundedRectangle(cornerRadius: sized(20), style: .circular).strokeBorder(.white.opacity(0.4), lineWidth: sized(2)))
                     .frame(maxWidth: sized(560))
                     Spacer()
                 }
@@ -1201,7 +1201,7 @@ private struct StatsOverlay: View {
             Text(statsWarning).font(.sov(sized(10, tv: 9))).foregroundStyle(Sov.slate400)
         }
         .padding(.horizontal, sized(12, tv: 8)).padding(.vertical, sized(8, tv: 6))
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: sized(8)))
+        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: sized(8), style: .circular))
         .fixedSize(horizontal: true, vertical: false)
     }
 

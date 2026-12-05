@@ -74,8 +74,8 @@ struct TVConnectionTest: View {
             }
             .padding(28 * dp)
             .frame(width: Self.panelWidth, alignment: .leading)
-            .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * dp))
-            .overlay(RoundedRectangle(cornerRadius: 16 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp))
+            .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * dp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 16 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp))
             .focusSection()
             .onExitCommand(perform: close)
         }
@@ -141,7 +141,7 @@ struct TVConnectionTest: View {
             line(symbol: symbol, tint: tint, text: verdict.line)
                 .padding(12 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Sov.focusFill, in: RoundedRectangle(cornerRadius: 8 * dp))
+                .background(Sov.focusFill, in: RoundedRectangle(cornerRadius: 8 * dp, style: .circular))
         }
     }
 }

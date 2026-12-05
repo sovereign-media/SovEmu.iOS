@@ -325,7 +325,7 @@ private extension View {
     /// A panel in the dock's language: its glass and hairline, rounded as the dock is. One shape
     /// for the fill and the edge, so the edge follows the corners (SovEmu.Android 3737393).
     func accountPanel() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24 * dp)
+        let shape = RoundedRectangle(cornerRadius: 24 * dp, style: .circular)
         return background(Sov.glass, in: shape)
             .overlay(shape.strokeBorder(Sov.hairline, lineWidth: 1 * dp))
     }
@@ -465,7 +465,7 @@ private struct SettingRowStyle: ButtonStyle {
         var body: some View {
             label
                 .foregroundStyle(.white)
-                .background(RoundedRectangle(cornerRadius: 10 * dp).fill(focused ? Sov.focusFill : .clear))
+                .background(RoundedRectangle(cornerRadius: 10 * dp, style: .circular).fill(focused ? Sov.focusFill : .clear))
                 .focusHalo(focused, corner: 10 * dp)
                 .environment(\.settingFocused, focused)
         }
@@ -626,8 +626,8 @@ private struct DisplayFiltersMenu: View {
         }
         .padding(20 * dp)
         .frame(width: 560 * dp, alignment: .leading)
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 16 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * dp, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 16 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp))
         .task { await settings.load(api) }
     }
 
@@ -733,7 +733,7 @@ private struct FilterMenuItemStyle: ButtonStyle {
 
         var body: some View {
             label
-                .background(RoundedRectangle(cornerRadius: 10 * dp).fill(focused ? Sov.focusFill : .clear))
+                .background(RoundedRectangle(cornerRadius: 10 * dp, style: .circular).fill(focused ? Sov.focusFill : .clear))
                 .focusHalo(focused, corner: 10 * dp)
         }
     }

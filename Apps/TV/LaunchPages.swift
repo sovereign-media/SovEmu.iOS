@@ -187,8 +187,8 @@ private struct RemoveServerConfirm: View {
             }
             .padding(28 * launchDp)
             .frame(width: 440 * launchDp, alignment: .leading)
-            .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * launchDp))
-            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp).strokeBorder(Sov.edge, lineWidth: launchDp))
+            .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular).strokeBorder(Sov.edge, lineWidth: launchDp))
             .focusSection()
         }
         .defaultFocus($cancel, true)

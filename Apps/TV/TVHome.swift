@@ -325,7 +325,7 @@ private struct TVSlide: View {
                 // rounded, not centred in a frame as wide as the hero.
                 RemoteImage(path: game.cover ?? thumb, contentMode: .fit)
                     .frame(width: heroHeight * 0.7 * (game.thumbAspect ?? defaultBoxAspect), height: heroHeight * 0.7)
-                    .clipShape(RoundedRectangle(cornerRadius: 8 * dp))
+                    .clipShape(RoundedRectangle(cornerRadius: 8 * dp, style: .circular))
                     .padding(.trailing, 64 * dp)
             }
         }
@@ -466,13 +466,13 @@ private struct TVSystemCard: View {
                     if let badge = system.badge {
                         Text(badge).font(.sov(11 * dp, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8 * dp).padding(.vertical, 2 * dp)
-                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4 * dp))
+                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4 * dp, style: .circular))
                             .padding(.horizontal, 12 * dp).padding(.vertical, 8 * dp)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
                 }
                 .frame(height: 128 * dp)
-                .overlay(RoundedRectangle(cornerRadius: 16 * dp).stroke(Sov.hairline, lineWidth: 1 * dp))
+                .overlay(RoundedRectangle(cornerRadius: 16 * dp, style: .circular).stroke(Sov.hairline, lineWidth: 1 * dp))
             }
             .buttonStyle(TVFocusCardStyle(radius: 16 * dp))
             .focused(focus, equals: "system:\(system.id)")
@@ -505,7 +505,7 @@ struct TVFocusCardStyle: ButtonStyle {
 
         var body: some View {
             label
-                .clipShape(RoundedRectangle(cornerRadius: radius))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
                 .focusHalo(focused, corner: radius)
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.15), value: focused)

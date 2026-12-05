@@ -29,8 +29,8 @@ struct LaunchCard<Content: View>: View {
         VStack(alignment: .leading, spacing: spacing * launchDp, content: content)
             .padding(32 * launchDp)
             .frame(width: width * launchDp, alignment: .leading)
-            .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * launchDp))
-            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp).strokeBorder(Sov.edge, lineWidth: launchDp))
+            .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular).strokeBorder(Sov.edge, lineWidth: launchDp))
     }
 }
 
@@ -62,7 +62,7 @@ struct LaunchErrorLine: View {
         .foregroundStyle(Sov.red300)
         .padding(.horizontal, 12 * launchDp).padding(.vertical, 8 * launchDp)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Sov.errorFill, in: RoundedRectangle(cornerRadius: 6 * launchDp))
+        .background(Sov.errorFill, in: RoundedRectangle(cornerRadius: 6 * launchDp, style: .circular))
     }
 }
 
@@ -102,10 +102,10 @@ private struct LaunchButtonBody: View {
             .padding(.horizontal, 20 * launchDp)
             .frame(maxWidth: fill ? .infinity : nil)
             .frame(height: 44 * launchDp)
-            .background(bg, in: RoundedRectangle(cornerRadius: 6 * launchDp))
+            .background(bg, in: RoundedRectangle(cornerRadius: 6 * launchDp, style: .circular))
             .overlay {
                 if variant == .outline {
-                    RoundedRectangle(cornerRadius: 6 * launchDp).strokeBorder(Sov.edge, lineWidth: launchDp)
+                    RoundedRectangle(cornerRadius: 6 * launchDp, style: .circular).strokeBorder(Sov.edge, lineWidth: launchDp)
                 }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
@@ -183,7 +183,7 @@ struct LaunchCardStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .clipShape(RoundedRectangle(cornerRadius: corner * launchDp))
+                .clipShape(RoundedRectangle(cornerRadius: corner * launchDp, style: .circular))
                 .focusHalo(focused, corner: corner * launchDp)
                 .scaleEffect(focused ? 1.05 : 1)
                 .opacity(configuration.isPressed ? 0.8 : 1)
@@ -288,9 +288,9 @@ struct LaunchInput: View {
                 .padding(.horizontal, 12 * launchDp)
                 .padding(.vertical, 10 * launchDp)
                 .frame(maxWidth: .infinity, minHeight: 40 * launchDp, alignment: .leading)
-                .background(Sov.surface, in: RoundedRectangle(cornerRadius: 8 * launchDp))
+                .background(Sov.surface, in: RoundedRectangle(cornerRadius: 8 * launchDp, style: .circular))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8 * launchDp)
+                    RoundedRectangle(cornerRadius: 8 * launchDp, style: .circular)
                         .strokeBorder(editing ? Sov.accent : Sov.edge, lineWidth: (editing ? 2 : 1) * launchDp)
                 }
                 .focusHalo(focused && !editing, corner: 8 * launchDp)

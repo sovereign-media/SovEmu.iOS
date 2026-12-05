@@ -66,8 +66,8 @@ struct SystemView: View {
                             .foregroundStyle(Sov.slate400)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 80).padding(.horizontal, 32)
-                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15), lineWidth: 1))
+                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .circular))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .circular).stroke(.white.opacity(0.15), lineWidth: 1))
                             .padding(.vertical, 48)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: onTV(size == .regular ? 152 : 140, tv: 250)), spacing: onTV(16, tv: 40))], spacing: 24) {
@@ -210,8 +210,8 @@ private struct CoverCard: View {
                             .frame(width: 24, height: 24).background(Sov.badge, in: Circle()).padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay { if isOpen { RoundedRectangle(cornerRadius: 12).stroke(Sov.accent, lineWidth: 2) } }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .circular))
+                .overlay { if isOpen { RoundedRectangle(cornerRadius: 12, style: .circular).stroke(Sov.accent, lineWidth: 2) } }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(game.title).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     let players = maxPlayers(game.players)
@@ -341,7 +341,7 @@ struct GamePanel: View {
                 RemoteImage(path: game.cover ?? game.thumb, contentMode: .fit)
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .frame(height: 96)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .circular))
                     .padding(.leading, 20).padding(.bottom, 12)
             }
         }
@@ -370,8 +370,8 @@ private struct SaveThumb: View {
                     RemoteImage(path: save.screenshotUrl, contentMode: .fit, pixelated: true)
                 }
                 .aspectRatio(4 / 3, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Sov.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .circular).stroke(Sov.hairline, lineWidth: 1))
                 Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.sov(12, .semibold)).foregroundStyle(Sov.slate300)
                 Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.sov(11)).foregroundStyle(Sov.slate500)
             }

@@ -20,7 +20,7 @@ struct FilterPreview: View {
     #endif
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10 * Self.unit)
+        let shape = RoundedRectangle(cornerRadius: 10 * Self.unit, style: .circular)
         Still(source: source, filter: filter)
             .frame(width: width, height: width * 3 / 4)
             // Black behind the picture, as Android's, where the game draws narrower than the box.

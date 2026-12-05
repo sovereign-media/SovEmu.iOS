@@ -128,8 +128,8 @@ struct MainView: View {
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
         .padding(2 * dp)
-        .background(Sov.glass, in: RoundedRectangle(cornerRadius: 24 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 24 * dp).stroke(Sov.hairline, lineWidth: 1 * dp))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: 24 * dp, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 24 * dp, style: .circular).stroke(Sov.hairline, lineWidth: 1 * dp))
         .focusSection()
         .animation(.easeOut(duration: 0.2), value: open)
     }
@@ -266,8 +266,8 @@ struct DockMenuPane<Content: View>: View {
         }
         .frame(minWidth: 208 * dp, maxWidth: 320 * dp, maxHeight: 480 * dp, alignment: .leading)
         .fixedSize(horizontal: true, vertical: true)
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 12 * dp).stroke(Sov.edge, lineWidth: 1 * dp))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 12 * dp, style: .circular).stroke(Sov.edge, lineWidth: 1 * dp))
     }
 }
 
