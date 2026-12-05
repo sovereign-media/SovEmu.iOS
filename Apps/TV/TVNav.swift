@@ -123,7 +123,7 @@ struct MainView: View {
             // Always there, signed in or not: signing out is the way to another server. It opens
             // the Account screen, where the settings are.
             let name = library.user?.username
-            entry(.account, symbol: nil, avatar: name.map(initials), label: name ?? "Account",
+            entry(.account, symbol: "person.crop.circle", avatar: name.map(initials), label: name ?? "Account",
                   current: section == .account) { go(.account) }
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
