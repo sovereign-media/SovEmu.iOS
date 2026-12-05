@@ -15,7 +15,7 @@ struct SovEmuTVApp: App {
         let session = TVSession()
         let model = session.model
         _session = State(initialValue: session)
-        _library = State(initialValue: Library(api: { [weak model] in model?.api }, signedOut: { [weak model] in model?.signedIn = false }))
+        _library = State(initialValue: Library(api: { [weak model] in model?.api }, signedOut: { [weak session] in session?.unauthenticated() }))
     }
 
     var body: some Scene {
