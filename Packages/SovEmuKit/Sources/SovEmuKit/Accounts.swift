@@ -109,7 +109,7 @@ public enum LaunchAccounts: Sendable, Equatable {
     case login
     /// One: straight to Home as it, as a single-account install always did.
     case restore
-    /// Two or more: *Who's watching?*, with no token request until someone is chosen.
+    /// Two or more: *Who's playing?*, with no token request until someone is chosen.
     case picker
 
     public static func decide(_ accounts: Int) -> LaunchAccounts {

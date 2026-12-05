@@ -100,7 +100,7 @@ below are from the parent repository's root.
 - **Several accounts and servers are SovEmuKit logic**, ported from SovEmu.Android's
   `Accounts`/`AccountStore`/`Connection`/`Launch` (same names, cases and v1 stored format):
   `AccountStore` (the list, active id and device names in a `KeyValue`, each refresh token in an
-  `AccountTokenStore`, the Keychain this-device-only), *Who's watching?* and *Choose a server*
+  `AccountTokenStore`, the Keychain this-device-only), *Who's playing?* and *Choose a server*
   (`KnownServers`, `ServerChooser` over the app's `ServerService` and `AccountSession`), and the
   proxy headers (`CustomHeaderRules`; `CustomHeaderInterceptor` puts them on every request to the
   server's host and port, through `SovEmuAPI`'s and `TokenClient`'s `customHeaders`, never logged).
