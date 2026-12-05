@@ -30,7 +30,7 @@ struct WhoIsWatchingPage: View {
         let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
         LaunchBackdrop {
             Text(LaunchText.whoIsWatching)
-                .font(.sov(32 * launchDp, .bold)).foregroundStyle(.white)
+                .font(TVType.screenTitle).foregroundStyle(.white)
                 .padding(.bottom, 24 * launchDp)
             ForEach(rows.indices, id: \.self) { row in
                 HStack(spacing: 24 * launchDp) {
@@ -72,10 +72,10 @@ private struct AccountTile: View {
         VStack(spacing: 0) {
             ZStack {
                 if account == nil {
-                    Circle().stroke(Sov.edge, lineWidth: 2 * launchDp)
+                    Circle().strokeBorder(Sov.edge, lineWidth: 2 * launchDp)
                     Image(systemName: "person.badge.plus").font(.sov(size / 3 * launchDp)).foregroundStyle(Sov.slate300)
                 } else {
-                    Circle().fill(LinearGradient(colors: [Sov.accent, Color(hex: 0x1E3A8A)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Circle().fill(LinearGradient(colors: [Sov.accent, Sov.blue900], startPoint: .topLeading, endPoint: .bottomTrailing))
                     Text(account?.initials ?? "").font(.sov(size / 3 * launchDp, .bold)).foregroundStyle(.white)
                 }
             }
@@ -114,7 +114,7 @@ struct ChooseServerPage: View {
         ZStack {
             LaunchBackdrop {
                 Text(KnownServers.title).font(.sov(26 * launchDp, .bold)).foregroundStyle(.white)
-                Text(KnownServers.hint(.current)).font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
+                Text(KnownServers.hint(.current)).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate400)
                     .padding(.top, 4 * launchDp).padding(.bottom, 20 * launchDp)
                 VStack(spacing: 10 * launchDp) {
                     ForEach(Array(servers.enumerated()), id: \.element.key) { i, server in
@@ -175,9 +175,9 @@ private struct RemoveServerConfirm: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
+            Sov.scrim.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16 * launchDp) {
-                Text(server.removeTitle).font(.sov(20 * launchDp, .bold)).foregroundStyle(.white)
+                Text(server.removeTitle).font(TVType.dialogTitle).foregroundStyle(.white)
                 Text(server.removeMessage(.current)).font(.sov(15 * launchDp)).foregroundStyle(Sov.slate300)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 12 * launchDp) {
@@ -187,8 +187,8 @@ private struct RemoveServerConfirm: View {
             }
             .padding(28 * launchDp)
             .frame(width: 440 * launchDp, alignment: .leading)
-            .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * launchDp))
-            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp).stroke(Sov.edge, lineWidth: launchDp))
+            .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp, style: .circular).strokeBorder(Sov.edge, lineWidth: launchDp))
             .focusSection()
         }
         .defaultFocus($cancel, true)
@@ -232,8 +232,8 @@ struct CustomHeadersPage: View {
     var body: some View {
         LaunchBackdrop {
             VStack(alignment: .leading, spacing: 12 * launchDp) {
-                Text(CustomHeadersText.title).font(.sov(26 * launchDp, .bold)).foregroundStyle(.white)
-                Text(CustomHeadersText.hint).font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
+                Text(CustomHeadersText.title).font(TVType.screenTitle).foregroundStyle(.white)
+                Text(CustomHeadersText.hint).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate400)
                     .fixedSize(horizontal: false, vertical: true)
                 if let row = editing { form(row) } else { list }
             }

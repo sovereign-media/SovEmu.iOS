@@ -1,3 +1,6 @@
+// The player, as SovEmu.Android's (`Player.kt`, `GameSplash.kt`, `StatsOverlay.kt`, with
+// `:common:designsystem`'s `QualityChip.kt`) and SovEmu.Web's: the game, its loading screen, the
+// notices over it and the in-game menu's scrim.
 import GameController
 import SwiftUI
 import SovEmuKit
@@ -224,9 +227,10 @@ struct PlayerView: View {
                 #endif
                 Spacer()
                 if let toast {
+                    // Android's toast: a black chip over the game, as every notice.
                     Text(toast).font(.sov(sized(17, tv: 16))).foregroundStyle(.white)
                         .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
-                        .background(.black.opacity(0.8), in: Capsule()).padding(.bottom, sized(24))
+                        .background(Sov.overlay, in: RoundedRectangle(cornerRadius: sized(16), style: .circular)).padding(.bottom, sized(24))
                 }
             }
             .padding(onTV(16, tv: 0))
@@ -242,8 +246,8 @@ struct PlayerView: View {
                     .font(platform(.sov(.body), tv: .sov(24))).foregroundStyle(.white)
                     .padding(.horizontal, sized(16)).padding(.vertical, sized(8))
                     .frame(minHeight: sized(40))
-                    .background(Color(red: 3 / 255, green: 7 / 255, blue: 18 / 255).opacity(0.75), in: RoundedRectangle(cornerRadius: sized(20)))
-                    .overlay(RoundedRectangle(cornerRadius: sized(20)).strokeBorder(.white.opacity(0.4), lineWidth: sized(2)))
+                    .background(Color(red: 3 / 255, green: 7 / 255, blue: 18 / 255).opacity(0.75), in: RoundedRectangle(cornerRadius: sized(20), style: .circular))
+                    .overlay(RoundedRectangle(cornerRadius: sized(20), style: .circular).strokeBorder(.white.opacity(0.4), lineWidth: sized(2)))
                     .frame(maxWidth: sized(560))
                     Spacer()
                 }
@@ -323,7 +327,7 @@ struct PlayerView: View {
 
     private var menu: some View {
         ZStack {
-            Color.black.opacity(0.7).ignoresSafeArea().onTapGesture { if gameMenu?.capture == nil { close() } }
+            Sov.dialogScrim.ignoresSafeArea().onTapGesture { if gameMenu?.capture == nil { close() } }
             if let gameMenu {
                 let items = gameMenu.items(main: pageItems, close: close)
                 #if os(tvOS)
@@ -1095,8 +1099,8 @@ private struct Splash: View {
                 if let network {
                     Text(network).font(.sov(sized(14), .semibold)).foregroundStyle(Sov.slate100)
                         .padding(.horizontal, sized(16)).padding(.vertical, sized(6))
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: sized(1)))
+                        .background(Sov.badge, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Sov.hairline, lineWidth: sized(1)))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
                 HStack(alignment: .bottom, spacing: sized(24)) {
@@ -1108,7 +1112,8 @@ private struct Splash: View {
                         #endif
                         Text(game.title).font(.sov(sized(32), .black)).foregroundStyle(.white).lineLimit(1)
                         if !status.isEmpty {
-                            Text(status).font(.sov(sized(14))).monospacedDigit().foregroundStyle(Sov.slate300)
+                            // Android's stream line: quiet, under what the start is saying.
+                            Text(status).font(.sov(sized(13))).monospacedDigit().foregroundStyle(Sov.slate500)
                         }
                     }
                     Spacer(minLength: 0)
@@ -1126,8 +1131,8 @@ private struct Splash: View {
         .ignoresSafeArea()
     }
 
-    /// The picture, then an even black scrim at 55%, deepening to about 80% along the bottom
-    /// where the text and the spinner sit.
+    /// The picture, then Android's scrim (`SCRIM_SHADE`): black at 55%, deepening over the top and
+    /// bottom 40% to about 80% at the edges, where the text and the spinner sit.
     private var backdrop: some View {
         ZStack {
             Sov.surface
@@ -1138,12 +1143,11 @@ private struct Splash: View {
             } else {
                 tile(system.accent, mix: 0.25)
             }
-            Color.black.opacity(0.55)
-            GeometryReader { geo in
-                LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .bottom, endPoint: .top)
-                    .frame(height: geo.size.height * 0.4)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
+            LinearGradient(stops: [.init(color: .black.opacity(0.7975), location: 0),
+                                   .init(color: .black.opacity(0.55), location: 0.4),
+                                   .init(color: .black.opacity(0.55), location: 0.6),
+                                   .init(color: .black.opacity(0.7975), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
         }
         .clipped()
     }
@@ -1197,7 +1201,7 @@ private struct StatsOverlay: View {
             Text(statsWarning).font(.sov(sized(10, tv: 9))).foregroundStyle(Sov.slate400)
         }
         .padding(.horizontal, sized(12, tv: 8)).padding(.vertical, sized(8, tv: 6))
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: sized(8)))
+        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: sized(8), style: .circular))
         .fixedSize(horizontal: true, vertical: false)
     }
 

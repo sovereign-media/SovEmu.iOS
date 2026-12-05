@@ -1,8 +1,9 @@
 // The connection test on the Apple TV (SovEmu#395), from the Account screen's settings, over the
 // whole screen. Counterparts: SovEmu.Android's feature-tv ConnectionTest.kt and SovEmu.Web's
 // components/ConnectionTest.tsx: the title, the hint before a run, how a run is getting on, then
-// the server's verdict and the result's rows, and the one button, which keeps the focus. Back
-// closes it, and stops a run under way.
+// the server's verdict and the result's rows (feature's ConnectionTestParts.kt), and the one
+// button, which keeps the focus. Back closes it, and stops a run under way. Sizes are Android's dp
+// times `dp`.
 
 import SovEmuKit
 import SwiftUI
@@ -52,12 +53,15 @@ struct TVConnectionTest: View {
     @State private var model = ConnectionTestModel()
     @FocusState private var buttonFocused: Bool
 
+    /// Wide enough for the verdict's sentence in two or three lines at a TV's distance.
+    private static let panelWidth: CGFloat = 640 * dp
+
     var body: some View {
         ZStack {
             Sov.surface.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 30) {
-                Text(ConnectionTestText.title).font(.sov(45, .bold)).foregroundStyle(.white)
-                content
+            VStack(alignment: .leading, spacing: 20 * dp) {
+                Text(ConnectionTestText.title).font(TVType.screenTitle).foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 12 * dp) { content }
                 // Kept enabled while a run is under way, or it would lose the focus: a press then
                 // does nothing (the model runs one at a time).
                 Button {
@@ -68,10 +72,10 @@ struct TVConnectionTest: View {
                 .buttonStyle(.launch())
                 .focused($buttonFocused)
             }
-            .padding(42)
-            .frame(width: 960, alignment: .leading)
-            .background(Sov.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 36))
-            .overlay(RoundedRectangle(cornerRadius: 36).strokeBorder(Sov.edge, lineWidth: 3))
+            .padding(28 * dp)
+            .frame(width: Self.panelWidth, alignment: .leading)
+            .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * dp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 16 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp))
             .focusSection()
             .onExitCommand(perform: close)
         }
@@ -87,33 +91,36 @@ struct TVConnectionTest: View {
 
     @ViewBuilder private var content: some View {
         if model.running, let progress = model.progress {
-            Text(progress.measuring
+            prose(progress.measuring
                 ? ConnectionTestText.measuring(estimateKbps: progress.link?.estimateKbps ?? 0)
-                : ConnectionTestText.connecting)
-                .font(.sov(21)).foregroundStyle(Sov.slate300)
+                : ConnectionTestText.connecting, Sov.slate300)
         } else if case .ok(let report) = model.result {
             ReportView(report: report)
         } else if case .failed(let reason) = model.result {
-            line(symbol: "exclamationmark.circle", tint: Color(hex: 0xF59E0B), text: reason)
+            line(symbol: "exclamationmark.circle", tint: Sov.amber500, text: reason)
         } else {
-            Text(ConnectionTestText.hint).font(.sov(21)).foregroundStyle(Sov.slate400)
+            prose(ConnectionTestText.hint, Sov.slate400)
         }
+    }
+
+    private func prose(_ text: String, _ colour: Color) -> some View {
+        Text(text).font(TVType.body).lineSpacing(TVType.bodySpacing).foregroundStyle(colour)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private struct ReportView: View {
         let report: TestReport
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 24) {
-                if let verdict = report.verdict { VerdictView(verdict: verdict) }
-                Grid(alignment: .leading, horizontalSpacing: 36, verticalSpacing: 6) {
-                    ForEach(reportRows(report), id: \.label) { row in
-                        GridRow {
-                            Text(row.label).foregroundStyle(Sov.slate400)
-                            Text(row.value).foregroundStyle(.white)
-                        }
-                        .font(.sov(21))
+            if let verdict = report.verdict { VerdictView(verdict: verdict) }
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 4 * dp) {
+                ForEach(reportRows(report), id: \.label) { row in
+                    GridRow {
+                        // Android's 120 dp label column: "TURN server", the longest, with room.
+                        Text(row.label).foregroundStyle(Sov.slate400).frame(width: 120 * dp, alignment: .leading)
+                        Text(row.value).foregroundStyle(.white)
                     }
+                    .font(TVType.body)
                 }
             }
         }
@@ -126,23 +133,24 @@ struct TVConnectionTest: View {
 
         var body: some View {
             let (symbol, tint): (String, Color) = switch verdict.level {
-            case "good": ("checkmark.circle", Color(hex: 0x34D399))
-            case "limited": ("exclamationmark.circle", Color(hex: 0xF59E0B))
+            case "good": ("checkmark.circle", Sov.emerald400)
+            case "limited": ("exclamationmark.circle", Sov.amber500)
             case "slow": ("wifi.exclamationmark", Sov.red400)
             default: ("info.circle", Sov.slate400)
             }
             line(symbol: symbol, tint: tint, text: verdict.line)
-                .padding(18)
+                .padding(12 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .background(Sov.focusFill, in: RoundedRectangle(cornerRadius: 8 * dp, style: .circular))
         }
     }
 }
 
-/// An icon and a sentence beside it, wrapping.
+/// An icon (20 dp) and a sentence beside it, wrapping.
 private func line(symbol: String, tint: Color, text: String) -> some View {
-    HStack(alignment: .top, spacing: 18) {
-        Image(systemName: symbol).font(.sov(30)).foregroundStyle(tint)
-        Text(text).font(.sov(21)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+    HStack(alignment: .top, spacing: 12 * dp) {
+        Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(tint)
+        Text(text).font(TVType.body).lineSpacing(TVType.bodySpacing).foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

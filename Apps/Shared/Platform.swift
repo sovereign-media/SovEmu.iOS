@@ -109,10 +109,10 @@ extension View {
         #endif
     }
 
-    /// A game's or a system's card. On a TV the focused card grows, with a shadow and an accent
-    /// ring, and its caption keeps its colours (tvOS's `.plain` and `.card` styles put a white
-    /// platter behind the whole label, and `.borderless` lifts only images, which a card
-    /// without artwork has none of); a plain button elsewhere.
+    /// A game's or a system's card. On a TV the focused card grows by 5% inside the focus halo,
+    /// as SovEmu.Android's `FocusCard`, and its caption keeps its colours (tvOS's `.plain` and
+    /// `.card` styles put a white platter behind the whole label, and `.borderless` lifts only
+    /// images, which a card without artwork has none of); a plain button elsewhere.
     @ViewBuilder func cardButtonStyle() -> some View {
         #if os(tvOS)
         buttonStyle(TVCardStyle())
@@ -125,32 +125,28 @@ extension View {
 #if os(tvOS)
 private struct TVCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        TVCard(label: configuration.label, pressed: configuration.isPressed)
+        TVCard(label: configuration.label)
     }
 }
 
+/// `FocusCard`'s look: no shadow and no ring of its own, the halo (scaled with the card, as
+/// Android draws it inside the card's scaled layer) round its 12 dp corners.
 private struct TVCard<Label: View>: View {
     let label: Label
-    let pressed: Bool
     @Environment(\.isFocused) private var focused
 
     var body: some View {
         label
-            .padding(6)
-            .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Sov.accent, lineWidth: focused ? 4 : 0)
-            }
-            .scaleEffect(pressed ? 1.02 : focused ? 1.08 : 1)
-            .shadow(color: .black.opacity(focused ? 0.6 : 0), radius: 20, y: 12)
+            .focusHalo(focused, corner: 12 * dp)
+            .scaleEffect(focused ? 1.05 : 1)
             .animation(.easeOut(duration: 0.15), value: focused)
-            .animation(.easeOut(duration: 0.1), value: pressed)
     }
 }
 
-/// The TV's side panel. Nothing behind it can take the focus while it is open (the screen behind
-/// is disabled under a scrim), and Menu closes it, so the focus comes back to the card that
-/// opened it.
+/// The TV's side panel, as SovEmu.Android's `SidePanel`: 448 dp on the right edge, on the sheet's
+/// colour with a hairline edge, over the scrim. Nothing behind it can take the focus while it is
+/// open (the screen behind is disabled under the scrim), and Menu closes it, so the focus comes
+/// back to the card that opened it.
 private struct TVSidePanel<Panel: View>: ViewModifier {
     @Binding var isPresented: Bool
     let panel: () -> Panel
@@ -162,13 +158,16 @@ private struct TVSidePanel<Panel: View>: ViewModifier {
             content
                 .disabled(isPresented)
             if isPresented {
-                Color.black.opacity(0.55)
+                Sov.scrim
                     .ignoresSafeArea()
                     .transition(.opacity)
                 panel()
-                    .frame(width: 760)
+                    .frame(width: 448 * dp)
                     .frame(maxHeight: .infinity)
-                    .background(Sov.surface.ignoresSafeArea())
+                    .background(Sov.sheet.ignoresSafeArea())
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(Sov.hairline).frame(width: 1 * dp).ignoresSafeArea()
+                    }
                     .focusSection()
                     .onExitCommand { isPresented = false }
                     .transition(.move(edge: .trailing))

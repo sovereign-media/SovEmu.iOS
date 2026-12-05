@@ -96,27 +96,21 @@ struct TVFilterDrawer: View {
                             .font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
                     }
                 }
-                .padding(20 * dp)
+                .padding(24 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollClipDisabled()
             if n > 0 {
-                Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp)
-                Button {
+                Rectangle().fill(Sov.hairline).frame(height: 1 * dp)
+                // A button like any other, as Android's: the ghost button's focus fill and halo.
+                TVSovButton("Clear search and filters", symbol: "xmark", variant: .ghost, large: false) {
                     filters = GameFilters()
                     query = ""
                     focus = .played
-                } label: {
-                    HStack(spacing: 6 * dp) {
-                        Image(systemName: "xmark").font(.sov(14 * dp))
-                        Text("Clear search and filters").font(.sov(14 * dp))
-                    }
-                    .foregroundStyle(Sov.slate400)
                 }
-                .buttonStyle(TVChipStyleQuiet())
                 .focused($focus, equals: .clear)
                 .disabled(menu != nil)
-                .padding(20 * dp)
+                .padding(21 * dp)
             }
         }
         .tvDrawerChrome(onClose: { if menu == nil { onClose() } })
@@ -175,22 +169,5 @@ struct TVFilterDrawer: View {
     private func close(_ field: Field) {
         menu = nil
         DispatchQueue.main.async { focus = field }
-    }
-}
-
-/// The drawer's "Clear" link: quiet text, a faint pill behind it when focused.
-private struct TVChipStyleQuiet: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Body(label: configuration.label) }
-
-    private struct Body<Label: View>: View {
-        let label: Label
-        @Environment(\.isFocused) private var focused
-
-        var body: some View {
-            label
-                .padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
-                .background(focused ? Color.white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6 * dp))
-                .overlay { if focused { RoundedRectangle(cornerRadius: 6 * dp).strokeBorder(.white.opacity(0.6), lineWidth: 2 * dp) } }
-        }
     }
 }

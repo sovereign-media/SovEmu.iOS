@@ -13,10 +13,11 @@ enum TVScale {
 
 // MARK: - Buttons
 
-/// SovEmu.Web's Button as Android's `SovButton` draws it on a TV: a rounded pill per role, with a
-/// white ring outside it when focused (its space always kept, so focusing moves nothing).
+/// SovEmu.Web's Button as Android's `SovButton` draws it on a TV: a rounded pill per role, with the
+/// focus halo outside it when focused (the 3 dp round it kept, as Android's: screens are laid out
+/// with it).
 struct TVSovButton: View {
-    enum Variant { case primary, outline }
+    enum Variant { case primary, outline, ghost, light, glass }
 
     let title: String
     let symbol: String?
@@ -45,7 +46,14 @@ struct TVSovButton: View {
         .buttonStyle(TVSovButtonStyle(variant: variant, large: large))
     }
 
-    private var foreground: Color { variant == .primary ? .white : Sov.slate200 }
+    private var foreground: Color {
+        switch variant {
+        case .primary, .glass: .white
+        case .outline: Sov.slate200
+        case .ghost: Sov.slate400
+        case .light: Sov.slate950
+        }
+    }
 }
 
 private struct TVSovButtonStyle: ButtonStyle {
@@ -65,19 +73,27 @@ private struct TVSovButtonBody<Label: View>: View {
     @Environment(\.isFocused) private var focused
     @Environment(\.isEnabled) private var enabled
 
+    private var fill: Color {
+        switch variant {
+        case .primary: Sov.accent
+        case .outline: .clear
+        case .ghost: focused ? Sov.focusFill : .clear
+        case .light: .white
+        case .glass: .white.opacity(focused ? 0.25 : 0.15)
+        }
+    }
+
     var body: some View {
         label
             .padding(.horizontal, (large ? 20 : 12) * dp)
             .frame(height: (large ? 44 : 36) * dp)
-            .background(variant == .primary ? Sov.accent : .clear, in: RoundedRectangle(cornerRadius: 6 * dp))
+            .background(fill, in: RoundedRectangle(cornerRadius: 6 * dp, style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: 6 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp) }
+                if variant == .outline { RoundedRectangle(cornerRadius: 6 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp) }
             }
             .opacity(enabled ? (pressed ? 0.8 : 1) : 0.4)
+            .focusHalo(focused, corner: 6 * dp)
             .padding(3 * dp)
-            .overlay {
-                if focused { RoundedRectangle(cornerRadius: 9 * dp).strokeBorder(.white.opacity(0.7), lineWidth: 3 * dp) }
-            }
     }
 }
 
@@ -90,19 +106,20 @@ struct TVChipStrip<Content: View>: View {
     var body: some View {
         HStack(spacing: 2 * dp) { content() }
             .padding(4 * dp)
-            .background(Sov.surface.opacity(0.9), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1 * dp))
+            .background(Sov.glass, in: Capsule())
+            .overlay(Capsule().strokeBorder(Sov.hairline, lineWidth: 1 * dp))
     }
 }
 
 /// The strip's divider.
 struct TVChipDivider: View {
     var body: some View {
-        Rectangle().fill(.white.opacity(0.1)).frame(width: 1 * dp, height: 20 * dp).padding(.horizontal, 4 * dp)
+        Rectangle().fill(Sov.hairline).frame(width: 1 * dp, height: 20 * dp).padding(.horizontal, 4 * dp)
     }
 }
 
-/// A chip: quiet at rest, filled when its action is in effect (`on`), ringed when focused.
+/// A chip: quiet at rest, and in the accent when its action is in effect (`on`: the tab showing,
+/// the filters in use), as the dock marks the section showing. Focus is the halo's, as anywhere.
 struct TVChip: View {
     let title: String
     let symbol: String
@@ -112,7 +129,7 @@ struct TVChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                Image(systemName: symbol).font(.sov(13 * dp))
+                Image(systemName: symbol).font(.sov(14 * dp))
                 Text(title).font(.sov(14 * dp, on ? .semibold : .regular)).lineLimit(1)
             }
         }
@@ -139,9 +156,9 @@ private struct TVChipBody<Label: View>: View {
             .foregroundStyle(on || focused ? .white : Sov.slate400)
             .padding(.horizontal, 14 * dp)
             .frame(height: 32 * dp)
-            .background(on ? Color.white.opacity(0.15) : focused ? .white.opacity(0.1) : .clear, in: Capsule())
-            .overlay { if focused { Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 2 * dp) } }
+            .background(on ? Sov.accent : focused ? Sov.focusFill : .clear, in: Capsule())
             .opacity(enabled ? 1 : 0.4)
+            .focusHalo(focused, corner: 16 * dp)
     }
 }
 
@@ -191,8 +208,8 @@ struct TVDropdown<Value: Hashable>: View {
         // A fixed height: as an overlay it would be offered only the size of the field it opens from.
         .frame(height: min(CGFloat(options.count + (onClear == nil ? 0 : 1)) * 40 * dp + 16 * dp, 420 * dp))
         .fixedSize()
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 12 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 12 * dp, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 12 * dp, style: .circular).strokeBorder(Sov.edge, lineWidth: 1 * dp))
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
         .focusSection()
         .onExitCommand(perform: onClose)
@@ -226,7 +243,8 @@ private struct TVMenuRow<Label: View>: View {
 
     var body: some View {
         label
-            .background(focused ? Color.white.opacity(0.12) : .clear)
+            // Material's focus state layer (onSurface at 10%), as a menu row keeps its own fill.
+            .background(focused ? Sov.focusFill : .clear)
             .contentShape(Rectangle())
     }
 }
@@ -255,7 +273,8 @@ struct TVFieldBox: View {
     }
 }
 
-/// The box a field or a text field draws: faint at rest, brighter with a white edge when focused.
+/// The box a field draws (Android's `Field`): faint at rest, the focus fill and the halo when
+/// focused.
 struct TVBoxStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { TVBox(label: configuration.label) }
 }
@@ -268,9 +287,9 @@ private struct TVBox<Label: View>: View {
         label
             .padding(.horizontal, 12 * dp)
             .frame(maxWidth: .infinity, minHeight: 40 * dp, alignment: .leading)
-            .background(.white.opacity(focused ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: 8 * dp))
-            .overlay(RoundedRectangle(cornerRadius: 8 * dp)
-                .strokeBorder(.white.opacity(focused ? 0.6 : 0.15), lineWidth: (focused ? 2 : 1) * dp))
+            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8 * dp, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 8 * dp, style: .circular).strokeBorder(Sov.hairline, lineWidth: 1 * dp))
+            .focusHalo(focused, corner: 8 * dp)
     }
 }
 
@@ -293,7 +312,8 @@ struct TVTextBox: View {
     }
 }
 
-/// A toggle row (the collections drawer's): a check box and its label, as Android's `Toggle`.
+/// A toggle pill (the collections drawer's), as Android's `Toggle`: the accent with a check when
+/// on, a hairline outline when off, the focus fill and the halo when focused.
 struct TVToggleRow: View {
     let title: String
     let on: Bool
@@ -301,17 +321,33 @@ struct TVToggleRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12 * dp) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4 * dp).fill(on ? Sov.accent : .clear)
-                    RoundedRectangle(cornerRadius: 4 * dp).strokeBorder(on ? Sov.accent : Sov.slate500, lineWidth: 1.5 * dp)
-                    if on { Image(systemName: "checkmark").font(.sov(11 * dp, .bold)).foregroundStyle(.white) }
-                }
-                .frame(width: 18 * dp, height: 18 * dp)
-                Text(title).font(.sov(14 * dp)).foregroundStyle(Sov.slate200).lineLimit(1)
+            HStack(spacing: 6 * dp) {
+                if on { Image(systemName: "checkmark").font(.sov(12 * dp, .bold)).foregroundStyle(.white) }
+                Text(title).font(.sov(14 * dp)).foregroundStyle(on ? .white : Sov.slate200).lineLimit(1)
             }
         }
-        .buttonStyle(TVBoxStyle())
+        .buttonStyle(TVTogglePillStyle(on: on))
+    }
+}
+
+private struct TVTogglePillStyle: ButtonStyle {
+    let on: Bool
+
+    func makeBody(configuration: Configuration) -> some View { TVTogglePill(label: configuration.label, on: on) }
+}
+
+private struct TVTogglePill<Label: View>: View {
+    let label: Label
+    let on: Bool
+    @Environment(\.isFocused) private var focused
+
+    var body: some View {
+        label
+            .padding(.horizontal, 12 * dp)
+            .frame(height: 32 * dp)
+            .background(on ? Sov.accent : focused ? Sov.focusFill : .clear, in: Capsule())
+            .overlay { if !on { Capsule().strokeBorder(Sov.hairline, lineWidth: 1 * dp) } }
+            .focusHalo(focused, corner: 16 * dp)
     }
 }
 
@@ -335,7 +371,7 @@ struct TVFact: View {
 
     var body: some View {
         HStack(spacing: 6 * dp) {
-            Image(systemName: symbol).font(.sov(14 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
+            Image(systemName: symbol).font(.sov(16 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
             Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
         }
     }
@@ -349,7 +385,7 @@ struct TVPanelClose: View {
     var body: some View {
         Image(systemName: "xmark").font(.sov(15 * dp, .semibold)).foregroundStyle(.white)
             .frame(width: 36 * dp, height: 36 * dp)
-            .background(.black.opacity(0.5), in: Circle())
+            .background(.black.opacity(0.5), in: Circle()) // Android's PanelClose
             .padding(12 * dp)
             .accessibilityHidden(true)
     }
@@ -370,8 +406,8 @@ extension View {
     func tvSidePanelChrome(onClose: @escaping () -> Void) -> some View {
         frame(width: 448 * dp)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Sov.surface.opacity(0.96))
-            .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.1)).frame(width: 1 * dp) }
+            .background(Sov.sheet)
+            .overlay(alignment: .leading) { Rectangle().fill(Sov.hairline).frame(width: 1 * dp) }
             .focusSection()
             .onExitCommand(perform: onClose)
     }
@@ -380,8 +416,8 @@ extension View {
     func tvDrawerChrome(onClose: @escaping () -> Void) -> some View {
         frame(width: 384 * dp)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Sov.surface.opacity(0.97))
-            .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.1)).frame(width: 1 * dp) }
+            .background(Sov.sheet)
+            .overlay(alignment: .leading) { Rectangle().fill(Sov.hairline).frame(width: 1 * dp) }
             .focusSection()
             .onExitCommand(perform: onClose)
     }
@@ -397,7 +433,7 @@ struct TVDrawerHeader: View {
         VStack(spacing: 0) {
             HStack(spacing: 12 * dp) {
                 Image(systemName: symbol).font(.sov(18 * dp)).foregroundStyle(.white)
-                Text(title).font(.sov(18 * dp, .semibold)).foregroundStyle(.white)
+                Text(title).font(TVType.panelTitle).foregroundStyle(.white)
                 if count > 0 {
                     Text("\(count) on").font(.sov(12 * dp, .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 10 * dp).padding(.vertical, 2 * dp)
@@ -408,7 +444,7 @@ struct TVDrawerHeader: View {
                     .frame(width: 36 * dp, height: 36 * dp)
             }
             .padding(.horizontal, 20 * dp).padding(.top, 20 * dp).padding(.bottom, 16 * dp)
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp).padding(.horizontal, 20 * dp)
+            Rectangle().fill(Sov.hairline).frame(height: 1 * dp).padding(.horizontal, 24 * dp)
         }
     }
 }

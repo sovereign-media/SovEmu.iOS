@@ -21,7 +21,7 @@ struct PadDiagram: View {
                 CGRect(x: origin.x + x * scale, y: origin.y + y * scale, width: w * scale, height: h * scale)
             }
             func path(_ r: CGRect, _ radius: Double) -> Path {
-                Path(roundedRect: r, cornerRadius: min(radius * scale, min(r.width, r.height) / 2), style: .continuous)
+                Path(roundedRect: r, cornerRadius: min(radius * scale, min(r.width, r.height) / 2), style: .circular)
             }
             for shape in layout.body {
                 let fill = shape.tone == 1 ? Color(white: 0.13) : Color(white: 0.27)

@@ -69,7 +69,7 @@ struct TVGamePanel: View {
                         // A paragraph at a time, so each is a step for the remote.
                         ForEach(Array(paragraphs(description).enumerated()), id: \.offset) { _, paragraph in
                             TVReadable {
-                                Text(paragraph).font(.sov(14 * dp)).foregroundStyle(Sov.slate300).lineSpacing(6 * dp)
+                                Text(paragraph).font(TVType.body).foregroundStyle(Sov.slate300).lineSpacing(TVType.bodySpacing)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -112,7 +112,7 @@ struct TVGamePanel: View {
     private var facts: some View {
         HStack(alignment: .top, spacing: 16 * dp) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(game.title).font(.sov(24 * dp, .black)).foregroundStyle(.white)
+                Text(game.title).font(.sov(24 * dp, .black)).foregroundStyle(.white).lineSpacing(4 * dp) // 24/28
                     .fixedSize(horizontal: false, vertical: true)
                 if let release = game.release {
                     Text(release).font(.sov(14 * dp, .medium)).foregroundStyle(Sov.amber200).padding(.top, 4 * dp)
@@ -146,7 +146,7 @@ struct TVGamePanel: View {
         let played = game.playCount > 0
             ? "Played \(game.playCount)× · last \(formatAgo(GameIndex.playedAt(game.lastPlayedAt), now: now))" : "Not played yet"
         return VStack(alignment: .leading, spacing: 12 * dp) {
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp)
+            Rectangle().fill(Sov.hairline).frame(height: 1 * dp)
             Text("\(played) · \(game.path) · \(formatSize(game.size))").font(.sov(12 * dp)).foregroundStyle(Sov.slate500)
         }
         .padding(.top, 4 * dp)
@@ -169,7 +169,7 @@ private struct TVReadable<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6 * dp).fill(.white.opacity(focused ? 0.08 : 0)).padding(-6 * dp))
+            .background(RoundedRectangle(cornerRadius: 6 * dp, style: .circular).fill(focused ? Sov.focusFill : .clear).padding(-6 * dp))
             .focusable()
             .focused($focused)
             .animation(.easeOut(duration: 0.15), value: focused)
@@ -203,7 +203,7 @@ private struct TVPanelArt: View {
                     RemoteImage(path: cover, contentMode: .fit)
                         .frame(width: proxy.size.height * 0.5 * (game.thumbAspect ?? defaultBoxAspect),
                                height: proxy.size.height * 0.5)
-                        .clipShape(RoundedRectangle(cornerRadius: 6 * dp))
+                        .clipShape(RoundedRectangle(cornerRadius: 6 * dp, style: .circular))
                         .padding(.leading, 20 * dp).padding(.bottom, 12 * dp)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
@@ -215,7 +215,7 @@ private struct TVPanelArt: View {
 }
 
 /// A save, as a button that starts the game from it: its screenshot, slot and age. Focused, the
-/// screenshot gets a white edge and a play mark.
+/// screenshot gets the focus halo and a play mark.
 private struct TVSaveThumb: View {
     let save: SaveSlot
     let onTap: () -> Void
@@ -237,7 +237,7 @@ private struct TVSaveBody: View {
     @Environment(\.isFocused) private var focused
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6 * dp)
+        let shape = RoundedRectangle(cornerRadius: 6 * dp, style: .circular)
         VStack(alignment: .leading, spacing: 4 * dp) {
             // At the shape the player shows it, the raw frame stretched to it (SovEmu.Web's).
             let aspect = save.screenshotAspect ?? 4 / 3
@@ -245,12 +245,14 @@ private struct TVSaveBody: View {
                 SaveShot(path: save.screenshotUrl, aspect: aspect)
                 if focused {
                     Color.black.opacity(0.35)
-                    Image(systemName: "play.fill").font(.sov(20 * dp)).foregroundStyle(.white)
+                    Image(systemName: "play.fill").font(.sov(22 * dp)).foregroundStyle(.white)
                 }
             }
             .aspectRatio(aspect, contentMode: .fit)
+            .background(.black)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(focused ? 0.8 : 0.1), lineWidth: (focused ? 3 : 1) * dp))
+            .overlay { if !focused { shape.strokeBorder(Sov.hairline, lineWidth: 1 * dp) } }
+            .focusHalo(focused, corner: 6 * dp)
             Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.sov(12 * dp, .semibold))
                 .foregroundStyle(focused ? .white : Sov.slate300)
             Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.sov(11 * dp))
@@ -311,7 +313,7 @@ struct TVCollectionsDrawer: View {
                     }
                     if let error { Text(error).font(.sov(14 * dp)).foregroundStyle(Sov.red300) }
                 }
-                .padding(20 * dp)
+                .padding(24 * dp)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

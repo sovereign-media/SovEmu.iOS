@@ -740,7 +740,7 @@ struct GameMenuView: View {
         .frame(maxWidth: preview != nil ? 720 : diagrams == nil ? 380 : 460)
         .frame(maxHeight: diagrams == nil ? 520 : 640)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(red: 0.082, green: 0.098, blue: 0.133), in: RoundedRectangle(cornerRadius: 16))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16, style: .circular))
         .overlay {
             if let prompt {
                 VStack(spacing: 16) {
@@ -749,7 +749,7 @@ struct GameMenuView: View {
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 16))
+                .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .circular))
             }
         }
     }
@@ -793,8 +793,8 @@ struct GameMenuView: View {
                     if !image.isEmpty { RemoteImage(path: image, contentMode: .fit, pixelated: true) }
                 }
                 .frame(width: 64, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.1), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .circular).stroke(Sov.hairline, lineWidth: 1))
             }
             if item.image != nil, let detail = item.detail {
                 VStack(alignment: .leading, spacing: 2) {
@@ -822,6 +822,6 @@ struct GameMenuView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
-        .background(focused ? Color.white.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .background(focused ? Color.white.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .circular))
     }
 }

@@ -42,7 +42,7 @@ struct TVGamePanelHost: View {
                 onClose: onClose)
                 .disabled(collectionsOpen)
             if collectionsOpen {
-                Color.black.opacity(0.6).ignoresSafeArea().transition(.opacity)
+                Sov.scrim.ignoresSafeArea().transition(.opacity)
                 TVCollectionsDrawer(game: game) {
                     collectionsOpen = false
                     backToCollections += 1

@@ -66,8 +66,8 @@ struct SystemView: View {
                             .foregroundStyle(Sov.slate400)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 80).padding(.horizontal, 32)
-                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15), lineWidth: 1))
+                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .circular))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .circular).stroke(.white.opacity(0.15), lineWidth: 1))
                             .padding(.vertical, 48)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: onTV(size == .regular ? 152 : 140, tv: 250)), spacing: onTV(16, tv: 40))], spacing: 24) {
@@ -125,7 +125,7 @@ struct SystemView: View {
                 Label("BIOS missing: games will not start", systemImage: "cpu")
                     .font(.sov(12, .semibold)).foregroundStyle(Sov.amber200)
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(Color(hex: 0xF59E0B).opacity(0.2), in: Capsule())
+                    .background(Sov.amber500.opacity(0.2), in: Capsule())
             }
         }
         .padding(.top, 8)
@@ -141,7 +141,7 @@ struct SystemView: View {
             } label: {
                 ChipLabel(title: settings.sort.label, symbol: "arrow.up.arrow.down")
             }
-            Rectangle().fill(.white.opacity(0.1)).frame(width: 1, height: 20).padding(.horizontal, 4)
+            Rectangle().fill(Sov.hairline).frame(width: 1, height: 20).padding(.horizontal, 4)
             Button { filtersOpen = true } label: {
                 ChipLabel(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: "slider.horizontal.3", on: filterCount > 0)
             }
@@ -151,8 +151,8 @@ struct SystemView: View {
         }
         .buttonStyle(.plain)
         .padding(4)
-        .background(Sov.surface.opacity(0.9), in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 1))
+        .background(Sov.glass, in: Capsule())
+        .overlay(Capsule().stroke(Sov.hairline, lineWidth: 1))
     }
 
     private func closePanel() {
@@ -201,17 +201,17 @@ private struct CoverCard: View {
                         Label("\(game.discs)", systemImage: partSymbol(game.partKind))
                             .font(.sov(12, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).frame(height: 24)
-                            .background(.black.opacity(0.7), in: Capsule()).padding(8)
+                            .background(Sov.badge, in: Capsule()).padding(8)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
                         Image(systemName: "checkmark.circle.fill").font(.sov(16)).foregroundStyle(.white)
-                            .frame(width: 24, height: 24).background(.black.opacity(0.7), in: Circle()).padding(8)
+                            .frame(width: 24, height: 24).background(Sov.badge, in: Circle()).padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay { if isOpen { RoundedRectangle(cornerRadius: 12).stroke(Sov.accent, lineWidth: 2) } }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .circular))
+                .overlay { if isOpen { RoundedRectangle(cornerRadius: 12, style: .circular).stroke(Sov.accent, lineWidth: 2) } }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(game.title).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     let players = maxPlayers(game.players)
@@ -316,7 +316,7 @@ struct GamePanel: View {
                     let history = game.playCount > 0
                         ? "Played \(game.playCount)× · last \(formatAgo(GameIndex.playedAt(game.lastPlayedAt), now: now))" : "Not played yet"
                     VStack(alignment: .leading, spacing: 12) {
-                        Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
+                        Rectangle().fill(Sov.hairline).frame(height: 1)
                         Text("\(history) · \(game.path) · \(formatSize(game.size))").font(.sov(12)).foregroundStyle(Sov.slate500)
                     }
                     .padding(.top, 4)
@@ -341,7 +341,7 @@ struct GamePanel: View {
                 RemoteImage(path: game.cover ?? game.thumb, contentMode: .fit)
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .frame(height: 96)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .circular))
                     .padding(.leading, 20).padding(.bottom, 12)
             }
         }
@@ -370,8 +370,8 @@ private struct SaveThumb: View {
                     RemoteImage(path: save.screenshotUrl, contentMode: .fit, pixelated: true)
                 }
                 .aspectRatio(4 / 3, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.1), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .circular).stroke(Sov.hairline, lineWidth: 1))
                 Text(save.slot == autoSlot ? "Auto save" : "Slot \(save.slot)").font(.sov(12, .semibold)).foregroundStyle(Sov.slate300)
                 Text(formatAgo(Int64(save.savedAt), now: Int64(Date().timeIntervalSince1970))).font(.sov(11)).foregroundStyle(Sov.slate500)
             }

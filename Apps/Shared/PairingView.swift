@@ -115,14 +115,17 @@ private struct CodeWords: View {
 }
 
 /// A QR code, sharp at any size: Core Image's generator, scaled without smoothing, dark on a
-/// light margin so a phone's camera reads it.
+/// light margin so a phone's camera reads it. The Apple TV's is Android's TV `QrImage`'s (10 dp
+/// of margin, 8 dp corners).
 struct QRCodeImage: View {
     let text: String
+    var margin: CGFloat = 8
+    var corner: CGFloat = 8
 
     var body: some View {
         if let image = Self.render(text) {
             Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
-                .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                .padding(margin).background(.white, in: RoundedRectangle(cornerRadius: corner, style: .circular))
         }
     }
 

@@ -15,8 +15,39 @@ enum Sov {
     static let slate950 = Color(hex: 0x020617)
     static let red300 = Color(hex: 0xFCA5A5)
     static let red400 = Color(hex: 0xF87171)
+    static let red500 = Color(hex: 0xEF4444)
     static let red700 = Color(hex: 0xB91C1C)
     static let amber200 = Color(hex: 0xFDE68A)
+    static let amber500 = Color(hex: 0xF59E0B)
+    static let emerald400 = Color(hex: 0x34D399)
+    static let blue900 = Color(hex: 0x1E3A8A)
+    /// For drawings (the controller diagrams), never text: muted text is `slate400`.
+    static let muted = Color(hex: 0x8B93A7)
+
+    // MARK: Roles
+    // One value each, as Android's `Sov` (SovEmu.Android#184), so a screen never picks its own
+    // grey or alpha.
+
+    /// The top of the signed-out screens' gradient, and of the empty hero's glow.
+    static let backdrop = Color(hex: 0x1E2A4A)
+    /// Thin borders and dividers on the dark ground; `edge` is the opaque one, for dialogs.
+    static let hairline = Color.white.opacity(0.1)
+    /// A focused control's or row's fill, under its focus halo.
+    static let focusFill = Color.white.opacity(0.1)
+    /// Bars and panels the page shows through: the dock, the chip strip, the Account panels.
+    static let glass = surface.opacity(0.9)
+    /// Side panels and drawers over the page.
+    static let sheet = surface.opacity(0.96)
+    /// Behind a sheet or a drawer, the page still showing (Android's `SCRIM_ALPHA`).
+    static let scrim = Color.black.opacity(0.6)
+    /// Behind a question (Quit, no controller) or a full-screen page over a game.
+    static let dialogScrim = Color.black.opacity(0.7)
+    /// A black chip over a game or artwork: a toast, a notice, the track playing.
+    static let overlay = Color.black.opacity(0.85)
+    /// A small label over artwork or a game: a disc count, a chip in a corner.
+    static let badge = Color.black.opacity(0.7)
+    /// A failure's box, behind its `red300` text.
+    static let errorFill = red500.opacity(0.15)
 }
 
 extension Color {
@@ -41,7 +72,7 @@ struct SystemBadge: View {
             .font(.sov(large ? 14 : 12, .black))
             .foregroundStyle(.white)
             .padding(.horizontal, large ? 10 : 8).padding(.vertical, large ? 4 : 2)
-            .background(colour, in: RoundedRectangle(cornerRadius: large ? 8 : 6))
+            .background(colour, in: RoundedRectangle(cornerRadius: large ? 8 : 6, style: .circular))
     }
 }
 
@@ -144,9 +175,9 @@ struct SovButtonStyle: ButtonStyle {
             .foregroundStyle(fg)
             .padding(.horizontal, large ? 20 : 12)
             .frame(height: large ? 44 : 36)
-            .background(bg, in: RoundedRectangle(cornerRadius: 6))
+            .background(bg, in: RoundedRectangle(cornerRadius: 6, style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: 6).stroke(Sov.edge, lineWidth: 1) }
+                if variant == .outline { RoundedRectangle(cornerRadius: 6, style: .circular).stroke(Sov.edge, lineWidth: 1) }
             }
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -222,15 +253,22 @@ func partSymbol(_ kind: PartKind?) -> String {
     }
 }
 
-/// CRT scan lines: a dark line every three points, drawn over the menus (never over a game).
+/// CRT scan lines over the menus (never over a game), as Android's `Modifier.scanlines`: one dark
+/// row a physical pixel tall in every three pixels, so a 4K Apple TV draws them as fine as a
+/// 1080p one.
 struct Scanlines: View {
+    @Environment(\.displayScale) private var scale
+
     var body: some View {
         Canvas { context, size in
+            let pixel = 1 / scale
+            var path = Path()
             var y: CGFloat = 0
             while y < size.height {
-                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.22)))
-                y += 3
+                path.addRect(CGRect(x: 0, y: y, width: size.width, height: pixel))
+                y += 3 * pixel
             }
+            context.fill(path, with: .color(.black.opacity(0x73 / 255)))
         }
         .allowsHitTesting(false)
         .ignoresSafeArea()

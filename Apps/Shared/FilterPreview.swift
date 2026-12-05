@@ -1,5 +1,5 @@
-// The display filter page's preview, as SovEmu.Android's and the web client's: the paused game
-// drawn with the filter under the focus, before it is chosen.
+// The display filter page's preview, as SovEmu.Android's (`FilterPreviewBox.kt`) and the web
+// client's: the paused game drawn with the filter under the focus, before it is chosen.
 import SovEmuKit
 import SwiftUI
 
@@ -12,11 +12,21 @@ struct FilterPreview: View {
     /// Its width; its height is three quarters of it.
     var width: CGFloat
 
+    /// Android's 10 dp corner and 1 dp edge (`FilterPreviewBox`), in points: 1.5 to the dp on a TV.
+    #if os(tvOS)
+    private static let unit: CGFloat = 1.5
+    #else
+    private static let unit: CGFloat = 1
+    #endif
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10 * Self.unit, style: .circular)
         Still(source: source, filter: filter)
             .frame(width: width, height: width * 3 / 4)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Sov.edge, lineWidth: 1))
+            // Black behind the picture, as Android's, where the game draws narrower than the box.
+            .background(.black)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Sov.edge, lineWidth: 1 * Self.unit))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

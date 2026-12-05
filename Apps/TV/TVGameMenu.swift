@@ -1,6 +1,7 @@
-// The in-game menu on a TV, as SovEmu.Android's (`Player.kt`: `InGameMenu`, `MenuItem`,
-// `SlotItem`; `Cheats.kt`: `CheatsPage`), which its TV app draws on a 1280 dp screen: every size
-// here is Android's, at 1.5 points to the dp. The rows and their navigation are the shared
+// The in-game menu on a TV, as SovEmu.Android's (`InGameMenu.kt`: `InGameMenu`, `MenuPanel`,
+// `MenuItem`, `SlotItem`; `DisplayFilters.kt`: `DisplayFilterChoices`; `Cheats.kt`: `CheatsPage`;
+// `Ui.kt`: `SovButton`, `SovSwitch`), which its TV app draws on a 1280 dp screen: every size here
+// is Android's, at 1.5 points to the dp. The rows and their navigation are the shared
 // `GameMenu`'s; this only draws them.
 import SovEmuKit
 import SwiftUI
@@ -16,7 +17,7 @@ enum TVMenuStyle {
 }
 
 /// The menu's panel over the paused game: the system's badge and the page's title, then its
-/// rows, the focused one filled with the accent. 360 dp wide on the main page, 480 on the others.
+/// rows, the focused one under the focus halo. 360 dp wide on the main page, 480 on the others.
 struct TVGameMenu: View {
     let title: String
     let system: SystemSummary
@@ -35,10 +36,11 @@ struct TVGameMenu: View {
             column
             if let preview { preview.padding(.top, dp(40)) }
         }
-        .padding(dp(12))
+        // 20 dp, as every question's panel: room for a row's halo, which reaches 15 dp out.
+        .padding(dp(20))
         .frame(width: preview != nil ? dp(720) : style == .main ? dp(360) : dp(480), alignment: .leading)
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
-        .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(16), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
     }
 
     private var column: some View {
@@ -66,7 +68,7 @@ struct TVGameMenu: View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             // Quit sits under a rule, apart from the rest.
             if item.id == "quit" {
-                Rectangle().fill(Sov.edge).frame(height: dp(1)).padding(.vertical, dp(4))
+                Rectangle().fill(Sov.hairline).frame(height: dp(1)).padding(.vertical, dp(4))
             }
             TVMenuRow(item: item, focused: index == focus)
         }
@@ -83,7 +85,9 @@ struct TVGameMenu: View {
     // MARK: - Cheats
 
     /// The cheats (each with its switch and a delete button beside it), then a rule, and adding
-    /// one. A long list scrolls, the focused row kept in view (520 dp at most, as Android's).
+    /// one. A long list scrolls, the focused row kept in view (520 dp at most, as Android's). The
+    /// scroll view reaches out by the halo's reach on every side (its rows padded back in), so it
+    /// clips the rows it scrolls away, never the focused row's halo.
     @ViewBuilder private var cheatRows: some View {
         let cheats = Array(items.enumerated()).filter { $0.element.isOn != nil }
         let add = items.firstIndex { $0.id == "add" }
@@ -96,8 +100,10 @@ struct TVGameMenu: View {
                                 .id(item.id)
                         }
                     }
+                    .padding(FocusHalo.reach)
                 }
-                .frame(height: min(CGFloat(cheats.count) * dp(60) - dp(4), dp(380)))
+                .frame(height: min(CGFloat(cheats.count) * dp(60) - dp(4), dp(380)) + 2 * FocusHalo.reach)
+                .padding(-FocusHalo.reach)
                 .onChange(of: focus, initial: true) { _, new in
                     if items.indices.contains(new) { withAnimation { proxy.scrollTo(items[new].id, anchor: .center) } }
                 }
@@ -112,35 +118,35 @@ struct TVGameMenu: View {
     }
 }
 
-/// A row of the menu: its icon, its label and an optional second line; the accent at 45% when
-/// focused.
+/// A row of the menu: its icon, its label and an optional second line; the focus fill under the
+/// halo when focused. The one in force of a choice (a display filter) takes a check for its icon,
+/// and a row without one keeps its space, so a list of choices lines up with the one marked.
 private struct TVMenuRow: View {
     let item: MenuItem
     let focused: Bool
 
     var body: some View {
         HStack(spacing: dp(12)) {
-            if let icon = item.icon {
-                Image(systemName: icon).font(.sov(dp(16)))
+            if let icon = item.checked ? "checkmark" : item.icon {
+                Image(systemName: icon).font(.sov(dp(18)))
                     .foregroundStyle(focused ? .white : Sov.slate400)
-                    .frame(width: dp(18), height: dp(18))
+                    .frame(width: dp(20), height: dp(20))
+            } else {
+                Color.clear.frame(width: dp(18), height: dp(18))
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).font(.sov(dp(16))).foregroundStyle(.white).lineLimit(1)
                 if let detail = item.detail {
-                    Text(detail).font(.sov(dp(12))).foregroundStyle(Sov.slate400)
+                    Text(detail).font(TVType.rowHint).lineSpacing(TVType.rowHintSpacing).foregroundStyle(Sov.slate400)
                 }
             }
             .padding(.vertical, item.detail == nil ? 0 : dp(6))
             Spacer(minLength: 0)
-            if item.checked {
-                Image(systemName: "checkmark").font(.sov(dp(16), .semibold))
-                    .foregroundStyle(focused ? .white : Sov.accent)
-            }
         }
         .padding(.horizontal, dp(12))
         .frame(minHeight: dp(44))
-        .background(focused ? Sov.accent.opacity(0.45) : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
+        .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
     }
 }
@@ -159,8 +165,8 @@ private struct TVSlotRow: View {
                 if let image = item.image, !image.isEmpty { SaveShot(path: image, aspect: aspect) }
             }
             .frame(width: dp(56) * aspect, height: dp(56))
-            .clipShape(RoundedRectangle(cornerRadius: dp(6)))
-            .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(0.1), lineWidth: dp(1)))
+            .clipShape(RoundedRectangle(cornerRadius: dp(6), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).font(.sov(dp(16), .semibold)).foregroundStyle(.white)
                 if let detail = item.detail {
@@ -171,13 +177,15 @@ private struct TVSlotRow: View {
         }
         .padding(.horizontal, dp(10))
         .frame(height: dp(72))
-        .background(focused ? Sov.accent.opacity(0.45) : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+        .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
+        .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
     }
 }
 
 /// A cheat: its name (or code), the code under it, and its switch; the delete button beside it
-/// takes the focus with right, and gives it back with left.
+/// takes the focus with right, and gives it back with left. Each shows the halo over the focus
+/// fill; Delete's glyph turns red as it takes the focus, as a warning.
 private struct TVCheatRow: View {
     let item: MenuItem
     let focused: Bool
@@ -187,7 +195,7 @@ private struct TVCheatRow: View {
         HStack(spacing: dp(6)) {
             HStack(spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.title).font(.sov(dp(15), .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(item.title).font(TVType.rowLabel).foregroundStyle(.white).lineLimit(1)
                     if let detail = item.detail {
                         Text(detail).font(.system(size: dp(12), design: .monospaced)).foregroundStyle(Sov.slate400).lineLimit(1)
                     }
@@ -197,16 +205,19 @@ private struct TVCheatRow: View {
             }
             .padding(.horizontal, dp(12))
             .frame(height: dp(56))
-            .background(focused && !deleteFocused ? Sov.accent.opacity(0.45) : .clear, in: RoundedRectangle(cornerRadius: dp(10)))
+            .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
+            .focusHalo(focused && !deleteFocused, corner: dp(10))
             Image(systemName: "xmark").font(.sov(dp(16)))
-                .foregroundStyle(deleteFocused ? .white : Sov.slate400)
+                .foregroundStyle(deleteFocused ? Sov.red400 : Sov.slate400)
                 .frame(width: dp(44), height: dp(44))
-                .background(deleteFocused ? Color(hex: 0xEF4444).opacity(0.33) : .white.opacity(0.06), in: Circle())
+                .background(deleteFocused ? Sov.focusFill : .white.opacity(0.06), in: Circle())
+                .focusHalo(deleteFocused, corner: dp(22))
         }
     }
 }
 
-/// A switch's look (the row is what takes the press).
+/// A switch's look (the row is what takes the press), as Android's `SovSwitch`: the accent when on,
+/// the opaque edge when off.
 private struct TVSwitch: View {
     let on: Bool
 
@@ -214,7 +225,7 @@ private struct TVSwitch: View {
         Circle().fill(.white).frame(width: dp(18), height: dp(18))
             .padding(dp(3))
             .frame(width: dp(44), height: dp(24), alignment: on ? .trailing : .leading)
-            .background(on ? Sov.accent : .white.opacity(0.15), in: Capsule())
+            .background(on ? Sov.accent : Sov.edge, in: Capsule())
     }
 }
 
@@ -231,7 +242,7 @@ struct TVMenuBadge: View {
             .font(.sov(dp(large ? 14 : 12), .black))
             .foregroundStyle(.white)
             .padding(.horizontal, dp(large ? 10 : 8)).padding(.vertical, dp(large ? 4 : 2))
-            .background(colour, in: RoundedRectangle(cornerRadius: dp(large ? 8 : 6)))
+            .background(colour, in: RoundedRectangle(cornerRadius: dp(large ? 8 : 6), style: .circular))
     }
 }
 
@@ -245,7 +256,8 @@ struct TVMenuEyebrow: View {
 }
 
 /// Android's `SovButton`, drawn for a row the menu's own focus drives: a rounded pill per role,
-/// with a white ring outside it when focused (the space for the ring is always there).
+/// with the focus halo outside it when focused (the 3 dp round it kept, as `TVSovButton`'s:
+/// screens are laid out with it).
 struct TVButtonLabel: View {
     enum Variant { case primary, outline, glass }
 
@@ -265,21 +277,19 @@ struct TVButtonLabel: View {
         case .glass: .white.opacity(focused ? 0.25 : 0.15)
         }
         HStack(spacing: dp(8)) {
-            if let symbol { Image(systemName: symbol).font(.sov(dp(15), .semibold)) }
+            if let symbol { Image(systemName: symbol).font(.sov(dp(16), .semibold)) }
             Text(title).font(.sov(dp(large ? 16 : 14), .semibold)).lineLimit(1)
         }
         .foregroundStyle(fg)
         .padding(.horizontal, dp(large ? 20 : 12))
         .frame(maxWidth: wide ? .infinity : nil)
         .frame(height: dp(large ? 44 : 36))
-        .background(bg, in: RoundedRectangle(cornerRadius: dp(6)))
+        .background(bg, in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
         .overlay {
-            if variant == .outline { RoundedRectangle(cornerRadius: dp(6)).strokeBorder(Sov.edge, lineWidth: dp(1)) }
+            if variant == .outline { RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)) }
         }
+        .focusHalo(focused, corner: dp(6))
         .padding(dp(3))
-        .overlay {
-            RoundedRectangle(cornerRadius: dp(9)).strokeBorder(.white.opacity(focused ? 0.7 : 0), lineWidth: dp(3))
-        }
     }
 }
 
@@ -307,21 +317,19 @@ struct TVMenuButtonStyle: ButtonStyle {
             case .glass: .white.opacity(focused ? 0.25 : 0.15)
             }
             HStack(spacing: dp(8)) {
-                if let symbol { Image(systemName: symbol).font(.sov(dp(15), .semibold)) }
+                if let symbol { Image(systemName: symbol).font(.sov(dp(16), .semibold)) }
                 configuration.label.font(.sov(dp(16), .semibold)).lineLimit(1)
             }
             .foregroundStyle(fg)
             .padding(.horizontal, dp(20))
             .frame(height: dp(44))
-            .background(bg, in: RoundedRectangle(cornerRadius: dp(6)))
+            .background(bg, in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: dp(6)).strokeBorder(Sov.edge, lineWidth: dp(1)) }
+                if variant == .outline { RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)) }
             }
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .focusHalo(focused, corner: dp(6))
             .padding(dp(3))
-            .overlay {
-                RoundedRectangle(cornerRadius: dp(9)).strokeBorder(.white.opacity(focused ? 0.7 : 0), lineWidth: dp(3))
-            }
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.12), value: focused)
         }
     }

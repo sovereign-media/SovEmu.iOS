@@ -8,22 +8,19 @@ import SwiftUI
 /// One Android TV dp (or sp) in tvOS points: Android lays the TV out 1280 dp wide, tvOS 1920.
 private func dp(_ value: CGFloat) -> CGFloat { value * 1.5 }
 
-/// Android's `Sov.Muted`.
-private let muted = Color(hex: 0x8B93A7)
-
 /// The panel both pages sit on.
 private extension View {
     func controllersPanel() -> some View {
         padding(dp(20))
-            .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16)))
-            .overlay(RoundedRectangle(cornerRadius: dp(16)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+            .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(16), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
     }
 }
 
 /// A gamepad in an accent circle: a device's mark.
 private struct DeviceMark: View {
     var body: some View {
-        Image(systemName: "gamecontroller").font(.sov(dp(17))).foregroundStyle(Sov.accent)
+        Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(Sov.accent)
             .frame(width: dp(40), height: dp(40))
             .background(Sov.accent.opacity(0.2), in: Circle())
     }
@@ -44,11 +41,11 @@ struct TVControllerList: View {
         let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
-                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(Sov.accent)
-                Text("Controllers").font(.sov(dp(22), .bold)).foregroundStyle(.white)
+                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(.white)
+                Text("Controllers").font(TVType.dialogTitle).foregroundStyle(.white)
             }
             Text("Any paired controller appears here.")
-                .font(.sov(dp(13))).foregroundStyle(muted).lineSpacing(dp(5))
+                .font(TVType.rowHint).foregroundStyle(Sov.slate400).lineSpacing(TVType.rowHintSpacing)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, dp(6)).padding(.bottom, dp(12))
             VStack(spacing: dp(10)) {
@@ -89,7 +86,7 @@ struct TVControllerList: View {
             }
             if menu.cannotIdentify.contains(key) {
                 Text(Identify.unsupported(device.identity.name, on: .current))
-                    .font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                    .font(TVType.rowHint).foregroundStyle(Sov.amber200).lineSpacing(TVType.rowHintSpacing)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(6)) {
@@ -107,8 +104,8 @@ struct TVControllerList: View {
         }
         .padding(dp(14))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(.white.opacity(0.08), lineWidth: dp(1)))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(12), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
     }
 }
 
@@ -123,16 +120,19 @@ private struct LatencyPanel: View {
             case .measuring:
                 Text(LatencyCheck.instruction).font(.sov(dp(14))).foregroundStyle(.white)
             case .noAnalog:
-                Text(LatencyCheck.noAnalog).font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                Text(LatencyCheck.noAnalog).font(TVType.rowHint).foregroundStyle(Sov.amber200)
+                    .lineSpacing(TVType.rowHintSpacing)
             case .done(nil):
-                Text(LatencyCheck.tooFew).font(.sov(dp(13))).foregroundStyle(Sov.amber200).lineSpacing(dp(5))
+                Text(LatencyCheck.tooFew).font(TVType.rowHint).foregroundStyle(Sov.amber200)
+                    .lineSpacing(TVType.rowHintSpacing)
             case .done(let result?):
-                Text(result.summary(.current)).font(.sov(dp(14), .semibold)).lineSpacing(dp(5))
+                Text(result.summary(.current)).font(TVType.body.weight(.semibold)).lineSpacing(TVType.bodySpacing)
                     .foregroundStyle(colour(result.verdict))
                 Text(result.detail).font(.sov(dp(12))).foregroundStyle(Sov.slate400)
             }
             if state != .noAnalog {
-                Text(LatencyCheck.help(.current)).font(.sov(dp(12))).foregroundStyle(muted).lineSpacing(dp(5))
+                Text(LatencyCheck.help(.current)).font(TVType.caption).foregroundStyle(Sov.slate400)
+                    .lineSpacing(TVType.captionSpacing)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -147,8 +147,8 @@ private struct LatencyPanel: View {
     }
 }
 
-/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's, and
-/// ringed in white with the focus.
+/// A player's pill, as Android's `Toggle`: the accent, with a tick, when it is the device's, else
+/// edged; the focus fill and the halo with the focus.
 private struct PlayerToggle: View {
     let number: Int
     let on: Bool
@@ -156,20 +156,15 @@ private struct PlayerToggle: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            if on { Image(systemName: "checkmark").font(.sov(dp(12), .bold)) }
+            if on { Image(systemName: "checkmark").font(.sov(dp(14), .semibold)) }
             Text("\(number)").font(.sov(dp(14), .semibold))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, dp(12))
         .frame(height: dp(32))
-        .background(on ? Sov.accent : focused ? .white.opacity(0.1) : .clear, in: Capsule())
-        .overlay {
-            if focused {
-                Capsule().strokeBorder(.white.opacity(0.6), lineWidth: dp(2))
-            } else if !on {
-                Capsule().strokeBorder(.white.opacity(0.15), lineWidth: dp(1))
-            }
-        }
+        .background(on ? Sov.accent : focused ? Sov.focusFill : .clear, in: Capsule())
+        .overlay { if !on { Capsule().strokeBorder(Sov.hairline, lineWidth: dp(1)) } }
+        .focusHalo(focused, corner: dp(16))
     }
 }
 
@@ -196,7 +191,7 @@ struct TVDevicePage: View {
                 if menu.loading || menu.loadError != nil {
                     // Another system chosen: its mappings load in place.
                     Text(menu.loadError ?? "Loading \(menu.systemChoice)…").font(.sov(dp(16)))
-                        .foregroundStyle(menu.loadError != nil ? Sov.amber200 : Sov.slate300)
+                        .foregroundStyle(menu.loadError != nil ? Sov.red300 : Sov.slate300)
                         .padding(.vertical, dp(8))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else {
@@ -238,10 +233,10 @@ struct TVDevicePage: View {
         HStack(spacing: dp(12)) {
             DeviceMark()
             VStack(alignment: .leading, spacing: 0) {
-                Text(menu.openDevice?.identity.name ?? "").font(.sov(dp(20), .bold)).foregroundStyle(.white)
+                Text(menu.openDevice?.identity.name ?? "").font(TVType.dialogTitle).foregroundStyle(.white)
                     .lineLimit(1)
                 if let device = menu.openDevice {
-                    Text("In force here: \(menu.inForce(device))").font(.sov(dp(12))).foregroundStyle(Sov.slate400)
+                    Text("In force here: \(menu.inForce(device))").font(TVType.caption).foregroundStyle(Sov.slate400)
                 }
             }
             Spacer(minLength: 0)
@@ -261,7 +256,7 @@ struct TVDevicePage: View {
     private func banner(rows: [(offset: Int, element: MenuItem)]) -> some View {
         let capture = menu.capture
         return HStack(spacing: dp(10)) {
-            Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.sov(dp(16)))
+            Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.sov(dp(18)))
                 .foregroundStyle(capture == nil ? Sov.slate400 : .white)
             if let capture {
                 let back = capture.identity.isKeyboard ? "Esc" : capture.identity.family.label(.east)
@@ -275,8 +270,8 @@ struct TVDevicePage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, dp(14)).padding(.vertical, dp(10))
-        .background(capture == nil ? .white.opacity(0.04) : Sov.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: dp(10)))
-        .overlay { if capture != nil { RoundedRectangle(cornerRadius: dp(10)).strokeBorder(Sov.accent, lineWidth: dp(1)) } }
+        .background(capture == nil ? .white.opacity(0.04) : Sov.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
+        .overlay { if capture != nil { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(1)) } }
         .padding(.vertical, dp(12))
     }
 
@@ -315,9 +310,10 @@ private struct SystemField: View {
             .foregroundStyle(.white)
             .padding(.horizontal, dp(12))
             .frame(height: dp(40))
-            .background(.white.opacity(focused ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: dp(8)))
-            .overlay(RoundedRectangle(cornerRadius: dp(8))
-                .strokeBorder(focused ? .white.opacity(0.6) : .white.opacity(0.1), lineWidth: dp(focused ? 2 : 1)))
+            // As `TVBoxStyle`: the focus fill and the halo with the focus, the hairline always.
+            .background(focused ? Sov.focusFill : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: dp(8), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(8), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
+            .focusHalo(focused, corner: dp(8))
         }
         .frame(width: dp(280))
         .accessibilityLabel("System: \(name)")
@@ -348,7 +344,8 @@ private struct SystemChoices: View {
                         .foregroundStyle(Sov.slate200)
                         .padding(.horizontal, dp(12))
                         .frame(width: dp(280), height: dp(40))
-                        .background(i == focus ? Color.white.opacity(0.12) : .clear)
+                        // A menu's row keeps its own fill, no halo: the menu's rounded box would cut it.
+                        .background(i == focus ? Sov.focusFill : .clear)
                         .id(i)
                     }
                 }
@@ -358,9 +355,9 @@ private struct SystemChoices: View {
         }
         .frame(width: dp(280), height: min(CGFloat(choices.count) * dp(40) + dp(16), dp(420)))
         // tvOS's scroll views don't clip: the lit row stays inside the box.
-        .clipShape(RoundedRectangle(cornerRadius: dp(12)))
-        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12)))
-        .overlay(RoundedRectangle(cornerRadius: dp(12)).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .clipShape(RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: dp(12), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 }
@@ -373,13 +370,14 @@ private struct KeyCap: View {
     var body: some View {
         Text(text).font(.sov(dp(13), .bold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, dp(8)).padding(.vertical, dp(3))
-            .background(accent ? Sov.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6)))
-            .overlay(RoundedRectangle(cornerRadius: dp(6)).strokeBorder(.white.opacity(accent ? 0.4 : 0.15), lineWidth: dp(1)))
+            .background(accent ? Sov.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6), style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: dp(6), style: .circular).strokeBorder(.white.opacity(accent ? 0.4 : 0.15), lineWidth: dp(1)))
     }
 }
 
 /// One of the system's buttons and what drives it: the console's label, then the bound inputs as
-/// key caps. Focus fills it with the accent; waiting for an input, it says so.
+/// key caps. Focus is the halo's, over the focus fill; waiting for an input, it says so (the accent,
+/// edged, with no halo).
 private struct BindingRow: View {
     let item: MenuItem
     let focused: Bool
@@ -387,7 +385,7 @@ private struct BindingRow: View {
 
     var body: some View {
         HStack(spacing: dp(8)) {
-            Text(item.title).font(.sov(dp(15), .semibold)).foregroundStyle(.white).lineLimit(1)
+            Text(item.title).font(TVType.rowLabel).foregroundStyle(.white).lineLimit(1)
             Spacer(minLength: 0)
             let keys = item.keys ?? []
             if capturing {
@@ -401,14 +399,12 @@ private struct BindingRow: View {
         .padding(.horizontal, dp(12))
         .frame(height: dp(48))
         .background(
-            capturing ? Sov.accent.opacity(0.35) : focused ? Sov.accent.opacity(0.22) : .clear,
-            in: RoundedRectangle(cornerRadius: dp(10)))
+            capturing ? Sov.accent.opacity(0.35) : focused ? Sov.focusFill : .clear,
+            in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .overlay {
-            if focused || capturing {
-                RoundedRectangle(cornerRadius: dp(10))
-                    .strokeBorder(capturing ? Sov.accent : .white.opacity(0.6), lineWidth: dp(2))
-            }
+            if capturing { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(2)) }
         }
+        .focusHalo(focused && !capturing, corner: dp(10))
     }
 }
 
@@ -432,18 +428,18 @@ private struct DiagramPanels: View {
         } else {
             Text("Keyboard: keys are listed by name.").font(.sov(dp(13))).foregroundStyle(Sov.slate400)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
+                .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
         }
     }
 
     private func panel(_ layout: PadLayout, _ lit: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(layout.name).font(.sov(dp(12))).foregroundStyle(muted).padding(.leading, dp(4))
+            Text(layout.name).font(.sov(dp(12))).foregroundStyle(Sov.muted).padding(.leading, dp(4))
             TVPadDiagram(layout: layout, lit: lit)
         }
         .padding(dp(12))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Sov.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: dp(12)))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
     }
 }
 
@@ -455,7 +451,7 @@ private let recessFill = Color(hex: 0x12151C)
 private let keyTop = Color(hex: 0x5A647B)
 private let keyBottom = Color(hex: 0x3A4255)
 private let stickCap = Color(hex: 0x2A303D)
-private let litFill = Color(hex: 0x4169E1)
+private let litFill = Sov.accent
 /// The four D-pad keys, on a system's pad (RetroPad names) or a controller's (input names).
 private let dpadKeys: Set<String> = ["UP", "DOWN", "LEFT", "RIGHT", "up", "down", "left", "right"]
 private let stickKeys: Set<String> = ["L3", "R3", "l3", "r3"]
@@ -493,7 +489,7 @@ struct TVPadDiagram: View {
                 CGRect(x: dx + (x - box.x) * k, y: dy + (y - box.y) * k, width: w * k, height: h * k)
             }
             func rounded(_ r: CGRect, _ radius: Double) -> Path {
-                Path(roundedRect: r, cornerRadius: min(radius * k, min(r.width, r.height) / 2))
+                Path(roundedRect: r, cornerRadius: min(radius * k, min(r.width, r.height) / 2), style: .circular)
             }
             func vertical(_ top: Color, _ bottom: Color, _ r: CGRect) -> GraphicsContext.Shading {
                 .linearGradient(Gradient(colors: [top, bottom]), startPoint: CGPoint(x: r.midX, y: r.minY),
@@ -522,7 +518,7 @@ struct TVPadDiagram: View {
                 let column = rect(up.x, up.y, up.w, down.y + down.h - up.y)
                 let row = rect(left.x, left.y, right.x + right.w - left.x, left.h)
                 for r in [column, row] {
-                    context.fill(Path(roundedRect: r, cornerRadius: 1.5 * k), with: vertical(keyTop, keyBottom, column))
+                    context.fill(Path(roundedRect: r, cornerRadius: 1.5 * k, style: .circular), with: vertical(keyTop, keyBottom, column))
                 }
             }
 

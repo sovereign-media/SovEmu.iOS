@@ -25,31 +25,34 @@ struct TVSearchView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16 * launchDp) {
-                // The heading on the wordmark's line; the field under it.
-                Text("Search").font(.sov(30 * launchDp, .bold)).foregroundStyle(.white)
-                    .onBrandLine(brandLine, leading: 32 * launchDp, fallback: 40 * launchDp)
-                LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default,
-                            focus: $focus, tag: .search)
-                    .frame(maxWidth: 640 * launchDp)
-                    .onChange(of: query) { _, typed in if typed.count > 100 { query = String(typed.prefix(100)) } }
-                Text(SearchView.summary(results) ?? " ")
-                    .font(.sov(14 * launchDp))
-                    .foregroundStyle(SearchView.isFailure(results) ? Sov.red300 : Sov.slate400)
-            }
-            .padding(.horizontal, 32 * launchDp)
-            .padding(.bottom, 8 * launchDp)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .focusSection()
-            // A row per system, as Home's: each row is its own focus section, so left and right
-            // stay in a row and up and down move between rows (and from the field to the first).
+            // The header and every row 40 dp apart, as Android's list.
             VStack(alignment: .leading, spacing: 40 * dp) {
-                ForEach(results?.value ?? []) { group in
-                    TVHomeRow(title: library.system(group.system)?.name ?? group.system.uppercased()) {
-                        ForEach(group.games) { game in
-                            TVGameCard(game: game, wide: false, focus: $card, key: "\(group.system):\(game.id)") {
-                                if let system = library.system(game.system) {
-                                    path.append(.system(system, open: game.id))
+                VStack(alignment: .leading, spacing: 16 * launchDp) {
+                    // The heading on the wordmark's line; the field under it.
+                    Text("Search").font(TVType.screenTitle).foregroundStyle(.white)
+                        .onBrandLine(brandLine, leading: pageEdge, fallback: 40 * launchDp)
+                    LaunchInput(placeholder: "Search every system: titles, makers, genres", text: $query, keyboard: .default,
+                                focus: $focus, tag: .search)
+                        .frame(maxWidth: 640 * launchDp)
+                        .onChange(of: query) { _, typed in if typed.count > 100 { query = String(typed.prefix(100)) } }
+                    Text(SearchView.summary(results) ?? " ")
+                        .font(TVType.body)
+                        .foregroundStyle(SearchView.isFailure(results) ? Sov.red300 : Sov.slate400)
+                }
+                .padding(.horizontal, pageEdge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
+                // A row per system, as Home's: each row is its own focus section, so left and right
+                // stay in a row and up and down move between rows (and from the field to the first).
+                VStack(alignment: .leading, spacing: 40 * dp) {
+                    ForEach(results?.value ?? []) { group in
+                        TVHomeRow(title: library.system(group.system)?.name ?? group.system.uppercased(),
+                                  symbol: "gamecontroller") {
+                            ForEach(group.games) { game in
+                                TVGameCard(game: game, wide: false, focus: $card, key: "\(group.system):\(game.id)") {
+                                    if let system = library.system(game.system) {
+                                        path.append(.system(system, open: game.id))
+                                    }
                                 }
                             }
                         }

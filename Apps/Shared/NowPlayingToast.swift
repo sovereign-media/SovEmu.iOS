@@ -1,6 +1,10 @@
-// The toast naming the menu track that just started, at the bottom left over every screen.
+// The toast naming the menu track that just started, at the bottom left over every screen, as
+// SovEmu.Android's `NowPlaying.kt` (its sizes in dp: points on a phone, 1.5 points each on a TV).
 import SwiftUI
 import SovEmuKit
+
+/// Points per Android dp: a TV is laid out at 1.5 points to the dp, a phone at one.
+private let unit = onTV(1, tv: 1.5)
 
 /// A small toast naming the menu track that just started: its title, and its artist when it has
 /// one. It slides in and fades out by itself after a few seconds; it never takes a touch or focus.
@@ -11,28 +15,28 @@ struct NowPlayingToast: View {
     @State private var visible = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 12 * unit) {
             Image(systemName: "music.note")
-                .font(.sov(14, .semibold))
-                .foregroundStyle(Color(red: 0x41 / 255, green: 0x69 / 255, blue: 0xE1 / 255))
-            VStack(alignment: .leading, spacing: 2) {
+                .font(.sov(16 * unit, .semibold))
+                .foregroundStyle(Sov.accent)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(track.title)
-                    .font(.sov(15, .medium))
-                    .foregroundStyle(.white)
+                    .font(.sov(14 * unit, .medium))
+                    .foregroundStyle(Sov.slate100)
                 if let artist = track.shownArtist {
                     Text(artist)
-                        .font(.sov(13))
-                        .foregroundStyle(Color(white: 0.65))
+                        .font(.sov(12 * unit))
+                        .foregroundStyle(Sov.slate400)
                 }
             }
             .lineLimit(1)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: 360, alignment: .leading)
-        .background(.black.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.15), lineWidth: 1))
-        .padding(16)
+        .padding(.horizontal, 16 * unit)
+        .padding(.vertical, 10 * unit)
+        .frame(maxWidth: 360 * unit, alignment: .leading)
+        .background(Sov.overlay, in: RoundedRectangle(cornerRadius: 16 * unit, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: 16 * unit, style: .circular).strokeBorder(Sov.hairline, lineWidth: 1 * unit))
+        .padding(16 * unit)
         .opacity(visible ? 1 : 0)
         .offset(x: visible ? 0 : -12)
         .accessibilityElement(children: .combine)
