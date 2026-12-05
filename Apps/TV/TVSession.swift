@@ -13,7 +13,7 @@ let launchDp: CGFloat = 1.5
 
 /// The page of the launch screens, as Android's `LaunchPage`.
 enum LaunchPage: Hashable {
-    /// *Who's watching?*
+    /// *Who's playing?*
     case picker
     /// *Choose a server*.
     case servers
@@ -110,7 +110,7 @@ final class TVSession {
                 { name in if let name, let id = store.activeId() { store.setNamedDevice(id, name) } }))
         model.onSignedOut = { [weak self] refused in self?.endedOnServer(refused: refused) }
         // Where the app opens, without a token request: the sign-in form, the one account here,
-        // or *Who's watching?*.
+        // or *Who's playing?*.
         relaunch()
     }
 
@@ -134,7 +134,7 @@ final class TVSession {
 
     // MARK: - For the Account screen
 
-    /// *Change user or server*: *Who's watching?* over the app, the account signed in now marked;
+    /// *Change user or server*: *Who's playing?* over the app, the account signed in now marked;
     /// choosing it, or Back, goes back to the app as it was.
     func changeUserOrServer() {
         overApp = true
@@ -226,7 +226,7 @@ final class TVSession {
     // MARK: - The idle picker
 
     /// The app went to the background, or came back: after an hour away with two or more
-    /// accounts here, *Who's watching?* comes back (never over a game).
+    /// accounts here, *Who's playing?* comes back (never over a game).
     func scenePhase(_ phase: ScenePhase) {
         switch phase {
         case .background:

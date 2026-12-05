@@ -1,17 +1,17 @@
 // The TV's account screens, as SovEmu.Android's TV app draws them (`feature-tv`'s `Accounts.kt`,
-// `CustomHeaders.kt`): *Who's watching?*, *Choose a server* and the proxy headers. The sign-in
+// `CustomHeaders.kt`): *Who's playing?*, *Choose a server* and the proxy headers. The sign-in
 // form and *Sign in with your phone* are `SignInPages.swift`; the stack is `ConnectView.swift`.
 import SovEmuKit
 import SwiftUI
 
 
-// MARK: - Who's watching?
+// MARK: - Who's playing?
 
 /// A tile per account on this server, then *Add user* (hidden at `StoredAccount.maxPerServer`),
 /// three to a row, each row centred; under them *Change server* with the server beside it. Focus
 /// starts on `focusOn` (the account used last, or the one signed in now when opened from the
 /// Account screen, whose tile reads *Signed in now*: `current`).
-struct WhoIsWatchingPage: View {
+struct WhoIsPlayingPage: View {
     let accounts: [StoredAccount]
     let server: String
     let focusOn: String?
@@ -29,7 +29,7 @@ struct WhoIsWatchingPage: View {
         let columns = LaunchText.pickerColumns
         let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
         LaunchBackdrop {
-            Text(LaunchText.whoIsWatching)
+            Text(LaunchText.whoIsPlaying)
                 .font(TVType.screenTitle).foregroundStyle(.white)
                 .padding(.bottom, 24 * launchDp)
             ForEach(rows.indices, id: \.self) { row in

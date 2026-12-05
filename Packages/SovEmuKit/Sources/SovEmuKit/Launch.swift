@@ -1,12 +1,13 @@
-// *Who's watching?* and *Choose a server*, as SovEmu.Android's `core/Launch.kt` (after
+// *Who's playing?* and *Choose a server*, as SovEmu.Android's `core/Launch.kt` (after
 // Sovereign.Android's): the words, when the picker comes back, its D-pad moves, and moving
 // between servers. `ServerChooser` takes what it needs from the app's session as
 // `AccountSession`, which the app's multi-account session supplies (Android passes its `Session`).
 import Foundation
 
-/// The words *Who's watching?* and its neighbours use, as Sovereign.Android's.
+/// The words *Who's playing?* and its neighbours use, as Sovereign.Android's, except the title:
+/// here people play.
 public enum LaunchText {
-    public static let whoIsWatching = "Who's watching?"
+    public static let whoIsPlaying = "Who's playing?"
     public static let addUser = "Add user"
 
     /// The Account screen's way into the picker: it stands for switching user and server.
@@ -26,7 +27,7 @@ public enum LaunchText {
     public static let pickerColumns = 3
 }
 
-/// Whether the app shows *Who's watching?* as it comes back to the foreground, as Sovereign's: an
+/// Whether the app shows *Who's playing?* as it comes back to the foreground, as Sovereign's: an
 /// app left in the background keeps running for hours, so a picker shown only at launch would
 /// almost never show, and whoever picks up the remote next would carry on as whoever used it
 /// last. `backgroundedAt` and `now` are a monotonic clock (ms, counting deep sleep); fewer than

@@ -1,5 +1,5 @@
 // The TV's launch screens, as SovEmu.Android's (`feature/ui/Launch.kt`'s `LaunchScreens`, drawn
-// by `feature-tv`'s `TvLaunchPages`): *Who's watching?*, *Choose a server*, the proxy headers
+// by `feature-tv`'s `TvLaunchPages`): *Who's playing?*, *Choose a server*, the proxy headers
 // and the sign-in form, each over the last; Back goes down the stack. `RootView` shows them
 // while nobody is signed in; *Change user or server* opens them over the app
 // (`launchScreens(_:)`). Where each choice leads is `TVSession`'s.
@@ -36,7 +36,7 @@ struct ConnectView: View {
         switch page {
         case .picker:
             let current = session.current?.id
-            WhoIsWatchingPage(
+            WhoIsPlayingPage(
                 accounts: session.accountsHere,
                 server: model.serverURL,
                 focusOn: fromAccount ? current : session.accountsHere.max { $0.lastUsedAt < $1.lastUsedAt }?.id,

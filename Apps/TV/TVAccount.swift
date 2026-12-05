@@ -156,7 +156,7 @@ struct TVAccountView: View {
         let role = user?.role ?? loaded?.role
         return VStack(spacing: 0) {
             // The picker's initials (the name's first two letters), so the disc reads the same on
-            // *Who's watching?* and here.
+            // *Who's playing?* and here.
             Text(session.current?.initials ?? name.map { String($0.prefix(2)).uppercased() } ?? "")
                 .font(.sov(44 * dp, .bold)).foregroundStyle(.white)
                 .frame(width: 180, height: 180)
