@@ -31,6 +31,8 @@ private enum AccountFocus: Hashable {
     case tab(AccountTab)
     case changeUser, signOut
     case music, musicVolume, controllers, displayFilters, connectionTest
+    /// Either side of Music volume, focusable only while it has the focus: see `volumeEdge`.
+    case volumeLeft, volumeRight
 }
 
 struct TVAccountView: View {
@@ -62,6 +64,11 @@ struct TVAccountView: View {
         // Selecting a tab is moving onto it, as tvOS's own tab bars do.
         .onChange(of: focus) { _, now in
             if case .tab(let chosen) = now { tab = chosen }
+            // Left or right from Music volume landed on one of its edges: a step, and back.
+            if now == .volumeLeft || now == .volumeRight {
+                settings.musicVolume = MusicVolume.step(settings.musicVolume, now == .volumeLeft ? -1 : 1)
+                focus = .musicVolume
+            }
         }
         // Read again on each visit: games played and saves change with every game.
         .task(id: api?.baseURL) { await read() }
@@ -233,9 +240,12 @@ struct TVAccountView: View {
                 }
                 .focused($focus, equals: .music)
                 if settings.music {
-                    @Bindable var settings = settings
-                    VolumeRow(volume: $settings.musicVolume)
-                        .focused($focus, equals: .musicVolume)
+                    HStack(spacing: 0) {
+                        volumeEdge(.volumeLeft)
+                        VolumeRow(volume: settings.musicVolume)
+                            .focused($focus, equals: .musicVolume)
+                        volumeEdge(.volumeRight)
+                    }
                 }
                 SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
                     controllersOpen = true
@@ -293,6 +303,18 @@ struct TVAccountView: View {
                         .interactiveDismissDisabled()
                 }
         }
+    }
+
+    /// A point-wide stop beside Music volume, focusable only while the row (or the stop) has the
+    /// focus. Left and right on the row would otherwise move the focus as well as the volume (the
+    /// dock is on the left, and `onMoveCommand` does not keep the focus where it is), so the
+    /// focus lands here instead, and `onChange(of: focus)` turns that into a step and puts it back.
+    private func volumeEdge(_ edge: AccountFocus) -> some View {
+        Color.clear
+            .frame(width: 1, height: 96)
+            .focusable(focus == .musicVolume || focus == edge)
+            .focused($focus, equals: edge)
+            .accessibilityHidden(true)
     }
 
     /// Back on the row that opened a cover, once the cover has gone.
@@ -510,10 +532,12 @@ private struct SettingSwitch: View {
 }
 
 /// The music's volume, under its switch while music is on, as on SovEmu.Android's TV: left and
-/// right on the remote move it in 5% steps, shown as a bar and the percentage. The row keeps the
-/// focus while they do (nothing is beside it); up and down leave it as from any other row.
+/// right on the remote move it in 5% steps (through the stops either side of it, `volumeEdge`),
+/// shown as a bar and the percentage. The row keeps the focus while they do; up and down leave it
+/// as from any other row.
 private struct VolumeRow: View {
-    @Binding var volume: Float
+    let volume: Float
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         Button {} label: {
@@ -542,19 +566,12 @@ private struct VolumeRow: View {
             .frame(height: 96)
         }
         .buttonStyle(SettingRowStyle())
-        .onMoveCommand { direction in
-            switch direction {
-            case .left: volume = MusicVolume.step(volume, -1)
-            case .right: volume = MusicVolume.step(volume, 1)
-            default: break
-            }
-        }
         .accessibilityLabel("Music volume")
         .accessibilityValue(MusicVolume.label(volume))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: volume = MusicVolume.step(volume, 1)
-            case .decrement: volume = MusicVolume.step(volume, -1)
+            case .increment: settings.musicVolume = MusicVolume.step(volume, 1)
+            case .decrement: settings.musicVolume = MusicVolume.step(volume, -1)
             @unknown default: break
             }
         }
