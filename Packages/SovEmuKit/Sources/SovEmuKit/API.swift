@@ -658,6 +658,12 @@ public final class SovEmuAPI: Sendable {
     /// shown on the admin's sessions page) and what it can decode and show (`capabilities`, the
     /// whole document every time: without one the server picks VP8); returns the worker's answer
     /// SDP.
+    /// The connection test's offer (SDP); the answer (SDP) comes from a peer on a free game port.
+    /// A refusal (too many tests) is an `APIError` with the server's sentence.
+    public func testConnection(sdp: String) async throws -> String {
+        try await perform(SovEmuGraphQL.TestConnectionMutation(sdp: sdp)).testConnection
+    }
+
     public func offer(sessionId: String, sdp: String, client: String? = nil,
                       capabilities: ClientCapabilities? = nil) async throws -> String {
         try await perform(Self.offer(sessionId: sessionId, sdp: sdp, client: client, capabilities: capabilities))

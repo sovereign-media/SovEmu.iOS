@@ -62,6 +62,14 @@ struct APITests {
         #expect(variables["patchId"] is NSNull)
     }
 
+    /// The connection test's offer goes as it is, and the answer comes back as it is (SovEmu#395).
+    @Test func theConnectionTestSendsItsOfferAndTakesTheAnswer() async throws {
+        let (api, bodies) = api(#"{"data":{"testConnection":"v=0 answer"}}"#)
+        #expect(try await api.testConnection(sdp: "v=0 offer") == "v=0 answer")
+        let variables = try #require(try bodies.only()["variables"] as? [String: Any])
+        #expect(variables["sdp"] as? String == "v=0 offer")
+    }
+
     @Test func theOfferNamesTheClient() async throws {
         let (api, bodies) = api(#"{"data":{"sessionOffer":"v=0\r\n"}}"#)
         #expect(try await api.offer(sessionId: "s1", sdp: "v=0", client: "ios 0.1.0 (iPhone, iOS 26.0)") == "v=0\r\n")

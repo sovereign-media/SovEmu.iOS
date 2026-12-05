@@ -477,3 +477,8 @@ query Account {
     startedAt
   }
 }
+
+# The connection test's offer (SovEmu#395); the answer comes from a peer on a free game port.
+mutation TestConnection($sdp: String!) {
+  testConnection(sdp: $sdp)
+}
