@@ -30,7 +30,9 @@ enum AccountTab: Hashable, CaseIterable {
 private enum AccountFocus: Hashable {
     case tab(AccountTab)
     case changeUser, signOut
-    case music, controllers, displayFilters, connectionTest
+    case music, musicVolume, controllers, displayFilters, connectionTest
+    /// Either side of Music volume, focusable only while it has the focus: see `volumeEdge`.
+    case volumeLeft, volumeRight
 }
 
 struct TVAccountView: View {
@@ -62,6 +64,11 @@ struct TVAccountView: View {
         // Selecting a tab is moving onto it, as tvOS's own tab bars do.
         .onChange(of: focus) { _, now in
             if case .tab(let chosen) = now { tab = chosen }
+            // Left or right from Music volume landed on one of its edges: a step, and back.
+            if now == .volumeLeft || now == .volumeRight {
+                settings.musicVolume = MusicVolume.step(settings.musicVolume, now == .volumeLeft ? -1 : 1)
+                focus = .musicVolume
+            }
         }
         // Read again on each visit: games played and saves change with every game.
         .task(id: api?.baseURL) { await read() }
@@ -232,6 +239,14 @@ struct TVAccountView: View {
                     SettingSwitch(on: settings.music)
                 }
                 .focused($focus, equals: .music)
+                if settings.music {
+                    HStack(spacing: 0) {
+                        volumeEdge(.volumeLeft)
+                        VolumeRow(volume: settings.musicVolume)
+                            .focused($focus, equals: .musicVolume)
+                        volumeEdge(.volumeRight)
+                    }
+                }
                 SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
                     controllersOpen = true
                 } control: {
@@ -288,6 +303,18 @@ struct TVAccountView: View {
                         .interactiveDismissDisabled()
                 }
         }
+    }
+
+    /// A point-wide stop beside Music volume, focusable only while the row (or the stop) has the
+    /// focus. Left and right on the row would otherwise move the focus as well as the volume (the
+    /// dock is on the left, and `onMoveCommand` does not keep the focus where it is), so the
+    /// focus lands here instead, and `onChange(of: focus)` turns that into a step and puts it back.
+    private func volumeEdge(_ edge: AccountFocus) -> some View {
+        Color.clear
+            .frame(width: 1, height: 96)
+            .focusable(focus == .musicVolume || focus == edge)
+            .focused($focus, equals: edge)
+            .accessibilityHidden(true)
     }
 
     /// Back on the row that opened a cover, once the cover has gone.
@@ -501,6 +528,53 @@ private struct SettingSwitch: View {
             }
             .animation(.easeOut(duration: 0.15), value: on)
             .accessibilityValue(on ? "On" : "Off")
+    }
+}
+
+/// The music's volume, under its switch while music is on, as on SovEmu.Android's TV: left and
+/// right on the remote move it in 5% steps (through the stops either side of it, `volumeEdge`),
+/// shown as a bar and the percentage. The row keeps the focus while they do; up and down leave it
+/// as from any other row.
+private struct VolumeRow: View {
+    let volume: Float
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Button {} label: {
+            HStack(spacing: 18) {
+                Image(systemName: "speaker.wave.2").font(.sov(32)).frame(width: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Music volume").font(.sov(26, .bold)).foregroundStyle(.white)
+                    Text("How loud the menu music plays.").font(.sov(20)).foregroundStyle(Sov.slate400)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 24)
+                Capsule().fill(Sov.edge)
+                    .frame(width: 240, height: 9)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { box in
+                            Capsule().fill(Sov.accent).frame(width: box.size.width * CGFloat(volume))
+                        }
+                    }
+                Text(MusicVolume.label(volume))
+                    .font(.sov(24, .semibold)).monospacedDigit().foregroundStyle(Sov.slate200)
+                    .frame(width: 84, alignment: .trailing)
+            }
+            .padding(.leading, 24)
+            .padding(.trailing, 30)
+            .frame(maxWidth: .infinity)
+            .frame(height: 96)
+        }
+        .buttonStyle(SettingRowStyle())
+        .accessibilityLabel("Music volume")
+        .accessibilityValue(MusicVolume.label(volume))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: settings.musicVolume = MusicVolume.step(volume, 1)
+            case .decrement: settings.musicVolume = MusicVolume.step(volume, -1)
+            @unknown default: break
+            }
+        }
     }
 }
 

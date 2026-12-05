@@ -5,6 +5,27 @@ import Foundation
 // (`SovEmu__Assets__UrlHours`, a day by default), so the list is read again once it is an hour
 // old, before the music starts again.
 
+/// The music's volume, as every client keeps it (SovEmu.Android's `MusicVolume`, the web client's
+/// `MUSIC_VOLUME`): 0 to 1, moved in steps of 5%, three quarters until the player picks one. Music
+/// itself plays by default only on a TV.
+public enum MusicVolume {
+    public static let `default`: Float = 0.75
+    public static let step: Float = 0.05
+
+    /// `volume` as the player can hear it: within 0 to 1, and the default for an unusable one.
+    public static func clamp(_ volume: Float) -> Float {
+        volume.isNaN ? Self.default : min(max(volume, 0), 1)
+    }
+
+    /// `volume` moved `steps` steps of `step` (negative: quieter), onto the steps' grid.
+    public static func step(_ volume: Float, _ steps: Int) -> Float {
+        clamp(Float(Int((clamp(volume) / step).rounded()) + steps) * step)
+    }
+
+    /// What the slider shows: "75%".
+    public static func label(_ volume: Float) -> String { "\(Int((clamp(volume) * 100).rounded()))%" }
+}
+
 /// A track the menus play: its id stays the same while its signed `url` is renewed. Its `title`
 /// and `artist` come from its file's name (`Song_Title(Artist).mp3`); without an artist, the
 /// title is the name itself.

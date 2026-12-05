@@ -15,10 +15,18 @@ import SovEmuKit
 /// now-playing toast; one playing again after a fade out is not.
 @MainActor
 final class MenuMusic {
-    /// Under the menus' sounds: background, not foreground.
-    private static let volume: Float = 0.5
     private static let fade: Duration = .milliseconds(600)
     private static let fadeSteps = 20
+
+    /// How loud it plays, the player's choice (`AppSettings.musicVolume`): heard at once while a
+    /// track plays, and what each fade in rises to.
+    var volume: Float = MusicVolume.default {
+        didSet {
+            guard volume != oldValue, wanted, let player else { return }
+            fading?.cancel()
+            player.volume = volume
+        }
+    }
 
     /// The signed-in server's API; music waits for one. Another (a sign-in, another server):
     /// its own tracks, read afresh.
@@ -91,7 +99,7 @@ final class MenuMusic {
         guard let player else { return }
         player.play()
         announce()
-        fadeTo(Self.volume)
+        fadeTo(volume)
     }
 
     /// Tells `onTrack` of the track just loaded, the first time it plays.
@@ -144,7 +152,7 @@ final class MenuMusic {
     /// URL expired) is skipped, until every track has failed in a row; then the list is read again.
     private func trackEnded(playedThrough: Bool) {
         failures = playedThrough ? 0 : failures + 1
-        let volume = player?.volume ?? Self.volume
+        let volume = player?.volume ?? self.volume
         stopTrack()
         if failures >= order.count {
             list.forget()
