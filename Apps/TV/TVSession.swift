@@ -254,9 +254,16 @@ final class TVSession {
         overApp = false
         model.remakeClient()
         landings += 1
-        guard account != nil else {
+        guard let account else {
             model.signedIn = false
             return
+        }
+        // Stored, but with no refresh token to renew it (lost with a reinstall or a restore to
+        // another device): nothing can sign it in, which is what an expiry is, as Android's
+        // `Session.refresh`. The sign-in form says so, instead of the app opening signed out.
+        guard store.refreshToken(account.id) != nil else {
+            model.signedIn = false
+            return endedOnServer(refused: true)
         }
         let finish = { [model] in anew ? model.signedInAnew() : (model.signedIn = true) }
         guard model.signedIn else { return finish() }
@@ -272,6 +279,9 @@ final class TVSession {
     /// The server ended the active account's sign-in (`refused`: its token refused, and the
     /// account already gone with it), or the app signed it out.
     private func endedOnServer(refused: Bool) {
+        // Reported once already (a refused refresh reaches here from the client and from the
+        // request it failed): the first landing stands.
+        guard current != nil else { return }
         if refused { lastExpired = current }
         if let id = current?.id { store.remove(id) }
         current = nil
@@ -283,6 +293,16 @@ final class TVSession {
         } else {
             relaunch()
         }
+    }
+
+    /// A request came back `UNAUTHENTICATED` after the client had its one try at a fresh token,
+    /// or with none to send: the active account's sign-in is over, as Android's
+    /// `Session.refusedFreshToken`. Before, the app only went signed out, so *Who's playing?*
+    /// came back with the account still on it, and choosing it again did the same.
+    func unauthenticated() {
+        guard current != nil else { return }
+        model.signedIn = false
+        endedOnServer(refused: true)
     }
 
     private func refresh() {
