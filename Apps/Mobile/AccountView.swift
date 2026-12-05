@@ -16,6 +16,15 @@ struct AccountView: View {
             }
             Section {
                 Toggle(isOn: $settings.music) { Label("Music", systemImage: "music.note") }
+                if settings.music {
+                    LabeledContent {
+                        Slider(value: $settings.musicVolume, in: 0...1, step: MusicVolume.step)
+                            .frame(maxWidth: 200)
+                        Text(MusicVolume.label(settings.musicVolume)).monospacedDigit()
+                    } label: {
+                        Label("Music volume", systemImage: "speaker.wave.2")
+                    }
+                }
                 NavigationLink {
                     DisplayFiltersView()
                 } label: {

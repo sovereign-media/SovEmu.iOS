@@ -30,7 +30,7 @@ enum AccountTab: Hashable, CaseIterable {
 private enum AccountFocus: Hashable {
     case tab(AccountTab)
     case changeUser, signOut
-    case music, controllers, displayFilters, connectionTest
+    case music, musicVolume, controllers, displayFilters, connectionTest
 }
 
 struct TVAccountView: View {
@@ -232,6 +232,11 @@ struct TVAccountView: View {
                     SettingSwitch(on: settings.music)
                 }
                 .focused($focus, equals: .music)
+                if settings.music {
+                    @Bindable var settings = settings
+                    VolumeRow(volume: $settings.musicVolume)
+                        .focused($focus, equals: .musicVolume)
+                }
                 SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
                     controllersOpen = true
                 } control: {
@@ -501,6 +506,58 @@ private struct SettingSwitch: View {
             }
             .animation(.easeOut(duration: 0.15), value: on)
             .accessibilityValue(on ? "On" : "Off")
+    }
+}
+
+/// The music's volume, under its switch while music is on, as on SovEmu.Android's TV: left and
+/// right on the remote move it in 5% steps, shown as a bar and the percentage. The row keeps the
+/// focus while they do (nothing is beside it); up and down leave it as from any other row.
+private struct VolumeRow: View {
+    @Binding var volume: Float
+
+    var body: some View {
+        Button {} label: {
+            HStack(spacing: 18) {
+                Image(systemName: "speaker.wave.2").font(.sov(32)).frame(width: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Music volume").font(.sov(26, .bold)).foregroundStyle(.white)
+                    Text("How loud the menu music plays.").font(.sov(20)).foregroundStyle(Sov.slate400)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 24)
+                Capsule().fill(Sov.edge)
+                    .frame(width: 240, height: 9)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { box in
+                            Capsule().fill(Sov.accent).frame(width: box.size.width * CGFloat(volume))
+                        }
+                    }
+                Text(MusicVolume.label(volume))
+                    .font(.sov(24, .semibold)).monospacedDigit().foregroundStyle(Sov.slate200)
+                    .frame(width: 84, alignment: .trailing)
+            }
+            .padding(.leading, 24)
+            .padding(.trailing, 30)
+            .frame(maxWidth: .infinity)
+            .frame(height: 96)
+        }
+        .buttonStyle(SettingRowStyle())
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: volume = MusicVolume.step(volume, -1)
+            case .right: volume = MusicVolume.step(volume, 1)
+            default: break
+            }
+        }
+        .accessibilityLabel("Music volume")
+        .accessibilityValue(MusicVolume.label(volume))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: volume = MusicVolume.step(volume, 1)
+            case .decrement: volume = MusicVolume.step(volume, -1)
+            @unknown default: break
+            }
+        }
     }
 }
 

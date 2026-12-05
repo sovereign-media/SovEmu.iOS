@@ -225,9 +225,14 @@ final class AppSettings {
     var stats: Bool {
         didSet { defaults.set(stats, forKey: "stats") }
     }
-    /// Background music in the menus (on by default, as on Android; the silent switch mutes it).
+    /// Background music in the menus: on by default on the Apple TV, off on a phone or tablet, as on
+    /// Android and the web; a choice made either way is kept. The silent switch mutes it.
     var music: Bool {
         didSet { defaults.set(music, forKey: "music") }
+    }
+    /// How loud the menu music plays, 0 to 1 (`MusicVolume.default` until chosen).
+    var musicVolume: Float {
+        didSet { defaults.set(musicVolume, forKey: "musicVolume") }
     }
     /// The system the Account screen's *Controllers* last showed, as on Android: it opens on it
     /// again while it still has games.
@@ -238,7 +243,12 @@ final class AppSettings {
     init() {
         sort = GameSort(rawValue: defaults.string(forKey: "sort") ?? "") ?? .title
         stats = defaults.bool(forKey: "stats")
+        #if os(tvOS)
         music = defaults.object(forKey: "music") as? Bool ?? true
+        #else
+        music = defaults.object(forKey: "music") as? Bool ?? false
+        #endif
+        musicVolume = MusicVolume.clamp(defaults.object(forKey: "musicVolume") as? Float ?? MusicVolume.default)
         controllersSystem = defaults.string(forKey: "controllersSystem")
         // The screensaver's minutes, kept by an earlier version: the app has none now.
         defaults.removeObject(forKey: "screensaver")

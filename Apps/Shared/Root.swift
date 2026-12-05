@@ -86,6 +86,7 @@ struct RootView: View {
         .onChange(of: playing == nil) { update() }
         .onChange(of: phase) { update() }
         .onChange(of: settings.music) { update() }
+        .onChange(of: settings.musicVolume, initial: true) { music.volume = settings.musicVolume }
     }
 
     /// Music in the menus, never over a game (which has its own sound). The screen is kept awake

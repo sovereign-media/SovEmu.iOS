@@ -117,4 +117,27 @@ struct MenuMusicTests {
         let recent = ["b", "a", "b"].reduce(into: [String]()) { $0 = MenuShuffle.played($1, after: $0) }
         #expect(recent == ["a", "b"])
     }
+
+    @Test func theVolumeStartsAtThreeQuarters() {
+        #expect(MusicVolume.default == 0.75)
+        #expect(MusicVolume.label(MusicVolume.default) == "75%")
+    }
+
+    @Test func theVolumeMovesOnTheStepsGridAndStopsAtTheEnds() {
+        #expect(abs(MusicVolume.step(0.75, 1) - 0.8) < 1e-6)
+        #expect(abs(MusicVolume.step(0.75, -1) - 0.7) < 1e-6)
+        // Off the grid (a slider dragged), it lands on the nearest step.
+        #expect(abs(MusicVolume.step(0.337, 0) - 0.35) < 1e-6)
+        #expect(MusicVolume.step(0.05, -3) == 0)
+        #expect(MusicVolume.step(0.95, 4) == 1)
+        #expect(MusicVolume.label(MusicVolume.step(0, -1)) == "0%")
+        #expect(MusicVolume.label(MusicVolume.step(1, 1)) == "100%")
+    }
+
+    @Test func anUnusableVolumeIsTheDefaultOrTheNearestEnd() {
+        #expect(MusicVolume.clamp(.nan) == MusicVolume.default)
+        #expect(MusicVolume.clamp(-0.2) == 0)
+        #expect(MusicVolume.clamp(3) == 1)
+        #expect(MusicVolume.clamp(0.4) == 0.4)
+    }
 }
