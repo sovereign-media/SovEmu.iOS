@@ -30,7 +30,7 @@ enum AccountTab: Hashable, CaseIterable {
 private enum AccountFocus: Hashable {
     case tab(AccountTab)
     case changeUser, signOut
-    case music, controllers, displayFilters
+    case music, controllers, displayFilters, connectionTest
 }
 
 struct TVAccountView: View {
@@ -45,6 +45,7 @@ struct TVAccountView: View {
     @State private var load = AccountLoad.loading
     @State private var controllersOpen = false
     @State private var displayFiltersOpen = false
+    @State private var connectionTestOpen = false
     @FocusState private var focus: AccountFocus?
 
     var body: some View {
@@ -243,6 +244,13 @@ struct TVAccountView: View {
                     Chevron()
                 }
                 .focused($focus, equals: .displayFilters)
+                SettingRow(symbol: "gauge.with.dots.needle.33percent", label: "Connection test",
+                           hint: "How fast a game's stream reaches this device, and by which path.") {
+                    connectionTestOpen = true
+                } control: {
+                    Chevron()
+                }
+                .focused($focus, equals: .connectionTest)
             }
             .padding(.top, 24)
         }
@@ -266,6 +274,16 @@ struct TVAccountView: View {
                 .fullScreenCover(isPresented: $displayFiltersOpen, onDismiss: { refocus(.displayFilters) }) {
                     TVDisplayFilters { displayFiltersOpen = false }
                         .environment(library)
+                        .environment(\.api, api)
+                        .interactiveDismissDisabled()
+                }
+        }
+        .overlay {
+            // A third cover, on a view of its own as the second is.
+            Color.clear
+                .allowsHitTesting(false)
+                .fullScreenCover(isPresented: $connectionTestOpen, onDismiss: { refocus(.connectionTest) }) {
+                    TVConnectionTest { connectionTestOpen = false }
                         .environment(\.api, api)
                         .interactiveDismissDisabled()
                 }

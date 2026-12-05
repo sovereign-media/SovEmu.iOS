@@ -30,6 +30,8 @@ extension WireProtocol {
         case pipeline(Pipeline)
         case loading(Loading)
         case notice(Notice)
+        /// The connection test's verdict (`test_result`, docs/GAMEPLAY.md section 9).
+        case testResult(TestResult)
         /// A `type` this app does not know: ignored.
         case unknown(type: String)
         /// Not a JSON object with a `type`, too long, or a known type of the wrong shape: ignored.
@@ -57,6 +59,12 @@ extension WireProtocol {
             return (try? JSONDecoder().decode(Loading.self, from: data)).map(ControlMessage.loading) ?? .malformed
         case "notice":
             return (try? JSONDecoder().decode(Notice.self, from: data)).map(ControlMessage.notice) ?? .malformed
+        case "test_result":
+            // A verdict with nothing to say is not one.
+            guard let result = try? JSONDecoder().decode(TestResult.self, from: data), !result.line.isEmpty else {
+                return .malformed
+            }
+            return .testResult(result)
         default: return .unknown(type: typed.type)
         }
     }

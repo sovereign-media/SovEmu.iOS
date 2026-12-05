@@ -147,6 +147,11 @@ struct ProtocolTests {
             stage: "booting", fraction: 0.98, label: "Starting the game", detail: "4 s")))
         #expect(WireProtocol.decodeControl(try #require(cases["notice"])) == .notice(WireProtocol.Notice(
             kind: "slow_connection", line: "Slow connection. Playing at a lower quality.")))
+        #expect(WireProtocol.decodeControl(try #require(cases["test_result"])) == .testResult(WireProtocol.TestResult(
+            level: "limited",
+            line: "Games will play here, at a lower picture quality: they would start at 6.5 Mbit/s, of the 12.5 Mbit/s this server sends at most.")))
+        // Nothing to show: no verdict.
+        #expect(WireProtocol.decodeControl(#"{"type":"test_result","level":"good"}"#) == .malformed)
         #expect(WireProtocol.decodeControl(try #require(cases["unknown type"])) == .unknown(type: "something_new"))
         // Every case reads as something: none is refused.
         for v in vectors.controlOut { #expect(WireProtocol.decodeControl(v.json) != .malformed, "\(v.name)") }

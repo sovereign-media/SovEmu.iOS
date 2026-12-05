@@ -23,7 +23,8 @@ func streamTrace(_ line: @autoclosure () -> String) {
 /// `closed`), but for what WebRTC's threads reach, which is under a lock (`FrameTap`,
 /// `FrameLatency`) or a Mutex (`gathered`, `inputRtts`, `unknown`).
 final class Stream: NSObject, @unchecked Sendable {
-    private static let factory: RTCPeerConnectionFactory = {
+    /// One factory for every peer connection: a game's, and the connection test's.
+    static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         // The audio engine module records only once a local audio track starts, and SovEmu sends
         // none. The platform default's voice-processing unit opens the microphone just to play,
@@ -387,6 +388,9 @@ extension Stream: RTCDataChannelDelegate {
                 DispatchQueue.main.async { if !self.closed { self.onQuality?(notice) } }
             case .pipeline(let pipeline):
                 DispatchQueue.main.async { self.received(pipeline) }
+            case .testResult:
+                // The connection test's alone: never sent in a game.
+                break
             case .unknown(let type):
                 if unknown.add(type) { streamTrace("ignoring a control message this app does not know: \(type)") }
             case .malformed:
