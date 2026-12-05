@@ -740,7 +740,7 @@ struct GameMenuView: View {
         .frame(maxWidth: preview != nil ? 720 : diagrams == nil ? 380 : 460)
         .frame(maxHeight: diagrams == nil ? 520 : 640)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(red: 0.082, green: 0.098, blue: 0.133), in: RoundedRectangle(cornerRadius: 16))
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16))
         .overlay {
             if let prompt {
                 VStack(spacing: 16) {
@@ -794,7 +794,7 @@ struct GameMenuView: View {
                 }
                 .frame(width: 64, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.1), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Sov.hairline, lineWidth: 1))
             }
             if item.image != nil, let detail = item.detail {
                 VStack(alignment: .leading, spacing: 2) {

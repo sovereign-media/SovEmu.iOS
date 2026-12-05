@@ -88,7 +88,7 @@ struct SignInFormPage: View {
                 VStack(alignment: .leading, spacing: 4 * launchDp) {
                     LaunchBrand(size: 30)
                     Text(addUser ? LaunchText.addAUser : "Sign in to play.")
-                        .font(.sov(14 * launchDp)).foregroundStyle(launchMuted)
+                        .font(.sov(14 * launchDp)).foregroundStyle(Sov.slate400)
                 }
                 LaunchField("Server address", text: $server, content: .URL, keyboard: .URL, focus: $focus, tag: .server)
                     .onChange(of: server) { _, typed in
@@ -233,10 +233,10 @@ struct PairingPage: View {
     var body: some View {
         LaunchBackdrop {
             LaunchCard(width: 640, spacing: 20) {
-                Text(PairingText.title).font(.sov(24 * launchDp, .semibold)).foregroundStyle(.white)
+                Text(PairingText.title).font(TVType.dialogTitle).foregroundStyle(.white)
                 switch phase {
                 case .asking:
-                    Text(PairingText.asking).font(.sov(16 * launchDp)).foregroundStyle(launchMuted)
+                    Text(PairingText.asking).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate400)
                 case let .showing(code, deadline, trouble):
                     showing(code, deadline: deadline, trouble: trouble)
                 case let .failed(message):
@@ -267,7 +267,7 @@ struct PairingPage: View {
         HStack(alignment: .center, spacing: 28 * launchDp) {
             VStack(alignment: .leading, spacing: 8 * launchDp) {
                 Text(PairingText.goTo).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate300)
-                Text(code.shownURI).font(.sov(20 * launchDp, .semibold)).foregroundStyle(.white)
+                Text(code.shownURI).font(TVType.dialogTitle).foregroundStyle(.white)
                 Text(PairingText.enter).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate300).padding(.top, 8 * launchDp)
                 Text(code.grouped).font(.system(size: 40 * launchDp, weight: .bold, design: .monospaced)).foregroundStyle(.white)
                     .fixedSize()
@@ -275,11 +275,11 @@ struct PairingPage: View {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let left = deadline - ProcessInfo.processInfo.systemUptime
                     Text("\(trouble ? PairingText.trouble : PairingText.waiting) · \(PairingText.expiresIn(left))")
-                        .font(.sov(14 * launchDp)).foregroundStyle(trouble ? Sov.amber200 : launchMuted)
+                        .font(.sov(14 * launchDp)).foregroundStyle(trouble ? Sov.amber200 : Sov.slate400)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            QRCodeImage(text: code.qrContent)
+            QRCodeImage(text: code.qrContent, margin: 10 * launchDp, corner: 8 * launchDp)
                 .frame(width: 168 * launchDp, height: 168 * launchDp)
                 .accessibilityLabel("QR code for \(code.qrContent)")
         }

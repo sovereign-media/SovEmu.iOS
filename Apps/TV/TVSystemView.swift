@@ -50,8 +50,8 @@ struct TVSystemView: View {
             switch load {
             case .loading:
                 header(shown: nil, total: nil, jump: nil, blocked: true)
-                    .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
-                    .padding(.horizontal, 32 * dp)
+                    .onBrandLine(brandLine, leading: pageEdge, fallback: 40 * dp)
+                    .padding(.horizontal, pageEdge)
                     .ignoresSafeArea()
             case .failed(let message):
                 Text(message).font(.sov(14 * dp)).foregroundStyle(Sov.red300)
@@ -87,7 +87,7 @@ struct TVSystemView: View {
                         header(shown: shown.count, total: index.games.count,
                                jump: canJump ? { openJump(shown, stops) } : nil, blocked: blocked)
                             // Beside the wordmark, on its line.
-                            .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
+                            .onBrandLine(brandLine, leading: pageEdge, fallback: 40 * dp)
                             .padding(.bottom, 8 * dp)
                             .zIndex(1)
                         if shown.isEmpty { empty(index) }
@@ -102,7 +102,7 @@ struct TVSystemView: View {
                         .disabled(blocked)
                         .focusSection()
                     }
-                    .padding(.horizontal, 32 * dp)
+                    .padding(.horizontal, pageEdge)
                     .padding(.bottom, 112 * dp)
                 }
                 .scrollClipDisabled()
@@ -130,7 +130,7 @@ struct TVSystemView: View {
 
             if let open { panel(open) }
             if filtersOpen {
-                scrim(0.6)
+                scrim
                 TVFilterDrawer(index: index, query: $query, filters: $filters) {
                     filtersOpen = false
                     // Back to the card it came from, as Android's (the chip only with no card yet).
@@ -164,8 +164,9 @@ struct TVSystemView: View {
             .padding(.vertical, 48 * dp)
     }
 
-    private func scrim(_ alpha: Double) -> some View {
-        Color.black.opacity(alpha).ignoresSafeArea().transition(.opacity)
+    /// Behind the panel and the drawers, the page still showing.
+    private var scrim: some View {
+        Sov.scrim.ignoresSafeArea().transition(.opacity)
     }
 
     // MARK: - The header
@@ -176,15 +177,15 @@ struct TVSystemView: View {
         let filterCount = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         return HStack(alignment: .center, spacing: 16 * dp) {
             HStack(spacing: 12 * dp) {
-                Text(system.name).font(.sov(30 * dp, .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(system.name).font(TVType.screenTitle).foregroundStyle(.white).lineLimit(1)
                 if system.biosMissing {
                     HStack(spacing: 6 * dp) {
-                        Image(systemName: "cpu").font(.sov(13 * dp))
+                        Image(systemName: "cpu").font(.sov(14 * dp))
                         Text("BIOS missing: games will not start").font(.sov(12 * dp, .semibold))
                     }
                     .foregroundStyle(Sov.amber200)
                     .padding(.horizontal, 12 * dp).padding(.vertical, 4 * dp)
-                    .background(Color(hex: 0xF59E0B).opacity(0.2), in: Capsule())
+                    .background(Sov.amber500.opacity(0.2), in: Capsule())
                     .fixedSize()
                 }
             }
@@ -238,7 +239,7 @@ struct TVSystemView: View {
 
     /// The game's panel over the grid, its saves, patches and collections drawer with it.
     @ViewBuilder private func panel(_ game: Game) -> some View {
-        scrim(0.6)
+        scrim
         TVGamePanelHost(game: game, system: system, onClose: closePanel)
             .transition(.move(edge: .trailing))
     }
@@ -286,8 +287,8 @@ struct TVSystemView: View {
 
 /// A cover in the grid: box art (else the system's tile and the title), a pill for a multi-part
 /// game and a tick for one played before, with its title and a year and players line under it.
-/// Focused, the cover grows 5% with a white ring, as Android's `FocusCard`; the open game's has an
-/// accent edge.
+/// Focused, the cover grows 5% inside the focus halo, as Android's `FocusCard`; the open game's has
+/// an accent edge.
 struct TVCoverCard: View {
     let game: Game
     let system: SystemSummary
@@ -320,18 +321,18 @@ struct TVCoverCard: View {
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
                         HStack(spacing: 4 * dp) {
-                            Image(systemName: partSymbol(game.partKind)).font(.sov(12 * dp))
+                            Image(systemName: partSymbol(game.partKind)).font(.sov(14 * dp))
                             Text("\(game.discs)").font(.sov(12 * dp, .semibold))
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8 * dp).frame(height: 24 * dp)
-                        .background(.black.opacity(0.7), in: Capsule()).padding(8 * dp)
+                        .background(Sov.badge, in: Capsule()).padding(8 * dp)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle").font(.sov(15 * dp)).foregroundStyle(.white)
-                            .frame(width: 24 * dp, height: 24 * dp).background(.black.opacity(0.7), in: Circle()).padding(8 * dp)
+                        Image(systemName: "checkmark.circle").font(.sov(16 * dp)).foregroundStyle(.white)
+                            .frame(width: 24 * dp, height: 24 * dp).background(Sov.badge, in: Circle()).padding(8 * dp)
                     }
                 }
                 // The card takes the shape of the system's boxes (SNES landscape, NES portrait).
@@ -368,15 +369,12 @@ private struct TVCoverBody<Label: View>: View {
         let shape = RoundedRectangle(cornerRadius: 12 * dp)
         label
             .clipShape(shape)
-            .overlay {
-                if focused {
-                    shape.strokeBorder(.white.opacity(0.8), lineWidth: 4 * dp)
-                } else if isOpen {
-                    shape.strokeBorder(Sov.accent, lineWidth: 2 * dp)
-                }
-            }
+            // The halo grows with the cover, as Android's (its scale is applied before the halo).
+            .focusHalo(focused, corner: 12 * dp)
             .scaleEffect(pressed ? 1.02 : focused ? 1.05 : 1)
             .animation(.easeOut(duration: 0.15), value: focused)
+            // The open game's edge stays the card's own size, under the grown cover when focused.
+            .overlay { if isOpen && !focused { shape.strokeBorder(Sov.accent, lineWidth: 2 * dp) } }
     }
 }
 
@@ -395,7 +393,7 @@ private struct TVJumpStrip: View {
 
     var body: some View {
         ZStack {
-            Sov.surface.opacity(0.5).ignoresSafeArea()
+            Sov.scrim.ignoresSafeArea()
             Button(action: onCommit) {
                 HStack(spacing: 12 * dp) {
                     chevron("chevron.left", shown: index > 0)
@@ -414,8 +412,8 @@ private struct TVJumpStrip: View {
                     chevron("chevron.right", shown: index < stops.count - 1)
                 }
                 .padding(.horizontal, 16 * dp).padding(.vertical, 12 * dp)
-                .background(Sov.surface.opacity(0.95), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1 * dp))
+                .background(Sov.glass, in: Capsule())
+                .overlay(Capsule().strokeBorder(Sov.hairline, lineWidth: 1 * dp))
             }
             .buttonStyle(TVPlainStyle())
             .focused($focused)

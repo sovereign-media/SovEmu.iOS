@@ -119,7 +119,7 @@ struct MainView: View {
             entry(.home, symbol: "house", label: "Home", current: section == .home) { go(.home) }
             entry(.search, symbol: "magnifyingglass", label: "Search", current: section == .search) { go(.search) }
             entry(.systems, symbol: "gamecontroller", label: "Systems", current: section == .systems) { systemsOpen = true }
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1 * dp).padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
+            Rectangle().fill(Sov.hairline).frame(height: 1 * dp).padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
             // Always there, signed in or not: signing out is the way to another server. It opens
             // the Account screen, where the settings are.
             let name = library.user?.username
@@ -128,8 +128,8 @@ struct MainView: View {
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
         .padding(2 * dp)
-        .background(Sov.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 24 * dp))
-        .overlay(RoundedRectangle(cornerRadius: 24 * dp).stroke(.white.opacity(0.1), lineWidth: 1 * dp))
+        .background(Sov.glass, in: RoundedRectangle(cornerRadius: 24 * dp))
+        .overlay(RoundedRectangle(cornerRadius: 24 * dp).stroke(Sov.hairline, lineWidth: 1 * dp))
         .focusSection()
         .animation(.easeOut(duration: 0.2), value: open)
     }
@@ -213,7 +213,8 @@ private struct DockLabel: View {
     }
 }
 
-/// The dock's pills: the current section filled with the accent, the focused one lit and ringed.
+/// The dock's pills: the current section filled with the accent, the focused one in the focus
+/// fill, and the focus halo round the focused one (the dock leaves no clip to cut it).
 private struct DockButtonStyle: ButtonStyle {
     let current: Bool
 
@@ -228,8 +229,8 @@ private struct DockButtonStyle: ButtonStyle {
 
         var body: some View {
             label
-                .background(Capsule().fill(current ? Sov.accent : focused ? .white.opacity(0.1) : .clear))
-                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 2 * dp))
+                .background(Capsule().fill(current ? Sov.accent : focused ? Sov.focusFill : .clear))
+                .focusHalo(focused, corner: 22 * dp)
         }
     }
 }
@@ -258,9 +259,9 @@ struct DockMenuPane<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(heading.uppercased())
-                .font(.sov(12 * dp, .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
+                .font(.sov(12 * dp, .semibold)).kerning(1.2 * dp).foregroundStyle(Sov.slate500)
                 .padding(.horizontal, 16 * dp).padding(.top, 8 * dp).padding(.bottom, 8 * dp)
-            Rectangle().fill(Sov.edge).frame(height: 1 * dp)
+            Rectangle().fill(Sov.hairline).frame(height: 1 * dp)
             ScrollView { VStack(alignment: .leading, spacing: 0) { content() }.padding(.vertical, 4 * dp) }
         }
         .frame(minWidth: 208 * dp, maxWidth: 320 * dp, maxHeight: 480 * dp, alignment: .leading)
@@ -320,7 +321,8 @@ private struct MenuRowStyle: ButtonStyle {
         var body: some View {
             label
                 .foregroundStyle(focused ? .white : Sov.slate300)
-                .background(focused ? Color.white.opacity(0.1) : .clear)
+                // A menu's row keeps its own fill, no halo: the menu's rounded box would cut it.
+                .background(focused ? Sov.focusFill : .clear)
         }
     }
 }
@@ -339,7 +341,7 @@ private struct SystemsMenu: View {
             }
             ForEach(groups, id: \.maker) { group in
                 Text(group.maker.uppercased())
-                    .font(.sov(11 * dp, .semibold)).kerning(1 * dp).foregroundStyle(Sov.slate500)
+                    .font(.sov(12 * dp, .semibold)).kerning(1.2 * dp).foregroundStyle(Sov.slate500)
                     .padding(.leading, 16 * dp).padding(.top, 8 * dp).padding(.bottom, 4 * dp)
                 ForEach(group.systems) { s in
                     MenuRow(label: s.name, trailing: s.badge ?? String(s.gameCount),

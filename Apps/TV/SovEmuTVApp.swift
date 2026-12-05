@@ -3,6 +3,7 @@
 // wherever a TV shows them alike). Its own here: sign-in, the sidebar and the Account screen.
 import SwiftUI
 import SovEmuKit
+import UIKit
 
 @main
 struct SovEmuTVApp: App {
@@ -12,6 +13,10 @@ struct SovEmuTVApp: App {
     @State private var settings = AppSettings()
 
     init() {
+        // The text cursor in the accent, as Android's fields draw it: tvOS's text fields are
+        // UIKit's, and SwiftUI's `.tint` never reaches their cursor (it stayed the system's).
+        UITextField.appearance().tintColor = UIColor(Sov.accent)
+        UISearchBar.appearance().tintColor = UIColor(Sov.accent)
         let session = TVSession()
         let model = session.model
         _session = State(initialValue: session)

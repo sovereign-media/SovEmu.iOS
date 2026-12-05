@@ -2,8 +2,8 @@
 // tabs, Profile (who is signed in, with Change user or server and Sign out, beside a panel of
 // facts about the account and this device) and Settings (music, the controllers and each
 // system's display filter). As SovEmu.Android's TV `AccountScreen` and SovEmu.Web's
-// `routes/account.tsx`; the words are SovEmuKit's `AccountFacts`. Sizes are points on the
-// 1920-point screen.
+// `routes/account.tsx`; the words are SovEmuKit's `AccountFacts`. Sizes are Android's dp at 1.5
+// points each (`dp`), or points on the 1920-point screen where already worked out.
 import SovEmuKit
 import SwiftUI
 
@@ -56,7 +56,7 @@ struct TVAccountView: View {
             // The pane in the middle of what is left below the header, on both tabs.
             pane
                 .padding(.vertical, 24 * dp)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, 32 * dp)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -103,22 +103,17 @@ struct TVAccountView: View {
     /// whichever tab is nearer.
     private var header: some View {
         HStack(spacing: 24 * dp) {
-            Text("Account").font(.sov(30 * dp, .bold)).foregroundStyle(.white)
-            HStack(spacing: 2 * dp) {
+            Text("Account").font(TVType.screenTitle).foregroundStyle(.white)
+            // The tabs are chips, the shown one in the accent, as on Android (SovEmu.Android#186).
+            TVChipStrip {
                 ForEach(AccountTab.allCases, id: \.self) { item in
-                    Button { tab = item } label: {
-                        Label(item.label, systemImage: item.symbol)
-                            .labelStyle(AccountTabLabelStyle(selected: tab == item))
-                            .padding(.horizontal, 14 * dp)
-                            .frame(height: 32 * dp)
-                    }
-                    .buttonStyle(AccountTabStyle(selected: tab == item))
-                    .focused($focus, equals: .tab(item))
+                    TVChip(title: item.label, symbol: item.symbol, on: tab == item) { tab = item }
+                        // Its own width: the header's row would otherwise squeeze the labels to an
+                        // ellipsis.
+                        .fixedSize()
+                        .focused($focus, equals: .tab(item))
                 }
             }
-            .padding(4 * dp)
-            .background(Sov.surface.opacity(0.9), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1 * dp))
         }
         .onBrandLine(brandLine, leading: 32 * dp, fallback: 40 * dp)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,7 +139,7 @@ struct TVAccountView: View {
     // MARK: Profile
 
     private var profile: some View {
-        HStack(alignment: .top, spacing: 60) {
+        HStack(alignment: .center, spacing: 48) {
             identity
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 facts(AccountFacts(load, now: context.date))
@@ -163,13 +158,13 @@ struct TVAccountView: View {
             // The picker's initials (the name's first two letters), so the disc reads the same on
             // *Who's watching?* and here.
             Text(session.current?.initials ?? name.map { String($0.prefix(2)).uppercased() } ?? "")
-                .font(.sov(64, .bold)).foregroundStyle(.white)
+                .font(.sov(44 * dp, .bold)).foregroundStyle(.white)
                 .frame(width: 180, height: 180)
                 .background(Sov.accent, in: Circle())
                 .padding(12)
                 .overlay(Circle().strokeBorder(Sov.accent, lineWidth: 6))
             Text(name ?? AccountFormat.loading)
-                .font(.sov(40, .bold)).foregroundStyle(.white)
+                .font(.sov(26 * dp, .bold)).foregroundStyle(.white)
                 .lineLimit(1).truncationMode(.tail)
                 .padding(.top, 30)
             if let role {
@@ -187,7 +182,6 @@ struct TVAccountView: View {
             }
             .padding(.top, 48)
         }
-        .padding(.top, 42)
         .frame(width: 456)
     }
 
@@ -199,7 +193,7 @@ struct TVAccountView: View {
             FactRow(symbol: "gamecontroller", label: "Games played", value: facts.gamesPlayed)
             FactRow(symbol: "clock", label: "Last played", value: facts.lastPlayed)
             FactRow(symbol: "externaldrive", label: "Saves", value: facts.saves)
-            Rectangle().fill(Sov.edge).frame(height: 2).padding(.horizontal, 18).padding(.vertical, 12)
+            Rectangle().fill(Sov.edge).frame(height: 1 * dp).padding(.horizontal, 18).padding(.vertical, 12)
             heading("This device")
             FactRow(symbol: "tv", label: "Device", value: UIDevice.current.model)
             FactRow(symbol: "info.circle", label: "App version", value: AppBuild.label)
@@ -208,13 +202,13 @@ struct TVAccountView: View {
             FactRow(symbol: "timer", label: "Server uptime", value: facts.serverUptime)
         }
         .padding(.horizontal, 30)
-        .padding(.vertical, 24)
-        .frame(width: 1140, alignment: .leading)
+        .padding(.vertical, 18)
+        .frame(maxWidth: 1140, alignment: .leading)
         .accountPanel()
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.sov(24, .bold)).foregroundStyle(.white)
+        Text(title).font(.sov(16 * dp, .bold)).foregroundStyle(.white)
             .padding(.leading, 18)
             .frame(height: 48)
     }
@@ -225,14 +219,14 @@ struct TVAccountView: View {
     /// the account (the controllers, each system's display filter).
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 18) {
-                Image(systemName: "gearshape").font(.sov(36))
-                Text("Settings").font(.sov(40, .bold))
+            HStack(spacing: 10 * dp) {
+                Image(systemName: "slider.horizontal.3").font(.sov(20 * dp))
+                Text("Settings").font(TVType.panelTitle)
             }
             .foregroundStyle(.white)
-            .frame(height: 60)
-            Rectangle().fill(Sov.edge).frame(height: 2).padding(.top, 12)
-            VStack(spacing: 18) {
+            .padding(.leading, 12 * dp).padding(.top, 4 * dp).padding(.bottom, 8 * dp)
+            Rectangle().fill(Sov.edge).frame(height: 1 * dp).padding(.horizontal, 8 * dp)
+            VStack(spacing: 4 * dp) {
                 SettingRow(symbol: "music.note", label: "Music", hint: "Plays menu music while you browse.") {
                     settings.music.toggle()
                 } control: {
@@ -267,11 +261,10 @@ struct TVAccountView: View {
                 }
                 .focused($focus, equals: .connectionTest)
             }
-            .padding(.top, 24)
+            .padding(.top, 8 * dp)
         }
-        .padding(.horizontal, 42)
-        .padding(.vertical, 36)
-        .frame(width: 1080)
+        .padding(12 * dp)
+        .frame(width: 640 * dp)
         .accountPanel()
         .frame(maxWidth: .infinity)
         .fullScreenCover(isPresented: $controllersOpen, onDismiss: { refocus(.controllers) }) {
@@ -311,7 +304,7 @@ struct TVAccountView: View {
     /// focus lands here instead, and `onChange(of: focus)` turns that into a step and puts it back.
     private func volumeEdge(_ edge: AccountFocus) -> some View {
         Color.clear
-            .frame(width: 1, height: 96)
+            .frame(width: 1, height: 64 * dp)
             .focusable(focus == .musicVolume || focus == edge)
             .focused($focus, equals: edge)
             .accessibilityHidden(true)
@@ -329,66 +322,29 @@ struct TVAccountView: View {
 // MARK: - Parts
 
 private extension View {
-    /// A panel: the menus' fill and edge, rounded.
+    /// A panel in the dock's language: its glass and hairline, rounded as the dock is. One shape
+    /// for the fill and the edge, so the edge follows the corners (SovEmu.Android 3737393).
     func accountPanel() -> some View {
-        background(Sov.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 36))
-            .overlay(RoundedRectangle(cornerRadius: 36).strokeBorder(Sov.edge, lineWidth: 3))
+        let shape = RoundedRectangle(cornerRadius: 24 * dp)
+        return background(Sov.glass, in: shape)
+            .overlay(shape.strokeBorder(Sov.hairline, lineWidth: 1 * dp))
     }
 }
 
-/// A tab, as SovEmu.Android's `Chip`: the selected one quietly filled and outlined, the others muted;
-/// the focused one lit and ringed, as every control on the screen.
-private struct AccountTabStyle: ButtonStyle {
-    let selected: Bool
-
-    func makeBody(configuration: Configuration) -> some View { Chip(label: configuration.label, selected: selected) }
-
-    private struct Chip<Label: View>: View {
-        let label: Label
-        let selected: Bool
-        @Environment(\.isFocused) private var focused
-
-        var body: some View {
-            label
-                .foregroundStyle(selected || focused ? .white : Sov.slate400)
-                .background(Capsule().fill(.white.opacity(selected ? 0.15 : focused ? 0.1 : 0)))
-                .overlay(Capsule().strokeBorder(.white.opacity(selected && !focused ? 0.25 : 0), lineWidth: 1 * dp))
-                .overlay(Capsule().strokeBorder(.white.opacity(focused ? 0.6 : 0), lineWidth: 2 * dp))
-        }
-    }
-}
-
-/// A tab's glyph and label: 14 dp, the label semibold on the selected tab only.
-private struct AccountTabLabelStyle: LabelStyle {
-    let selected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6 * dp) {
-            configuration.icon.font(.sov(14 * dp))
-            configuration.title.font(.sov(14 * dp, selected ? .semibold : .regular))
-        }
-        .lineLimit(1)
-        // Its own width: the header's row would otherwise squeeze the labels to an ellipsis.
-        .fixedSize()
-    }
-}
-
-/// The role under the name: "Admin" in the accent, "Viewer" plain.
+/// The role under the name: "Admin" in the accent, "Viewer" on the edge's grey.
 private struct RolePill: View {
     let role: Role
 
     var body: some View {
         Text(AccountFormat.role(role))
-            .font(.sov(20, .bold)).foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .frame(height: 36)
-            .background(role == .admin ? Sov.accent.opacity(0.35) : Color.white.opacity(0.1), in: Capsule())
-            .overlay(Capsule().strokeBorder(role == .admin ? Sov.accent : Sov.edge, lineWidth: 2))
+            .font(.sov(14 * dp, .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 14 * dp).padding(.vertical, 4 * dp)
+            .background(role == .admin ? Sov.accent : Sov.edge, in: Capsule())
     }
 }
 
-/// One of the identity column's buttons: a 360 × 60 pill, outlined at rest, lit and ringed with
-/// the focus. Sign out is the one red control (its outline and its glyph).
+/// One of the identity column's buttons: a 360 × 60 pill, outlined at rest, the focus fill and the
+/// halo with the focus. Sign out is the one red control (its outline and its glyph).
 private struct AccountButton: View {
     let label: String
     let symbol: String
@@ -416,9 +372,9 @@ private struct AccountButtonStyle: ButtonStyle {
 
         var body: some View {
             label
-                .background(Capsule().fill(focused ? Color.white.opacity(0.1) : .clear))
-                .overlay(Capsule().strokeBorder(danger ? Sov.red700 : Sov.edge, lineWidth: 3))
-                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3).padding(-4))
+                .background(Capsule().fill(focused ? Sov.focusFill : .clear))
+                .overlay(Capsule().strokeBorder(danger ? Sov.red700 : Sov.hairline, lineWidth: 1 * dp))
+                .focusHalo(focused, corner: 20 * dp)
                 .environment(\.accountGlyph, danger ? Sov.red400 : focused ? .white : Sov.slate400)
         }
     }
@@ -431,9 +387,9 @@ private struct AccountButtonLabel: View {
     @Environment(\.accountGlyph) private var glyph
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.sov(26)).foregroundStyle(glyph)
-            Text(label).font(.sov(24, .bold)).foregroundStyle(.white).lineLimit(1)
+        HStack(spacing: 8 * dp) {
+            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(glyph)
+            Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(.white).lineLimit(1)
         }
         .frame(width: 360, height: 60)
     }
@@ -444,7 +400,8 @@ extension EnvironmentValues {
     @Entry fileprivate var accountGlyph: Color = .white
 }
 
-/// A fact: its glyph (muted: the row is never focused), the label, and the value at the end.
+/// A fact: its glyph (muted: the row is never focused), the label, and the value at the end, cut
+/// short if it must be.
 private struct FactRow: View {
     let symbol: String
     let label: String
@@ -452,24 +409,24 @@ private struct FactRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: symbol).font(.sov(26)).foregroundStyle(Sov.slate400)
-                .frame(width: 30)
-                .padding(.leading, 18)
-            Text(label).font(.sov(24, .bold)).foregroundStyle(.white)
+            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+                .frame(width: 20 * dp)
+                .padding(.leading, 12 * dp)
+            Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate300)
                 .lineLimit(1).fixedSize()
-                .padding(.leading, 18)
-            Spacer(minLength: 24)
-            Text(value).font(.sov(24)).foregroundStyle(Sov.slate200)
+                .padding(.leading, 12 * dp)
+            Spacer(minLength: 16 * dp)
+            Text(value).font(.sov(16 * dp)).foregroundStyle(.white)
                 .lineLimit(1).truncationMode(.tail)
-                .padding(.trailing, 24)
+                .padding(.trailing, 16 * dp)
         }
         .frame(height: 60)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A setting: its glyph, the label over a one-line hint, and its control at the end, in a 96-tall
-/// pill outlined at rest and lit and ringed with the focus.
+/// A setting: its glyph, the label over a one-line hint, and its control at the end, in a 64 dp
+/// row with a 10 dp corner: bare at rest, the focus fill and the halo with the focus.
 private struct SettingRow<Control: View>: View {
     let symbol: String
     let label: String
@@ -479,20 +436,19 @@ private struct SettingRow<Control: View>: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 18) {
-                Image(systemName: symbol).font(.sov(32)).frame(width: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.sov(26, .bold)).foregroundStyle(.white)
-                    Text(hint).font(.sov(20)).foregroundStyle(Sov.slate400)
+            HStack(spacing: 12 * dp) {
+                SettingGlyph(symbol: symbol)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label).font(TVType.rowLabel).foregroundStyle(.white)
+                    Text(hint).font(TVType.rowHint).foregroundStyle(Sov.slate400).truncationMode(.tail)
                 }
                 .lineLimit(1)
-                Spacer(minLength: 24)
+                Spacer(minLength: 12 * dp)
                 control()
             }
-            .padding(.leading, 24)
-            .padding(.trailing, 30)
+            .padding(.horizontal, 16 * dp)
             .frame(maxWidth: .infinity)
-            .frame(height: 96)
+            .frame(height: 64 * dp)
         }
         .buttonStyle(SettingRowStyle())
         .accessibilityLabel(label)
@@ -509,22 +465,23 @@ private struct SettingRowStyle: ButtonStyle {
         var body: some View {
             label
                 .foregroundStyle(.white)
-                .background(Capsule().fill(focused ? Color.white.opacity(0.1) : .clear))
-                .overlay(Capsule().strokeBorder(Sov.edge, lineWidth: 3))
-                .overlay(Capsule().stroke(.white.opacity(focused ? 0.6 : 0), lineWidth: 3).padding(-4))
+                .background(RoundedRectangle(cornerRadius: 10 * dp).fill(focused ? Sov.focusFill : .clear))
+                .focusHalo(focused, corner: 10 * dp)
+                .environment(\.settingFocused, focused)
         }
     }
 }
 
-/// Music's switch: the accent track on, grey off, the white knob on the side it is set to.
+/// Music's switch, as Android's `SovSwitch` (44 × 24 dp): the accent track on, the edge's grey off,
+/// the 18 dp white knob on the side it is set to.
 private struct SettingSwitch: View {
     let on: Bool
 
     var body: some View {
         Capsule().fill(on ? Sov.accent : Sov.edge)
-            .frame(width: 66, height: 36)
+            .frame(width: 44 * dp, height: 24 * dp)
             .overlay(alignment: on ? .trailing : .leading) {
-                Circle().fill(.white).frame(width: 24, height: 24).padding(6)
+                Circle().fill(.white).frame(width: 18 * dp, height: 18 * dp).padding(3 * dp)
             }
             .animation(.easeOut(duration: 0.15), value: on)
             .accessibilityValue(on ? "On" : "Off")
@@ -541,29 +498,23 @@ private struct VolumeRow: View {
 
     var body: some View {
         Button {} label: {
-            HStack(spacing: 18) {
-                Image(systemName: "speaker.wave.2").font(.sov(32)).frame(width: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Music volume").font(.sov(26, .bold)).foregroundStyle(.white)
-                    Text("How loud the menu music plays.").font(.sov(20)).foregroundStyle(Sov.slate400)
+            HStack(spacing: 12 * dp) {
+                SettingGlyph(symbol: "speaker.wave.2")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Music volume").font(TVType.rowLabel).foregroundStyle(.white)
+                    Text("How loud the menu music plays.").font(TVType.rowHint).foregroundStyle(Sov.slate400)
+                        .truncationMode(.tail)
                 }
                 .lineLimit(1)
-                Spacer(minLength: 24)
-                Capsule().fill(Sov.edge)
-                    .frame(width: 240, height: 9)
-                    .overlay(alignment: .leading) {
-                        GeometryReader { box in
-                            Capsule().fill(Sov.accent).frame(width: box.size.width * CGFloat(volume))
-                        }
-                    }
+                Spacer(minLength: 12 * dp)
+                VolumeBar(volume: volume)
                 Text(MusicVolume.label(volume))
-                    .font(.sov(24, .semibold)).monospacedDigit().foregroundStyle(Sov.slate200)
-                    .frame(width: 84, alignment: .trailing)
+                    .font(.sov(14 * dp, .medium)).monospacedDigit().foregroundStyle(Sov.slate200)
+                    .frame(width: 48 * dp, alignment: .trailing)
             }
-            .padding(.leading, 24)
-            .padding(.trailing, 30)
+            .padding(.horizontal, 16 * dp)
             .frame(maxWidth: .infinity)
-            .frame(height: 96)
+            .frame(height: 64 * dp)
         }
         .buttonStyle(SettingRowStyle())
         .accessibilityLabel("Music volume")
@@ -578,10 +529,43 @@ private struct VolumeRow: View {
     }
 }
 
+/// A setting's glyph: white on the focused row, else muted.
+private struct SettingGlyph: View {
+    let symbol: String
+    @Environment(\.settingFocused) private var focused
+
+    var body: some View {
+        Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+            .frame(width: 20 * dp)
+    }
+}
+
+/// The volume's bar: the hairline track, filled in the accent, or white on the focused row.
+private struct VolumeBar: View {
+    let volume: Float
+    @Environment(\.settingFocused) private var focused
+
+    var body: some View {
+        Capsule().fill(Sov.hairline)
+            .frame(width: 160 * dp, height: 6 * dp)
+            .overlay(alignment: .leading) {
+                GeometryReader { box in
+                    Rectangle().fill(focused ? .white : Sov.accent).frame(width: box.size.width * CGFloat(volume))
+                }
+            }
+            .clipShape(Capsule())
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the setting row drawing this has the focus, for its glyph and the volume's bar.
+    @Entry fileprivate var settingFocused = false
+}
+
 /// A setting that opens a screen of its own.
 private struct Chevron: View {
     var body: some View {
-        Image(systemName: "chevron.right").font(.sov(24, .semibold)).foregroundStyle(Sov.slate400)
+        Image(systemName: "chevron.right").font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
     }
 }
 
@@ -607,7 +591,8 @@ struct TVDisplayFilters: View {
 /// Every system with games and how it is drawn; a system opens the six filters in the spec's
 /// order, the one in force checked, and choosing one keeps it on the server for every client
 /// (SovEmu's docs/DISPLAY_FILTERS.md). Back from the filters returns to the systems, on the system
-/// that was open.
+/// that was open. Drawn as SovEmu.Android's `DisplayFiltersSettings`: a 560 dp panel with a title,
+/// a line on what it does, and the in-game menu's rows.
 private struct DisplayFiltersMenu: View {
     @Environment(Library.self) private var library
     @Environment(\.api) private var api
@@ -617,44 +602,67 @@ private struct DisplayFiltersMenu: View {
     @FocusState private var focused: String?
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 2 * dp) {
+            Text(editing?.name ?? "Display filters")
+                .font(TVType.dialogTitle).foregroundStyle(.white)
+                .padding(.leading, 12 * dp).padding(.bottom, 4 * dp)
+            Text(editing != nil
+                 ? "How its games are drawn, on every TV, phone or browser you sign in to."
+                 : "How each system's games are drawn, on every TV, phone or browser you sign in to.")
+                .font(.sov(14 * dp)).foregroundStyle(Sov.slate400)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 12 * dp).padding(.bottom, 12 * dp)
             if let system = editing {
                 filters(for: system).onExitCommand { close(system) }
             } else {
                 systems
             }
+            if let error = settings.error {
+                // As Android's: the panel's message in amber, under the rows.
+                Text(error).font(.sov(14 * dp)).foregroundStyle(Sov.amber200)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12 * dp)
+            }
         }
+        .padding(20 * dp)
+        .frame(width: 560 * dp, alignment: .leading)
+        .background(Sov.panel, in: RoundedRectangle(cornerRadius: 16 * dp))
+        .overlay(RoundedRectangle(cornerRadius: 16 * dp).strokeBorder(Sov.edge, lineWidth: 1 * dp))
         .task { await settings.load(api) }
     }
 
-    private var systems: some View {
-        DockMenuPane(heading: "Display filters") {
-            if let error = settings.error { note(error) }
-            if let filters = settings.filters {
-                ForEach(library.systemList.filter { $0.gameCount > 0 }) { s in
-                    MenuRow(label: s.name, trailing: filters.filter(for: s.id).label) {
-                        Circle().fill(s.accent).frame(width: 10 * dp, height: 10 * dp)
-                    } action: {
-                        editing = s
-                        focused = filters.filter(for: s.id).rawValue
+    @ViewBuilder private var systems: some View {
+        if let filters = settings.filters {
+            let shown = library.systemList.filter { $0.gameCount > 0 }
+            if shown.isEmpty {
+                note("No games yet.")
+            } else {
+                // A long list scrolls, as the focus moves down it.
+                ScrollView {
+                    VStack(spacing: 2 * dp) {
+                        ForEach(shown) { s in
+                            FilterMenuItem(label: s.name, detail: filters.filter(for: s.id).label) {
+                                editing = s
+                                focused = filters.filter(for: s.id).rawValue
+                            }
+                            .focused($focused, equals: s.id)
+                        }
                     }
-                    .focused($focused, equals: s.id)
                 }
-            } else if settings.error == nil {
-                note("Loading…")
+                // tvOS's scroll views don't clip, so the focused row's halo shows whole.
+                .frame(maxHeight: 440 * dp)
+                .fixedSize(horizontal: false, vertical: true)
             }
+        } else if settings.error == nil {
+            note("Loading…")
         }
     }
 
     private func filters(for system: SystemSummary) -> some View {
         let current = settings.filters?.filter(for: system.id) ?? .fallback
-        return DockMenuPane(heading: system.name) {
+        return VStack(spacing: 2 * dp) {
             ForEach(DisplayFilter.allCases, id: \.self) { filter in
-                MenuRow(label: filter.label) {
-                    if filter == current {
-                        Image(systemName: "checkmark").font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.accent)
-                    }
-                } action: {
+                FilterMenuItem(label: filter.label, symbol: filter == current ? "checkmark" : nil) {
                     Task { await settings.set(filter, for: system.id, api: api) }
                     close(system)
                 }
@@ -670,7 +678,63 @@ private struct DisplayFiltersMenu: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate500)
-            .padding(.horizontal, 16 * dp).padding(.vertical, 8 * dp)
+        Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate400).padding(12 * dp)
+    }
+}
+
+/// A row of the display filters' panel, as the in-game menu's (Android's `MenuItem`): a glyph (or
+/// its room), the label, and a detail under it; the focus fill and the halo with the focus.
+private struct FilterMenuItem: View {
+    let label: String
+    var symbol: String?
+    var detail: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12 * dp) {
+                if let symbol {
+                    MenuGlyph(symbol: symbol)
+                } else {
+                    Color.clear.frame(width: 18 * dp, height: 18 * dp)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label).font(.sov(16 * dp)).foregroundStyle(.white).lineLimit(1)
+                    if let detail {
+                        Text(detail).font(TVType.rowHint).foregroundStyle(Sov.slate400).lineLimit(1)
+                    }
+                }
+                .padding(.vertical, detail == nil ? 0 : 6 * dp)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12 * dp)
+            .frame(maxWidth: .infinity, minHeight: 44 * dp)
+        }
+        .buttonStyle(FilterMenuItemStyle())
+    }
+
+    private struct MenuGlyph: View {
+        let symbol: String
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+                .frame(width: 20 * dp)
+        }
+    }
+}
+
+private struct FilterMenuItemStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(label: configuration.label) }
+
+    private struct Row<Label: View>: View {
+        let label: Label
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            label
+                .background(RoundedRectangle(cornerRadius: 10 * dp).fill(focused ? Sov.focusFill : .clear))
+                .focusHalo(focused, corner: 10 * dp)
+        }
     }
 }

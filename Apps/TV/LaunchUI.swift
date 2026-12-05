@@ -1,12 +1,9 @@
 // The pieces the TV's launch screens and Search are drawn with, as SovEmu.Android's design
 // system draws them on a TV (`Ui.kt`: `SovButton`, `Toggle`, `FocusCard`; `Brand.kt`;
-// `LaunchCommon.kt`: `LaunchBackdrop`, `ErrorLine`; `Login.kt`'s `Field`). Every size is
-// Android's dp times `launchDp`.
+// `LaunchCommon.kt`: `LaunchBackdrop`, `ErrorLine`; `Login.kt`'s `Field` over ui-tv's
+// `TvTextField`). Every size is Android's dp times `launchDp`; colours are `Sov`'s roles, and
+// focus is the halo (`TVFocusHalo.swift`), as everywhere on the TV.
 import SwiftUI
-
-
-/// Android's `Sov.Muted`.
-let launchMuted = Color(hex: 0x8B93A7)
 
 /// The signed-out screens' backdrop: a deep blue fading to the surface, the content centred.
 struct LaunchBackdrop<Content: View>: View {
@@ -14,7 +11,7 @@ struct LaunchBackdrop<Content: View>: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x1E2A4A), Sov.surface], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Sov.backdrop, Sov.surface], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             VStack(spacing: 0, content: content)
                 .padding(24 * launchDp)
@@ -33,7 +30,7 @@ struct LaunchCard<Content: View>: View {
             .padding(32 * launchDp)
             .frame(width: width * launchDp, alignment: .leading)
             .background(Sov.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 16 * launchDp))
-            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp).stroke(Sov.edge, lineWidth: launchDp))
+            .overlay(RoundedRectangle(cornerRadius: 16 * launchDp).strokeBorder(Sov.edge, lineWidth: launchDp))
     }
 }
 
@@ -65,14 +62,15 @@ struct LaunchErrorLine: View {
         .foregroundStyle(Sov.red300)
         .padding(.horizontal, 12 * launchDp).padding(.vertical, 8 * launchDp)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: 0xEF4444).opacity(0.15), in: RoundedRectangle(cornerRadius: 6 * launchDp))
+        .background(Sov.errorFill, in: RoundedRectangle(cornerRadius: 6 * launchDp))
     }
 }
 
 // MARK: - Buttons
 
-/// SovEmu.Web's Button as Android's TV draws it: a rounded pill per role, and focus a white ring
-/// just outside it (the room for the ring is always there, so focusing moves nothing).
+/// SovEmu.Web's Button as Android's `SovButton` draws it on a TV: a rounded pill per role, and the
+/// focus halo outside it. The 3 launchDp round it is kept, as Android keeps it: screens are laid
+/// out with it.
 struct LaunchButtonStyle: ButtonStyle {
     enum Variant { case primary, outline, ghost }
     var variant: Variant = .primary
@@ -94,7 +92,7 @@ private struct LaunchButtonBody: View {
         let (bg, fg): (Color, Color) = switch variant {
         case .primary: (Sov.accent, .white)
         case .outline: (.clear, Sov.slate200)
-        case .ghost: (focused ? .white.opacity(0.1) : .clear, Sov.slate400)
+        case .ghost: (focused ? Sov.focusFill : .clear, Sov.slate400)
         }
         configuration.label
             .font(.sov(16 * launchDp, .semibold))
@@ -106,13 +104,14 @@ private struct LaunchButtonBody: View {
             .frame(height: 44 * launchDp)
             .background(bg, in: RoundedRectangle(cornerRadius: 6 * launchDp))
             .overlay {
-                if variant == .outline { RoundedRectangle(cornerRadius: 6 * launchDp).stroke(Sov.edge, lineWidth: launchDp) }
+                if variant == .outline {
+                    RoundedRectangle(cornerRadius: 6 * launchDp).strokeBorder(Sov.edge, lineWidth: launchDp)
+                }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            // Outside the button, so it shows round a white or an accent one too.
+            .focusHalo(focused, corner: 6 * launchDp)
             .padding(3 * launchDp)
-            .overlay {
-                if focused { RoundedRectangle(cornerRadius: 9 * launchDp).stroke(.white.opacity(0.7), lineWidth: 3 * launchDp) }
-            }
     }
 }
 
@@ -132,8 +131,8 @@ extension ButtonStyle where Self == LaunchButtonStyle {
     }
 }
 
-/// A toggle pill (*Secure connections only*): accent with a check when on, an outline when off,
-/// a brighter outline with the focus.
+/// A toggle pill (*Secure connections only*), as Android's `Toggle`: accent with a check when on,
+/// a hairline outline when off, the focus fill under the halo when focused.
 struct LaunchToggle: View {
     let title: String
     let on: Bool
@@ -161,18 +160,17 @@ struct LaunchToggle: View {
             .foregroundStyle(on ? .white : Sov.slate200)
             .padding(.horizontal, 12 * launchDp)
             .frame(height: 32 * launchDp)
-            .background(on ? Sov.accent : focused ? .white.opacity(0.1) : .clear, in: Capsule())
+            .background(on ? Sov.accent : focused ? Sov.focusFill : .clear, in: Capsule())
             .overlay {
-                if focused || !on {
-                    Capsule().stroke(.white.opacity(focused ? 0.6 : 0.15), lineWidth: (focused ? 2 : 1) * launchDp)
-                }
+                if !on { Capsule().strokeBorder(Sov.hairline, lineWidth: launchDp) }
             }
+            .focusHalo(focused, corner: 16 * launchDp)
         }
     }
 }
 
-/// A focusable card (an account's tile, a server's row): what it draws grows a little and gets a
-/// white ring with the focus; its frame does not move.
+/// A focusable card (an account's tile, a server's row), as Android's `FocusCard`: with the focus,
+/// what it draws grows 5% inside the focus halo; its frame does not move.
 struct LaunchCardStyle: ButtonStyle {
     var corner: CGFloat = 12
 
@@ -186,9 +184,7 @@ struct LaunchCardStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .clipShape(RoundedRectangle(cornerRadius: corner * launchDp))
-                .overlay {
-                    if focused { RoundedRectangle(cornerRadius: corner * launchDp).stroke(.white.opacity(0.8), lineWidth: 4 * launchDp) }
-                }
+                .focusHalo(focused, corner: corner * launchDp)
                 .scaleEffect(focused ? 1.05 : 1)
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .animation(.easeOut(duration: 0.15), value: focused)
@@ -203,8 +199,8 @@ enum LaunchFocus: Hashable {
     case server, username, password, name, value, search
 }
 
-/// A labelled input, as Android's TV `Field`: Select opens tvOS's keyboard. The box is the
-/// web's input (dark, a hairline edge), with a light ring while it has the focus.
+/// A labelled input, as Android's TV `Field`: Select opens tvOS's keyboard. The box is ui-tv's
+/// `TvTextField`: the surface, an edge, the focus halo, and the accent edge while typing.
 struct LaunchField: View {
     let label: String
     @Binding var text: String
@@ -253,16 +249,16 @@ struct LaunchInput: View {
         Button { editing = true } label: {
             Group {
                 if text.isEmpty {
-                    Text(placeholder).foregroundStyle(Sov.slate500)
+                    Text(placeholder).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate500)
                 } else {
-                    Text(secret ? String(repeating: "•", count: text.count) : text).foregroundStyle(.white)
+                    Text(secret ? String(repeating: "•", count: text.count) : text)
+                        .font(.sov(15 * launchDp)).foregroundStyle(Sov.slate100)
                 }
             }
-            .font(.sov(16 * launchDp))
             .lineLimit(1)
             .truncationMode(.head)
         }
-        .buttonStyle(InputStyle())
+        .buttonStyle(InputStyle(editing: editing))
         .focusTag(focus, tag)
         .background {
             KeyboardField(
@@ -277,22 +273,28 @@ struct LaunchInput: View {
     }
 
     private struct InputStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration) }
+        let editing: Bool
+        func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration, editing: editing) }
     }
 
+    /// `editing` (tvOS's keyboard is up) is Android's typing: the accent edge, and no halo.
     private struct Drawn: View {
         let configuration: ButtonStyleConfiguration
+        let editing: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
             configuration.label
                 .padding(.horizontal, 12 * launchDp)
+                .padding(.vertical, 10 * launchDp)
                 .frame(maxWidth: .infinity, minHeight: 40 * launchDp, alignment: .leading)
-                .background(Color(hex: 0x0A0B0F), in: RoundedRectangle(cornerRadius: 6 * launchDp))
+                .background(Sov.surface, in: RoundedRectangle(cornerRadius: 8 * launchDp))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 6 * launchDp)
-                        .stroke(focused ? Color.white.opacity(0.7) : Sov.edge, lineWidth: (focused ? 2 : 1) * launchDp)
+                    RoundedRectangle(cornerRadius: 8 * launchDp)
+                        .strokeBorder(editing ? Sov.accent : Sov.edge, lineWidth: (editing ? 2 : 1) * launchDp)
                 }
+                .focusHalo(focused && !editing, corner: 8 * launchDp)
+                .padding(.horizontal, 4 * launchDp)
         }
     }
 }

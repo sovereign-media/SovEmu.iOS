@@ -21,7 +21,8 @@ struct TVHomeView: View {
             switch library.home {
             case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                Text(message).foregroundStyle(Sov.red300).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Failures are 14 sp everywhere, as Android's.
+                Text(message).font(TVType.body).foregroundStyle(Sov.red300).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let feed): TVHomeContent(feed: feed)
             }
         }
@@ -163,7 +164,7 @@ extension View {
             .overlay(alignment: .trailing) {
                 ZStack(alignment: .trailing) {
                     if let game, let system {
-                        Color.black.opacity(0.6).transition(.opacity)
+                        Sov.scrim.transition(.opacity)
                         TVGamePanelHost(game: game, system: system, onClose: onClose)
                             .transition(.move(edge: .trailing))
                     }
@@ -205,9 +206,9 @@ private struct TVHero: View {
     var body: some View {
         if games.isEmpty {
             ZStack {
-                RadialGradient(colors: [Color(hex: 0x1E2A4A), Sov.surface], center: .center, startRadius: 0, endRadius: 700)
+                RadialGradient(colors: [Sov.backdrop, Sov.surface], center: .center, startRadius: 0, endRadius: 700)
                 VStack(spacing: 12 * dp) {
-                    Image(systemName: "gamecontroller").font(.sov(40 * dp)).foregroundStyle(Sov.slate500)
+                    Image(systemName: "gamecontroller").font(.sov(48 * dp)).foregroundStyle(Sov.slate500)
                     Text(empty
                          ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                          : "No artwork yet: fetch game information on the Library page to fill this space.")
@@ -355,6 +356,7 @@ private struct TickerCellStyle: ButtonStyle {
 // MARK: - Rows and cards
 
 /// A titled, horizontally scrolling row: Home's, and Search's row per system (no symbol there).
+/// Its title is Android's `SectionTitle` (a 20 dp icon, 18 sp bold), both at the page's edge.
 struct TVHomeRow<Content: View>: View {
     let title: String
     var symbol: String?
@@ -364,14 +366,14 @@ struct TVHomeRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 4 * dp) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).font(.sov(18 * dp)).foregroundStyle(Sov.slate400)
+                    Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
                 }
-                Text(title).font(.sov(18 * dp, .bold)).foregroundStyle(.white)
+                Text(title).font(.sov(18 * dp, .bold)).foregroundStyle(.white).lineLimit(1)
             }
-            .padding(.horizontal, 32 * dp)
+            .padding(.horizontal, pageEdge)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 16 * dp) { content() }
-                    .padding(.horizontal, 32 * dp).padding(.vertical, 12 * dp)
+                    .padding(.horizontal, pageEdge).padding(.vertical, 12 * dp)
             }
             .scrollClipDisabled()
             .focusSection()
@@ -464,13 +466,13 @@ private struct TVSystemCard: View {
                     if let badge = system.badge {
                         Text(badge).font(.sov(11 * dp, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8 * dp).padding(.vertical, 2 * dp)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4 * dp))
+                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4 * dp))
                             .padding(.horizontal, 12 * dp).padding(.vertical, 8 * dp)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
                 }
                 .frame(height: 128 * dp)
-                .overlay(RoundedRectangle(cornerRadius: 16 * dp).stroke(.white.opacity(0.1), lineWidth: 1 * dp))
+                .overlay(RoundedRectangle(cornerRadius: 16 * dp).stroke(Sov.hairline, lineWidth: 1 * dp))
             }
             .buttonStyle(TVFocusCardStyle(radius: 16 * dp))
             .focused(focus, equals: "system:\(system.id)")
@@ -487,7 +489,8 @@ private struct TVSystemCard: View {
 
 // MARK: - Styles
 
-/// SovEmu.Android's `FocusCard`: the focused card grows by 5% with a white ring (4 dp, 80%).
+/// SovEmu.Android's `FocusCard`: the focused card grows by 5% inside the focus halo (the halo
+/// scales with it, as Android's is drawn inside the card's scaled layer).
 struct TVFocusCardStyle: ButtonStyle {
     var radius: CGFloat = 12 * dp
 
@@ -503,59 +506,9 @@ struct TVFocusCardStyle: ButtonStyle {
         var body: some View {
             label
                 .clipShape(RoundedRectangle(cornerRadius: radius))
-                .overlay(RoundedRectangle(cornerRadius: radius).stroke(.white.opacity(focused ? 0.8 : 0), lineWidth: 4 * dp))
+                .focusHalo(focused, corner: radius)
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.15), value: focused)
-        }
-    }
-}
-
-/// SovEmu.Android's `SovButton`: 44 dp tall (36 small), 6 dp corners, a 3 dp white ring outside
-/// it when focused, its label 16 sp semibold.
-struct TVButtonStyle: ButtonStyle {
-    enum Variant { case primary, light, outline, ghost }
-    var variant = Variant.primary
-    var large = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        Body(label: configuration.label, variant: variant, large: large)
-    }
-
-    private struct Body<Label: View>: View {
-        let label: Label
-        let variant: Variant
-        let large: Bool
-        @Environment(\.isFocused) private var focused
-        @Environment(\.isEnabled) private var enabled
-
-        var body: some View {
-            let (bg, fg): (Color, Color) = switch variant {
-            case .primary: (Sov.accent, .white)
-            case .light: (.white, Sov.slate950)
-            case .outline: (.clear, Sov.slate200)
-            case .ghost: (focused ? .white.opacity(0.1) : .clear, Sov.slate400)
-            }
-            label
-                .labelStyle(TVButtonLabelStyle())
-                .font(.sov((large ? 16 : 14) * dp, .semibold))
-                .foregroundStyle(fg)
-                .lineLimit(1)
-                .padding(.horizontal, (large ? 20 : 12) * dp)
-                .frame(height: (large ? 44 : 36) * dp)
-                .background(bg, in: RoundedRectangle(cornerRadius: 6 * dp))
-                .overlay { if variant == .outline { RoundedRectangle(cornerRadius: 6 * dp).stroke(Sov.edge, lineWidth: 1 * dp) } }
-                .padding(3 * dp)
-                .overlay(RoundedRectangle(cornerRadius: 9 * dp).stroke(.white.opacity(focused ? 0.7 : 0), lineWidth: 3 * dp))
-                .opacity(enabled ? 1 : 0.4)
-        }
-    }
-}
-
-private struct TVButtonLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8 * dp) {
-            configuration.icon.font(.sov(14 * dp))
-            configuration.title
         }
     }
 }

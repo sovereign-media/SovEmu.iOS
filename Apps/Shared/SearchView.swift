@@ -82,7 +82,7 @@ struct CollectionsSheet: View {
                 Section("Collections") {
                     if let choices {
                         if choices.isEmpty {
-                            Text("No collections yet: name one below to start it with this game.").foregroundStyle(Sov.slate500)
+                            Text("No collections yet: name one below to start it with this game.").foregroundStyle(Sov.slate400)
                         }
                         ForEach(choices) { c in
                             Toggle(c.name, isOn: Binding(get: { c.member }, set: { toggle(c, $0) }))
@@ -95,7 +95,7 @@ struct CollectionsSheet: View {
                     TextField("Name", text: $name).onSubmit(create).submitLabel(.done)
                     Button("Create", action: create).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                if let error { Section { Text(error).foregroundStyle(Sov.red300) } }
+                if let error { Section { Text(error).font(.sov(14)).foregroundStyle(Sov.red300) } }
             }
             .plainListBackground()
             .background(Sov.surface)
@@ -156,11 +156,11 @@ struct SystemsList: View {
         Group {
             switch library.systems {
             case .loading: ProgressView()
-            case .failed(let message): Text(message).foregroundStyle(Sov.red300).padding()
+            case .failed(let message): Text(message).font(.sov(14)).foregroundStyle(Sov.red300).padding()
             case .ready(let all):
                 let groups = groupByMaker(all.filter { $0.gameCount > 0 })
                 if groups.isEmpty {
-                    Text("No games yet: add ROMs to the server's library.").foregroundStyle(Sov.slate500)
+                    Text("No games yet: add ROMs to the server's library.").foregroundStyle(Sov.slate400)
                 } else {
                     List {
                         ForEach(groups, id: \.maker) { group in

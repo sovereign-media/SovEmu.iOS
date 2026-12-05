@@ -14,7 +14,7 @@ struct HomeView: View {
             switch library.home {
             case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                Text(message).foregroundStyle(Sov.red300).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(message).font(.sov(14)).foregroundStyle(Sov.red300).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let feed): HomeContent(feed: feed)
             }
         }
@@ -128,7 +128,7 @@ private struct Hero: View {
             .padding(.top, wide ? 72 : 48)
             .frame(maxWidth: .infinity)
             .aspectRatio(wide ? 16 / 6.3 : 1, contentMode: .fit)
-            .background(RadialGradient(colors: [Color(hex: 0x1E2A4A), Sov.surface], center: .center, startRadius: 0, endRadius: 500))
+            .background(RadialGradient(colors: [Sov.backdrop, Sov.surface], center: .center, startRadius: 0, endRadius: 500))
         } else {
             // A paged view: a swipe past either end stays there, it never wraps round.
             TabView(selection: $index) {
@@ -328,13 +328,13 @@ private struct SystemCard: View {
                     if let badge = system.badge {
                         Text(badge).font(.sov(11, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
+                            .background(Sov.badge, in: RoundedRectangle(cornerRadius: 4))
                             .padding(.horizontal, 12).padding(.vertical, 8)
                     }
                 }
                 .frame(width: onTV(224, tv: 340), height: onTV(128, tv: 194))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.1), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Sov.hairline, lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(system.name).font(.sov(14, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
                     Text("\(system.manufacturer) · \(String(system.year)) · \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")")
