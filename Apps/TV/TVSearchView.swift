@@ -47,7 +47,7 @@ struct TVSearchView: View {
                 VStack(alignment: .leading, spacing: 40 * dp) {
                     ForEach(results?.value ?? []) { group in
                         TVHomeRow(title: library.system(group.system)?.name ?? group.system.uppercased(),
-                                  symbol: "gamecontroller") {
+                                  symbol: .gamepad2) {
                             ForEach(group.games) { game in
                                 TVGameCard(game: game, wide: false, focus: $card, key: "\(group.system):\(game.id)") {
                                     if let system = library.system(game.system) {

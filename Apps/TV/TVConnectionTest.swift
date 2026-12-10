@@ -67,7 +67,7 @@ struct TVConnectionTest: View {
                 Button {
                     model.start(api: api)
                 } label: {
-                    Label(label, systemImage: "gauge.with.dots.needle.33percent")
+                    Label(label, icon: .gauge)
                 }
                 .buttonStyle(.launch())
                 .focused($buttonFocused)
@@ -97,7 +97,7 @@ struct TVConnectionTest: View {
         } else if case .ok(let report) = model.result {
             ReportView(report: report)
         } else if case .failed(let reason) = model.result {
-            line(symbol: "exclamationmark.circle", tint: Sov.amber500, text: reason)
+            line(symbol: .circleAlert, tint: Sov.amber500, text: reason)
         } else {
             prose(ConnectionTestText.hint, Sov.slate400)
         }
@@ -132,11 +132,11 @@ struct TVConnectionTest: View {
         let verdict: WireProtocol.TestResult
 
         var body: some View {
-            let (symbol, tint): (String, Color) = switch verdict.level {
-            case "good": ("checkmark.circle", Sov.emerald400)
-            case "limited": ("exclamationmark.circle", Sov.amber500)
-            case "slow": ("wifi.exclamationmark", Sov.red400)
-            default: ("info.circle", Sov.slate400)
+            let (symbol, tint): (Lucide, Color) = switch verdict.level {
+            case "good": (.circleCheck, Sov.emerald400)
+            case "limited": (.circleAlert, Sov.amber500)
+            case "slow": (.wifiAlert, Sov.red400)
+            default: (.info, Sov.slate400)
             }
             line(symbol: symbol, tint: tint, text: verdict.line)
                 .padding(12 * dp)
@@ -147,9 +147,9 @@ struct TVConnectionTest: View {
 }
 
 /// An icon (20 dp) and a sentence beside it, wrapping.
-private func line(symbol: String, tint: Color, text: String) -> some View {
+private func line(symbol: Lucide, tint: Color, text: String) -> some View {
     HStack(alignment: .top, spacing: 12 * dp) {
-        Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(tint)
+        LucideIcon(symbol, size: 20 * dp).foregroundStyle(tint)
         Text(text).font(TVType.body).lineSpacing(TVType.bodySpacing).foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
     }

@@ -15,20 +15,20 @@ struct AccountView: View {
                 LabeledContent("Server", value: model.serverURL)
             }
             Section {
-                Toggle(isOn: $settings.music) { Label("Music", systemImage: "music.note") }
+                Toggle(isOn: $settings.music) { Label("Music", icon: .music) }
                 if settings.music {
                     LabeledContent {
                         Slider(value: $settings.musicVolume, in: 0...1, step: MusicVolume.step)
                             .frame(maxWidth: 200)
                         Text(MusicVolume.label(settings.musicVolume)).monospacedDigit()
                     } label: {
-                        Label("Music volume", systemImage: "speaker.wave.2")
+                        Label("Music volume", icon: .volume2)
                     }
                 }
                 NavigationLink {
                     DisplayFiltersView()
                 } label: {
-                    Label("Display filters", systemImage: "tv")
+                    Label("Display filters", icon: .tv)
                 }
             } footer: {
                 Text("Music follows the silent switch.")
@@ -38,14 +38,14 @@ struct AccountView: View {
                 NavigationLink {
                     SignInTVView()
                 } label: {
-                    Label(TvSignIn.title, systemImage: "tv")
+                    Label(TvSignIn.title, icon: .tv)
                 }
             }
             Section {
                 Button(role: .destructive) {
                     Task { await model.signOut() }
                 } label: {
-                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                    Label("Sign out", icon: .logOut)
                 }
             }
         }

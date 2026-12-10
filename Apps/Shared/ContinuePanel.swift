@@ -29,21 +29,21 @@ struct ContinuePanel: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         if let save = game.autoSave {
-                            Fact(symbol: "square.and.arrow.down", text: "Saved \(formatAgo(Int64(save.savedAt), now: now))")
+                            Fact(symbol: .save, text: "Saved \(formatAgo(Int64(save.savedAt), now: now))")
                         }
                         if game.playCount > 0 {
-                            Fact(symbol: "clock.arrow.circlepath",
+                            Fact(symbol: .history,
                                  text: "Played \(game.playCount)× · last \(formatAgo(GameIndex.playedAt(game.lastPlayedAt), now: now))")
                         }
                     }
                     HStack(spacing: 8) {
                         // A game played without an auto save (it never got one) has nothing to continue.
                         if game.autoSave != nil {
-                            Button { onPlay(.continue) } label: { Label("Continue", systemImage: "play.fill") }.buttonStyle(.sov())
+                            Button { onPlay(.continue) } label: { Label("Continue", icon: .playFilled) }.buttonStyle(.sov())
                         } else {
-                            Button { onPlay(.new) } label: { Label("Play", systemImage: "play.fill") }.buttonStyle(.sov())
+                            Button { onPlay(.new) } label: { Label("Play", icon: .playFilled) }.buttonStyle(.sov())
                         }
-                        Button(action: onDetails) { Label("Game details", systemImage: "info.circle") }
+                        Button(action: onDetails) { Label("Game details", icon: .info) }
                             .buttonStyle(.sov(.outline))
                     }
                 }
@@ -70,7 +70,7 @@ struct ContinuePanel: View {
         .clipped()
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.sov(14, .bold)).foregroundStyle(.white)
+                LucideIcon(.x, size: 16).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(.black.opacity(0.5), in: Circle())
             }
             .padding(12)

@@ -124,7 +124,7 @@ struct TVGameMenu: View {
         Rectangle().fill(Sov.edge).frame(height: dp(1)).padding(.vertical, dp(6)).decorative()
         TVMenuEyebrow(text: "Add a cheat").padding(.horizontal, dp(8)).accessibilityAddTraits(.isHeader)
         if let add {
-            TVButtonLabel(title: items[add].title, symbol: "checkmark", focused: add == focus, large: false)
+            TVButtonLabel(title: items[add].title, symbol: .check, focused: add == focus, large: false)
                 .menuControl(items[add], focused: add == focus)
                 .padding(.top, dp(4))
         }
@@ -140,8 +140,8 @@ private struct TVMenuRow: View {
 
     var body: some View {
         HStack(spacing: dp(12)) {
-            if let icon = item.checked ? "checkmark" : item.icon {
-                Image(systemName: icon).decorative().font(.sov(dp(18)))
+            if let icon = item.checked ? .check : item.icon {
+                LucideIcon(icon, size: dp(20))
                     .foregroundStyle(focused ? .white : Sov.slate400)
                     .frame(width: dp(20), height: dp(20))
             } else {
@@ -223,7 +223,7 @@ private struct TVCheatRow: View {
             .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
             .focusHalo(focused && !deleteFocused, corner: dp(10))
             .menuControl(item, focused: focused && !deleteFocused)
-            Image(systemName: "xmark").decorative().font(.sov(dp(16)))
+            LucideIcon(.x, size: dp(18))
                 .foregroundStyle(deleteFocused ? Sov.red400 : Sov.slate400)
                 .frame(width: dp(44), height: dp(44))
                 .background(deleteFocused ? Sov.focusFill : .white.opacity(0.06), in: Circle())
@@ -279,7 +279,7 @@ struct TVButtonLabel: View {
     enum Variant { case primary, outline, glass }
 
     let title: String
-    var symbol: String?
+    var symbol: Lucide?
     var variant = Variant.primary
     var focused = false
     var large = true
@@ -294,7 +294,7 @@ struct TVButtonLabel: View {
         case .glass: .white.opacity(focused ? 0.25 : 0.15)
         }
         HStack(spacing: dp(8)) {
-            if let symbol { Image(systemName: symbol).decorative().font(.sov(dp(16), .semibold)) }
+            if let symbol { LucideIcon(symbol, size: dp(18)) }
             Text(title).font(.sov(dp(large ? 16 : 14), .semibold)).lineLimit(1)
         }
         .foregroundStyle(fg)
@@ -314,7 +314,7 @@ struct TVButtonLabel: View {
 /// Continue / Start over, the quit question).
 struct TVMenuButtonStyle: ButtonStyle {
     var variant = TVButtonLabel.Variant.primary
-    var symbol: String?
+    var symbol: Lucide?
 
     func makeBody(configuration: Configuration) -> some View {
         TVSovButtonBody(configuration: configuration, variant: variant, symbol: symbol)
@@ -323,7 +323,7 @@ struct TVMenuButtonStyle: ButtonStyle {
     private struct TVSovButtonBody: View {
         let configuration: Configuration
         let variant: TVButtonLabel.Variant
-        let symbol: String?
+        let symbol: Lucide?
         @Environment(\.isFocused) private var focused
 
         var body: some View {
@@ -334,7 +334,7 @@ struct TVMenuButtonStyle: ButtonStyle {
             case .glass: .white.opacity(focused ? 0.25 : 0.15)
             }
             HStack(spacing: dp(8)) {
-                if let symbol { Image(systemName: symbol).decorative().font(.sov(dp(16), .semibold)) }
+                if let symbol { LucideIcon(symbol, size: dp(18)) }
                 configuration.label.font(.sov(dp(16), .semibold)).lineLimit(1)
             }
             .foregroundStyle(fg)

@@ -52,7 +52,7 @@ struct TVFilterDrawer: View {
         let n = filters.count + (query.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
         let lists = ListFilter.allCases.map { ($0, Array((index.valueCounts[$0] ?? []).prefix(Self.maxValues))) }
         VStack(alignment: .leading, spacing: 0) {
-            TVDrawerHeader(symbol: "slider.horizontal.3", title: "Filters", count: n)
+            TVDrawerHeader(symbol: .slidersHorizontal, title: "Filters", count: n)
             ScrollView {
                 VStack(alignment: .leading, spacing: 24 * dp) {
                     TVTextBox(label: "Search titles, makers, genres", text: $query)
@@ -103,7 +103,7 @@ struct TVFilterDrawer: View {
             if n > 0 {
                 Rectangle().fill(Sov.hairline).frame(height: 1 * dp)
                 // A button like any other, as Android's: the ghost button's focus fill and halo.
-                TVSovButton("Clear search and filters", symbol: "xmark", variant: .ghost, large: false) {
+                TVSovButton("Clear search and filters", symbol: .x, variant: .ghost, large: false) {
                     filters = GameFilters()
                     query = ""
                     focus = .played

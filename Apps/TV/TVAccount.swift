@@ -18,10 +18,10 @@ enum AccountTab: Hashable, CaseIterable {
         }
     }
 
-    var symbol: String {
+    var symbol: Lucide {
         switch self {
-        case .profile: "person.crop.circle"
-        case .settings: "slider.horizontal.3"
+        case .profile: .circleUser
+        case .settings: .slidersHorizontal
         }
     }
 }
@@ -171,11 +171,11 @@ struct TVAccountView: View {
                 RolePill(role: role).padding(.top, 18)
             }
             VStack(spacing: 15) {
-                AccountButton(label: "Change user or server", symbol: "arrow.left.arrow.right") {
+                AccountButton(label: "Change user or server", symbol: .arrowLeftRight) {
                     session.changeUserOrServer()
                 }
                 .focused($focus, equals: .changeUser)
-                AccountButton(label: "Sign out", symbol: "rectangle.portrait.and.arrow.right", danger: true) {
+                AccountButton(label: "Sign out", symbol: .logOut, danger: true) {
                     Task { await session.signOut() }
                 }
                 .focused($focus, equals: .signOut)
@@ -189,17 +189,17 @@ struct TVAccountView: View {
     private func facts(_ facts: AccountFacts) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             heading("Account")
-            FactRow(symbol: "calendar", label: "Member since", value: facts.memberSince)
-            FactRow(symbol: "gamecontroller", label: "Games played", value: facts.gamesPlayed)
-            FactRow(symbol: "clock", label: "Last played", value: facts.lastPlayed)
-            FactRow(symbol: "externaldrive", label: "Saves", value: facts.saves)
+            FactRow(symbol: .calendarDays, label: "Member since", value: facts.memberSince)
+            FactRow(symbol: .gamepad2, label: "Games played", value: facts.gamesPlayed)
+            FactRow(symbol: .history, label: "Last played", value: facts.lastPlayed)
+            FactRow(symbol: .save, label: "Saves", value: facts.saves)
             Rectangle().fill(Sov.edge).frame(height: 1 * dp).padding(.horizontal, 18).padding(.vertical, 12)
             heading("This device")
-            FactRow(symbol: "tv", label: "Device", value: UIDevice.current.model)
-            FactRow(symbol: "info.circle", label: "App version", value: AppBuild.label)
-            FactRow(symbol: "globe", label: "Server", value: AccountFormat.orEmpty(model.serverURL))
-            FactRow(symbol: "server.rack", label: "Server version", value: facts.serverVersion)
-            FactRow(symbol: "timer", label: "Server uptime", value: facts.serverUptime)
+            FactRow(symbol: .tv, label: "Device", value: UIDevice.current.model)
+            FactRow(symbol: .info, label: "App version", value: AppBuild.label)
+            FactRow(symbol: .globe, label: "Server", value: AccountFormat.orEmpty(model.serverURL))
+            FactRow(symbol: .server, label: "Server version", value: facts.serverVersion)
+            FactRow(symbol: .timer, label: "Server uptime", value: facts.serverUptime)
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 18)
@@ -220,14 +220,14 @@ struct TVAccountView: View {
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10 * dp) {
-                Image(systemName: "slider.horizontal.3").decorative().font(.sov(20 * dp))
+                LucideIcon(.slidersHorizontal, size: 20 * dp)
                 Text("Settings").font(TVType.panelTitle)
             }
             .foregroundStyle(.white)
             .padding(.leading, 12 * dp).padding(.top, 4 * dp).padding(.bottom, 8 * dp)
             Rectangle().fill(Sov.edge).frame(height: 1 * dp).padding(.horizontal, 8 * dp)
             VStack(spacing: 4 * dp) {
-                SettingRow(symbol: "music.note", label: "Music", hint: "Plays menu music while you browse.") {
+                SettingRow(symbol: .music, label: "Music", hint: "Plays menu music while you browse.") {
                     settings.music.toggle()
                 } control: {
                     SettingSwitch(on: settings.music)
@@ -241,19 +241,19 @@ struct TVAccountView: View {
                         volumeEdge(.volumeRight)
                     }
                 }
-                SettingRow(symbol: "gamecontroller", label: "Controllers", hint: "Map buttons for each system.") {
+                SettingRow(symbol: .gamepad2, label: "Controllers", hint: "Map buttons for each system.") {
                     controllersOpen = true
                 } control: {
                     Chevron()
                 }
                 .focused($focus, equals: .controllers)
-                SettingRow(symbol: "tv", label: "Display filters", hint: "Scanlines and screen shaders for each system.") {
+                SettingRow(symbol: .tv, label: "Display filters", hint: "Scanlines and screen shaders for each system.") {
                     displayFiltersOpen = true
                 } control: {
                     Chevron()
                 }
                 .focused($focus, equals: .displayFilters)
-                SettingRow(symbol: "gauge.with.dots.needle.33percent", label: "Connection test",
+                SettingRow(symbol: .gauge, label: "Connection test",
                            hint: "How fast a game's stream reaches this device, and by which path.") {
                     connectionTestOpen = true
                 } control: {
@@ -347,7 +347,7 @@ private struct RolePill: View {
 /// halo with the focus. Sign out is the one red control (its outline and its glyph).
 private struct AccountButton: View {
     let label: String
-    let symbol: String
+    let symbol: Lucide
     var danger = false
     let action: () -> Void
 
@@ -383,12 +383,12 @@ private struct AccountButtonStyle: ButtonStyle {
 /// An account button's glyph and label; the glyph's colour comes from the style.
 private struct AccountButtonLabel: View {
     let label: String
-    let symbol: String
+    let symbol: Lucide
     @Environment(\.accountGlyph) private var glyph
 
     var body: some View {
         HStack(spacing: 8 * dp) {
-            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(glyph)
+            LucideIcon(symbol, size: 20 * dp).foregroundStyle(glyph)
             Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(.white).lineLimit(1)
         }
         .frame(width: 360, height: 60)
@@ -403,13 +403,13 @@ extension EnvironmentValues {
 /// A fact: its glyph (muted: the row is never focused), the label, and the value at the end, cut
 /// short if it must be.
 private struct FactRow: View {
-    let symbol: String
+    let symbol: Lucide
     let label: String
     let value: String
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+            LucideIcon(symbol, size: 20 * dp).foregroundStyle(Sov.slate400)
                 .frame(width: 20 * dp)
                 .padding(.leading, 12 * dp)
             Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate300)
@@ -428,7 +428,7 @@ private struct FactRow: View {
 /// A setting: its glyph, the label over a one-line hint, and its control at the end, in a 64 dp
 /// row with a 10 dp corner: bare at rest, the focus fill and the halo with the focus.
 private struct SettingRow<Control: View>: View {
-    let symbol: String
+    let symbol: Lucide
     let label: String
     let hint: String
     let action: () -> Void
@@ -499,7 +499,7 @@ private struct VolumeRow: View {
     var body: some View {
         Button {} label: {
             HStack(spacing: 12 * dp) {
-                SettingGlyph(symbol: "speaker.wave.2")
+                SettingGlyph(symbol: .volume2)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Music volume").font(TVType.rowLabel).foregroundStyle(.white)
                     Text("How loud the menu music plays.").font(TVType.rowHint).foregroundStyle(Sov.slate400)
@@ -531,11 +531,11 @@ private struct VolumeRow: View {
 
 /// A setting's glyph: white on the focused row, else muted.
 private struct SettingGlyph: View {
-    let symbol: String
+    let symbol: Lucide
     @Environment(\.settingFocused) private var focused
 
     var body: some View {
-        Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+        LucideIcon(symbol, size: 20 * dp).foregroundStyle(focused ? .white : Sov.slate400)
             .frame(width: 20 * dp)
     }
 }
@@ -565,7 +565,7 @@ extension EnvironmentValues {
 /// A setting that opens a screen of its own.
 private struct Chevron: View {
     var body: some View {
-        Image(systemName: "chevron.right").decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+        LucideIcon(.chevronRight, size: 20 * dp).foregroundStyle(Sov.slate400)
     }
 }
 
@@ -662,7 +662,7 @@ private struct DisplayFiltersMenu: View {
         let current = settings.filters?.filter(for: system.id) ?? .fallback
         return VStack(spacing: 2 * dp) {
             ForEach(DisplayFilter.allCases, id: \.self) { filter in
-                FilterMenuItem(label: filter.label, symbol: filter == current ? "checkmark" : nil) {
+                FilterMenuItem(label: filter.label, symbol: filter == current ? .check : nil) {
                     Task { await settings.set(filter, for: system.id, api: api) }
                     close(system)
                 }
@@ -686,7 +686,7 @@ private struct DisplayFiltersMenu: View {
 /// its room), the label, and a detail under it; the focus fill and the halo with the focus.
 private struct FilterMenuItem: View {
     let label: String
-    var symbol: String?
+    var symbol: Lucide?
     var detail: String?
     let action: () -> Void
 
@@ -714,11 +714,11 @@ private struct FilterMenuItem: View {
     }
 
     private struct MenuGlyph: View {
-        let symbol: String
+        let symbol: Lucide
         @Environment(\.isFocused) private var focused
 
         var body: some View {
-            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+            LucideIcon(symbol, size: 20 * dp).foregroundStyle(focused ? .white : Sov.slate400)
                 .frame(width: 20 * dp)
         }
     }

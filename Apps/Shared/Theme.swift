@@ -76,14 +76,43 @@ struct SystemBadge: View {
     }
 }
 
+/// A Lucide icon (`Lucide`, Lucide.xcassets), the one the web and Android apps draw in the same
+/// place: Lucide's 24-unit square at `size` points, its 2-unit strokes in the foreground style.
+/// Hidden from VoiceOver: whatever it stands beside says what it means.
+struct LucideIcon: View {
+    let icon: Lucide
+    let size: CGFloat
+
+    init(_ icon: Lucide, size: CGFloat) {
+        self.icon = icon
+        self.size = size
+    }
+
+    var body: some View {
+        Image(icon.rawValue)
+            .renderingMode(.template)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+extension Label where Title == Text, Icon == LucideIcon {
+    /// A label with a Lucide icon, as big as Android's in a button (18 dp) unless told.
+    init(_ title: String, icon: Lucide, size: CGFloat = onTV(18, tv: 18 * 1.5)) {
+        self.init { Text(title) } icon: { LucideIcon(icon, size: size) }
+    }
+}
+
 /// A row's title with its icon ("Continue playing").
 struct SectionTitle: View {
     let title: String
-    let symbol: String
+    let symbol: Lucide
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).accessibilityHidden(true).foregroundStyle(Sov.slate400)
+            LucideIcon(symbol, size: 20).foregroundStyle(Sov.slate400)
             Text(title).font(.sov(18, .bold)).foregroundStyle(.white).lineLimit(1)
         }
     }
@@ -192,12 +221,12 @@ extension ButtonStyle where Self == SovButtonStyle {
 /// A chip of the system page's toolbar: quiet at rest, filled when its action is in effect.
 struct ChipLabel: View {
     let title: String
-    let symbol: String
+    let symbol: Lucide
     var on = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).accessibilityHidden(true).font(.sov(13))
+            LucideIcon(symbol, size: 14)
             Text(title).font(.sov(14, on ? .semibold : .regular)).lineLimit(1)
         }
         .foregroundStyle(on ? .white : Sov.slate300)
@@ -216,7 +245,7 @@ struct TogglePill<Label: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if on { Image(systemName: "checkmark").accessibilityHidden(true).font(.sov(12, .bold)) }
+                if on { LucideIcon(.check, size: 14) }
                 label()
             }
             .font(.sov(14))
@@ -232,12 +261,12 @@ struct TogglePill<Label: View>: View {
 
 /// A line of the game panel's facts: an icon and its text.
 struct Fact: View {
-    let symbol: String
+    let symbol: Lucide
     let text: String
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).accessibilityHidden(true).font(.sov(14)).foregroundStyle(Sov.slate500)
+            LucideIcon(symbol, size: 16).foregroundStyle(Sov.slate500)
             Text(text).font(.sov(14)).foregroundStyle(Sov.slate300)
         }
     }
@@ -255,12 +284,12 @@ func partWord(_ kind: PartKind?) -> String {
     }
 }
 
-func partSymbol(_ kind: PartKind?) -> String {
+func partSymbol(_ kind: PartKind?) -> Lucide {
     switch kind {
-    case .disk, .side: "opticaldiscdrive"
-    case .tape: "recordingtape"
-    case .part: "square.stack"
-    default: "opticaldisc"
+    case .disk, .side: .save
+    case .tape: .cassetteTape
+    case .part: .layers
+    default: .disc3
     }
 }
 

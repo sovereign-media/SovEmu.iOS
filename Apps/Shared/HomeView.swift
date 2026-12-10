@@ -43,17 +43,17 @@ private struct HomeContent: View {
                 Hero(games: feed.featured, index: $heroIndex, empty: systems.isEmpty,
                      held: opened != nil || resumeId != nil, onDetails: openDetails)
                 if !feed.recent.isEmpty {
-                    HomeRow(title: "Continue playing", symbol: "clock.arrow.circlepath") {
+                    HomeRow(title: "Continue playing", symbol: .history) {
                         ForEach(feed.recent) { g in GameCard(game: g, wide: true) { resumeId = g.id } }
                     }
                 }
-                games("Favourites", "heart", feed.favourites)
+                games("Favourites", .heart, feed.favourites)
                 if !systems.isEmpty {
-                    HomeRow(title: "Systems", symbol: "gamecontroller") { ForEach(systems) { SystemCard(system: $0) } }
+                    HomeRow(title: "Systems", symbol: .gamepad2) { ForEach(systems) { SystemCard(system: $0) } }
                 }
-                games("Recently added", "sparkles", feed.added)
-                games("Top rated", "star", feed.topRated)
-                ForEach(feed.collections.filter { !$0.games.isEmpty }) { c in games(c.name, "folder", c.games) }
+                games("Recently added", .sparkles, feed.added)
+                games("Top rated", .star, feed.topRated)
+                ForEach(feed.collections.filter { !$0.games.isEmpty }) { c in games(c.name, .folderHeart, c.games) }
             }
             .padding(.bottom, 48)
         }
@@ -74,7 +74,7 @@ private struct HomeContent: View {
     }
 
     /// A row of game cards that open the game's panel here.
-    @ViewBuilder private func games(_ title: String, _ symbol: String, _ games: [Game]) -> some View {
+    @ViewBuilder private func games(_ title: String, _ symbol: Lucide, _ games: [Game]) -> some View {
         if !games.isEmpty {
             HomeRow(title: title, symbol: symbol) { ForEach(games) { g in GameCard(game: g, wide: false) { openDetails(g) } } }
         }
@@ -117,7 +117,7 @@ private struct Hero: View {
         let wide = size == .regular
         if games.isEmpty {
             VStack(spacing: 12) {
-                Image(systemName: "gamecontroller").font(.sov(44)).foregroundStyle(Sov.slate500)
+                LucideIcon(.gamepad2, size: 44).foregroundStyle(Sov.slate500)
                 Text(empty
                      ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                      : "No artwork yet: fetch game information on the Library page to fill this space.")
@@ -182,10 +182,10 @@ private struct Slide: View {
                 }
                 HStack(spacing: 8) {
                     // The game's panel, here over Home: details never take the player away.
-                    Button(action: onDetails) { Label("Details", systemImage: "info.circle") }.buttonStyle(.sov(.light))
+                    Button(action: onDetails) { Label("Details", icon: .info) }.buttonStyle(.sov(.light))
                     if let system {
                         NavigationLink(value: Route.system(system, open: nil)) {
-                            Label("More \(short) games", systemImage: "square.grid.2x2")
+                            Label("More \(short) games", icon: .layoutGrid)
                         }
                         .buttonStyle(.sov(.glass))
                     }
@@ -248,7 +248,7 @@ private extension View {
 /// A titled, horizontally scrolling row.
 private struct HomeRow<Content: View>: View {
     let title: String
-    let symbol: String
+    let symbol: Lucide
     @ViewBuilder let content: () -> Content
 
     var body: some View {

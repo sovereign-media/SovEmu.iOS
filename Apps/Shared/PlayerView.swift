@@ -222,7 +222,7 @@ struct PlayerView: View {
                 HStack {
                     Spacer()
                     Button { menuOpen = true } label: {
-                        Image(systemName: "line.3.horizontal").font(.sov(.title2)).padding(12)
+                        LucideIcon(.menu, size: 20).padding(12)
                             .background(.black.opacity(0.4), in: Circle())
                     }
                     .foregroundStyle(.white)
@@ -243,7 +243,7 @@ struct PlayerView: View {
             if let quality {
                 VStack {
                     HStack(spacing: sized(8)) {
-                        if let symbol = Self.qualitySymbols[quality.icon] { Image(systemName: symbol).accessibilityHidden(true) }
+                        if let symbol = Self.qualitySymbols[quality.icon] { LucideIcon(symbol, size: sized(20)) }
                         Text(quality.line).lineLimit(2)
                     }
                     .font(platform(.sov(.body), tv: .sov(24))).foregroundStyle(.white)
@@ -494,7 +494,7 @@ struct PlayerView: View {
             #endif
             return (1...max(1, discs)).map { n in
                 MenuItem(id: "disc\(n)", title: n == currentDisc ? "Disc \(n) · in the console" : "Disc \(n)",
-                         action: { change(disc: n) }, icon: "opticaldisc")
+                         action: { change(disc: n) }, icon: .disc3)
             } + back
         case .filter:
             #if os(tvOS)
@@ -557,26 +557,26 @@ struct PlayerView: View {
         // The icons are SovEmu.Android's (Lucide's Play, Check, History, Disc3, Sparkles, Gamepad2,
         // Activity, LogOut), which the TV draws.
         var rows = [
-            MenuItem(id: "resume", title: "Resume", action: { close() }, icon: "play"),
-            MenuItem(id: "save", title: "Save state", action: { menuPage = .save }, icon: "checkmark"),
-            MenuItem(id: "load", title: "Load state", action: { menuPage = .load }, icon: "clock.arrow.circlepath"),
+            MenuItem(id: "resume", title: "Resume", action: { close() }, icon: .play),
+            MenuItem(id: "save", title: "Save state", action: { menuPage = .save }, icon: .check),
+            MenuItem(id: "load", title: "Load state", action: { menuPage = .load }, icon: .history),
         ]
         if discs > 1 {
             #if os(tvOS)
             rows.append(MenuItem(id: "disc", title: "Change disc · disc \(currentDisc) of \(discs)",
-                                 action: { menuPage = .disc }, icon: "opticaldisc"))
+                                 action: { menuPage = .disc }, icon: .disc3))
             #else
             rows.append(MenuItem(id: "disc", title: "Change disc", detail: "Disc \(currentDisc) of \(discs)",
-                                 action: { menuPage = .disc }, icon: "opticaldisc"))
+                                 action: { menuPage = .disc }, icon: .disc3))
             #endif
         }
         rows += [
-            MenuItem(id: "cheats", title: "Cheats", action: { menuPage = .cheats }, icon: "sparkles"),
+            MenuItem(id: "cheats", title: "Cheats", action: { menuPage = .cheats }, icon: .sparkles),
             displayFilterItem,
             MenuItem(id: "controllers", title: "Controllers", detail: platform("Players and buttons", tv: nil),
-                     action: { gameMenu?.showControllers() }, icon: "gamecontroller"),
+                     action: { gameMenu?.showControllers() }, icon: .gamepad2),
             MenuItem(id: "stats", title: settings.stats ? "Hide stats" : "Show stats", detail: statsWarning,
-                     action: { settings.stats.toggle() }, icon: "waveform.path.ecg"),
+                     action: { settings.stats.toggle() }, icon: .activity),
         ]
         // A TV has no touch controls to show.
         #if os(iOS)
@@ -585,7 +585,7 @@ struct PlayerView: View {
             close()
         })
         #endif
-        rows.append(MenuItem(id: "quit", title: "Quit game", action: { onExit() }, icon: "rectangle.portrait.and.arrow.right"))
+        rows.append(MenuItem(id: "quit", title: "Quit game", action: { onExit() }, icon: .logOut))
         return rows
     }
 
@@ -593,9 +593,9 @@ struct PlayerView: View {
     /// title, as the disc's).
     private var displayFilterItem: MenuItem {
         #if os(tvOS)
-        MenuItem(id: "filter", title: "Display filter · \(displayFilter.label)", action: { menuPage = .filter }, icon: "tv")
+        MenuItem(id: "filter", title: "Display filter · \(displayFilter.label)", action: { menuPage = .filter }, icon: .tv)
         #else
-        MenuItem(id: "filter", title: "Display filter", detail: displayFilter.label, action: { menuPage = .filter }, icon: "tv")
+        MenuItem(id: "filter", title: "Display filter", detail: displayFilter.label, action: { menuPage = .filter }, icon: .tv)
         #endif
     }
 
@@ -970,7 +970,7 @@ struct PlayerView: View {
 
     /// The system's nearest symbols to the notice's glyphs (Sovereign.Design's own `wifi-alert`
     /// and `wifi-up` are not system symbols); a name not here draws none.
-    private static let qualitySymbols = ["wifi-alert": "wifi.exclamationmark", "wifi-up": "wifi", "gauge": "speedometer"]
+    private static let qualitySymbols: [String: Lucide] = ["wifi-alert": .wifiAlert, "wifi-up": .wifiUp, "gauge": .gauge]
 
     /// Shown for Sovereign's 5 s.
     private func showQuality(_ notice: WireProtocol.Notice) {
@@ -1087,12 +1087,12 @@ private struct Splash: View {
             if chooser.asking {
                 HStack(spacing: sized(8)) {
                     #if os(tvOS)
-                    Button("Continue") { chooser.choose(.continue) }.buttonStyle(TVMenuButtonStyle(symbol: "play.fill"))
+                    Button("Continue") { chooser.choose(.continue) }.buttonStyle(TVMenuButtonStyle(symbol: .playFilled))
                     Button("Start over") { chooser.choose(.new) }
-                        .buttonStyle(TVMenuButtonStyle(variant: .outline, symbol: "arrow.counterclockwise"))
+                        .buttonStyle(TVMenuButtonStyle(variant: .outline, symbol: .rotateCcw))
                     #else
-                    Button { chooser.choose(.continue) } label: { Label("Continue", systemImage: "play.fill") }.buttonStyle(.sov())
-                    Button { chooser.choose(.new) } label: { Label("Start over", systemImage: "arrow.counterclockwise") }
+                    Button { chooser.choose(.continue) } label: { Label("Continue", icon: .playFilled) }.buttonStyle(.sov())
+                    Button { chooser.choose(.new) } label: { Label("Start over", icon: .rotateCcw) }
                         .buttonStyle(.sov(.outline))
                     #endif
                 }
@@ -1125,7 +1125,7 @@ private struct Splash: View {
                     }
                     Spacer(minLength: 0)
                     if failed {
-                        Image(systemName: "exclamationmark.circle").accessibilityHidden(true).font(.sov(sized(36, tv: 40))).foregroundStyle(Sov.red300)
+                        LucideIcon(.circleAlert, size: sized(36, tv: 40)).foregroundStyle(Sov.red300)
                     } else {
                         ProgressView().controlSize(.large).tint(.white.opacity(0.8))
                             .frame(width: sized(36, tv: 40), height: sized(36, tv: 40))
