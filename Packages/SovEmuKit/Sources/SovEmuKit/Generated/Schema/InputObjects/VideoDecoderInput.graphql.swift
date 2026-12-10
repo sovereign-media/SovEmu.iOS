@@ -43,8 +43,8 @@ extension SovEmuGraphQL {
       set { __data["lowLatency"] = newValue }
     }
 
-    /// The decoder's own name (`c2.amlogic.avc.decoder`, `libvpx`), for logs and the admin's
-    /// view: nothing is decided from it. Kept to 80 characters.
+    /// The decoder's own name (`c2.amlogic.avc.decoder`, `libvpx`), for logs: nothing is decided
+    /// from it. Kept to 80 characters.
     var name: GraphQLNullable<String> {
       get { __data["name"] }
       set { __data["name"] = newValue }
