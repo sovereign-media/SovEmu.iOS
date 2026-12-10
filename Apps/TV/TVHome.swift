@@ -208,7 +208,7 @@ private struct TVHero: View {
             ZStack {
                 RadialGradient(colors: [Sov.backdrop, Sov.surface], center: .center, startRadius: 0, endRadius: 700)
                 VStack(spacing: 12 * dp) {
-                    Image(systemName: "gamecontroller").font(.sov(48 * dp)).foregroundStyle(Sov.slate500)
+                    Image(systemName: "gamecontroller").decorative().font(.sov(48 * dp)).foregroundStyle(Sov.slate500)
                     Text(empty
                          ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                          : "No artwork yet: fetch game information on the Library page to fill this space.")
@@ -276,7 +276,9 @@ private struct TVHero: View {
                             // the left may be a card under it, a row down.
                             if i == 0, direction == .left { focusDock?() }
                         }
-                        .accessibilityLabel("Go to slide \(i + 1)")
+                        // Named for its game, as the banner reads: the one showing says so.
+                        .accessibilityLabel("Show \(games[i].title)")
+                        .accessibilityValue(i == current ? "Showing" : "")
                 }
             }
             .focusSection()
@@ -366,7 +368,7 @@ struct TVHomeRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 4 * dp) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+                    Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
                 }
                 Text(title).font(.sov(18 * dp, .bold)).foregroundStyle(.white).lineLimit(1)
             }
@@ -401,18 +403,23 @@ struct TVGameCard: View {
         let art = cardArt(game, wide: wide)
         let height = (wide ? CardHeight.wide : CardHeight.portrait) * dp
         let width = height * cardAspect(art?.aspect, wide: wide)
+        // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
+        let ago = wide ? game.lastPlayedAt.map { " · " + formatAgo(GameIndex.playedAt($0), now: Int64(Date().timeIntervalSince1970)) } ?? "" : ""
+        let line = (system?.name ?? short) + ago
         VStack(alignment: .leading, spacing: 8 * dp) {
+            // One element, as VoiceOver reads a card: the title, then the caption under it.
             Button(action: onOpen) { picture(art, system, short).frame(width: width, height: height) }
                 .buttonStyle(TVFocusCardStyle())
                 .focused(focus, equals: key)
+                .accessibilityLabel(game.title)
+                .accessibilityValue(spokenCaption(line, release: game.release))
             VStack(alignment: .leading, spacing: 0) {
                 Text(game.title).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
-                // The system's full name ("Super Nintendo · 24 minutes ago"), cut short to fit.
-                let ago = wide ? game.lastPlayedAt.map { " · " + formatAgo(GameIndex.playedAt($0), now: Int64(Date().timeIntervalSince1970)) } ?? "" : ""
-                releaseLine(game.release, (system?.name ?? short) + ago, first: false)
+                releaseLine(game.release, line, first: false)
                     .font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
+            .accessibilityHidden(true)
         }
         .frame(width: width)
     }
@@ -443,6 +450,11 @@ struct TVGameCard: View {
 private struct TVSystemCard: View {
     let system: SystemSummary
     var focus: FocusState<String?>.Binding
+
+    /// Who made it, when, and how many games there are.
+    private var facts: String {
+        "\(system.manufacturer), \(system.year), \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8 * dp) {
@@ -476,12 +488,15 @@ private struct TVSystemCard: View {
             }
             .buttonStyle(TVFocusCardStyle(radius: 16 * dp))
             .focused(focus, equals: "system:\(system.id)")
+            .accessibilityLabel(system.name)
+            .accessibilityValue(([facts] + (system.badge.map { [$0] } ?? [])).joined(separator: ", "))
             VStack(alignment: .leading, spacing: 0) {
                 Text(system.name).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
-                Text("\(system.manufacturer) · \(system.year) · \(system.gameCount) game\(system.gameCount == 1 ? "" : "s")")
+                Text(facts.replacingOccurrences(of: ", ", with: " · "))
                     .font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
+            .accessibilityHidden(true)
         }
         .frame(width: 224 * dp)
     }

@@ -245,7 +245,7 @@ private struct TVSaveBody: View {
                 SaveShot(path: save.screenshotUrl, aspect: aspect)
                 if focused {
                     Color.black.opacity(0.35)
-                    Image(systemName: "play.fill").font(.sov(22 * dp)).foregroundStyle(.white)
+                    Image(systemName: "play.fill").decorative().font(.sov(22 * dp)).foregroundStyle(.white)
                 }
             }
             .aspectRatio(aspect, contentMode: .fit)

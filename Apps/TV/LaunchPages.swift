@@ -73,10 +73,10 @@ private struct AccountTile: View {
             ZStack {
                 if account == nil {
                     Circle().strokeBorder(Sov.edge, lineWidth: 2 * launchDp)
-                    Image(systemName: "person.badge.plus").font(.sov(size / 3 * launchDp)).foregroundStyle(Sov.slate300)
+                    Image(systemName: "person.badge.plus").decorative().font(.sov(size / 3 * launchDp)).foregroundStyle(Sov.slate300)
                 } else {
                     Circle().fill(LinearGradient(colors: [Sov.accent, Sov.blue900], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Text(account?.initials ?? "").font(.sov(size / 3 * launchDp, .bold)).foregroundStyle(.white)
+                    Text(account?.initials ?? "").font(.sov(size / 3 * launchDp, .bold)).foregroundStyle(.white).decorative()
                 }
             }
             .frame(width: size * launchDp, height: size * launchDp)
@@ -152,7 +152,7 @@ struct ChooseServerPage: View {
 
     private func row(_ server: KnownServer) -> some View {
         HStack(spacing: 14 * launchDp) {
-            Image(systemName: "server.rack").font(.sov(22 * launchDp)).foregroundStyle(Sov.slate300)
+            Image(systemName: "server.rack").decorative().font(.sov(22 * launchDp)).foregroundStyle(Sov.slate300)
             VStack(alignment: .leading, spacing: 2 * launchDp) {
                 Text(server.address).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
                 Text(server.countLine).font(.sov(13 * launchDp)).foregroundStyle(Sov.slate500)

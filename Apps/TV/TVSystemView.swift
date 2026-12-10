@@ -180,7 +180,7 @@ struct TVSystemView: View {
                 Text(system.name).font(TVType.screenTitle).foregroundStyle(.white).lineLimit(1)
                 if system.biosMissing {
                     HStack(spacing: 6 * dp) {
-                        Image(systemName: "cpu").font(.sov(14 * dp))
+                        Image(systemName: "cpu").decorative().font(.sov(14 * dp))
                         Text("BIOS missing: games will not start").font(.sov(12 * dp, .semibold))
                     }
                     .foregroundStyle(Sov.amber200)
@@ -299,6 +299,20 @@ struct TVCoverCard: View {
 
     private var cardAspect: Double { system.boxAspect > 0 ? system.boxAspect : defaultBoxAspect }
 
+    /// The caption: its year (or first tag), and its players when more than one.
+    private var line: String {
+        let players = maxPlayers(game.players)
+        return (game.year ?? game.tags.first ?? system.short) + (players.map { $0 >= 2 ? " · \($0) players" : "" } ?? "")
+    }
+
+    /// What VoiceOver reads after the title: the caption, then the badges drawn on the cover.
+    private var spoken: String {
+        var parts = [spokenCaption(line, release: game.release, releaseFirst: true)]
+        if game.discs > 1 { parts.append("\(game.discs) \(partWord(game.partKind))") }
+        if game.playCount > 0 { parts.append("Played") }
+        return parts.joined(separator: ", ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8 * dp) {
             Button(action: onOpen) {
@@ -321,7 +335,7 @@ struct TVCoverCard: View {
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
                         HStack(spacing: 4 * dp) {
-                            Image(systemName: partSymbol(game.partKind)).font(.sov(14 * dp))
+                            Image(systemName: partSymbol(game.partKind)).decorative().font(.sov(14 * dp))
                             Text("\(game.discs)").font(.sov(12 * dp, .semibold))
                         }
                         .foregroundStyle(.white)
@@ -331,7 +345,7 @@ struct TVCoverCard: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle").font(.sov(16 * dp)).foregroundStyle(.white)
+                        Image(systemName: "checkmark.circle").decorative().font(.sov(16 * dp)).foregroundStyle(.white)
                             .frame(width: 24 * dp, height: 24 * dp).background(Sov.badge, in: Circle()).padding(8 * dp)
                     }
                 }
@@ -340,13 +354,13 @@ struct TVCoverCard: View {
             }
             .buttonStyle(TVCoverStyle(isOpen: isOpen))
             .accessibilityLabel(game.title)
+            .accessibilityValue(spoken)
             VStack(alignment: .leading, spacing: 2 * dp) {
                 Text(game.title).font(.sov(14 * dp, .semibold)).foregroundStyle(Sov.slate100).lineLimit(1)
-                let players = maxPlayers(game.players)
-                let line = (game.year ?? game.tags.first ?? system.short) + (players.map { $0 >= 2 ? " · \($0) players" : "" } ?? "")
                 releaseLine(game.release, line, first: true).font(.sov(12 * dp)).foregroundStyle(Sov.slate400).lineLimit(1)
             }
             .padding(.horizontal, 2 * dp)
+            .accessibilityHidden(true)
         }
     }
 }
@@ -434,7 +448,7 @@ private struct TVJumpStrip: View {
     }
 
     private func chevron(_ symbol: String, shown: Bool) -> some View {
-        ZStack { if shown { Image(systemName: symbol).font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate400) } }
+        ZStack { if shown { Image(systemName: symbol).decorative().font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate400) } }
             .frame(width: 32 * dp, height: 32 * dp)
     }
 }

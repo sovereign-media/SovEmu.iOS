@@ -16,7 +16,7 @@ struct NowPlayingToast: View {
 
     var body: some View {
         HStack(spacing: 12 * unit) {
-            Image(systemName: "music.note")
+            Image(systemName: "music.note").accessibilityHidden(true)
                 .font(.sov(16 * unit, .semibold))
                 .foregroundStyle(Sov.accent)
             VStack(alignment: .leading, spacing: 0) {
