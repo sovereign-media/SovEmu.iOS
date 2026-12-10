@@ -33,9 +33,11 @@ extension SovEmuGraphQL {
         SearchBySystemQuery.Data.self
       ] }
 
-      /// The same matches as `search`, a group per system for a search page's rows: each the
-      /// system's best `perSystem` (default 20, up to 50), best first, and the systems in the
-      /// order of their best match. No group for a system with no match; none for a blank query.
+      /// Games from every system matching every word of `text` (title, file title, developer,
+      /// publisher or genre; case and accents ignored), a group per system for a search page's
+      /// rows: each the system's best 20, best first (titles starting with it, then titles holding
+      /// every word, then the rest), and the systems in the order of their best match. No group
+      /// for a system with no match; none for a blank query.
       var searchBySystem: [SearchBySystem] { __data["searchBySystem"] }
 
       /// SearchBySystem
