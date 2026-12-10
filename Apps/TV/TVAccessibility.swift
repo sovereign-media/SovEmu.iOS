@@ -25,7 +25,13 @@ extension View {
 
     /// The `MenuItem`'s own description, for a row drawn from one.
     func menuControl(_ item: MenuItem, focused: Bool) -> some View {
-        menuControl(id: item.id, label: item.title, value: item.speech, focused: focused, enabled: item.enabled)
+        menuControl(id: item.id, label: item.spokenTitle ?? item.title, value: item.speech, focused: focused, enabled: item.enabled)
+    }
+
+    /// The control whose `MenuItem` is `id` among `items`, described by it (as above); left as it is
+    /// when the page has no such row.
+    @ViewBuilder func menuControl(in items: [MenuItem], id: String, focused: Bool) -> some View {
+        if let item = items.first(where: { $0.id == id }) { menuControl(item, focused: focused) } else { self }
     }
 
     /// A self-drawn page: one node in the tree, named for the page ("Load a save", "Controllers"),
@@ -47,16 +53,23 @@ extension View {
     func announcesMenuFocus(page: String, speech: (_ page: String?) -> String?) -> some View {
         modifier(MenuFocusAnnouncer(page: page, speech: speech(nil), arrival: speech(page)))
     }
+
+    /// Says `text` while VoiceOver is on, each time it changes to something: what the page says
+    /// outside its controls (the remapping prompt, Saved, a latency check's result).
+    /// `initial` says it when the view appears, too (a latency check's instruction, as it starts).
+    func announces(_ text: String?, initial: Bool = false) -> some View {
+        modifier(Announcing(text: text, initial: initial))
+    }
 }
 
 extension MenuItem {
     /// What the row says after its label: its switch, whether it is the choice in force, and its
     /// second line.
-    var speech: String? { MenuSpeech.value(detail: detail, isOn: isOn, checked: checked) }
+    var speech: String? { MenuSpeech.value(detail: detail, isOn: isOn, checked: checked, keys: keys) }
 
     /// What VoiceOver says when the menu's focus lands on the row.
     func announcement(page: String? = nil) -> String {
-        MenuSpeech.announcement(page: page, label: title, value: speech, enabled: enabled)
+        MenuSpeech.announcement(page: page, label: spokenTitle ?? title, value: speech, enabled: enabled)
     }
 }
 
@@ -84,6 +97,20 @@ private struct MenuFocusAnnouncer: ViewModifier {
             } else if let speech = new.speech {
                 AccessibilityNotification.Announcement(speech).post()
             }
+        }
+    }
+}
+
+/// Posts `text` while VoiceOver is on, when it changes to something.
+private struct Announcing: ViewModifier {
+    let text: String?
+    let initial: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    func body(content: Content) -> some View {
+        content.onChange(of: text, initial: initial) { _, new in
+            guard voiceOver, let new, !new.isEmpty else { return }
+            AccessibilityNotification.Announcement(new).post()
         }
     }
 }

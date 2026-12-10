@@ -33,6 +33,9 @@ struct MenuItem: Identifiable {
     var line: Int?
     /// Where it sits across its line, 0 (left) to 1 (right), for finding the nearest above or below.
     var x = 0.0
+    /// What VoiceOver calls it, where its title alone doesn't say which it is: a controller card's
+    /// "Buttons" is "Buttons for Xbox Wireless Controller".
+    var spokenTitle: String?
 }
 
 /// The in-game menu's pages and the controller-driven navigation through them: the D-pad (or
@@ -237,24 +240,27 @@ final class GameMenu {
         var rows: [MenuItem] = []
         for (i, device) in devices.enumerated() {
             let key = device.key
+            let name = device.identity.name
             let pad = !device.identity.isKeyboard
             let top = i * 2, bottom = i * 2 + 1
             if pad {
                 rows.append(MenuItem(id: "identify:\(key)", title: "Identify", action: { [weak self] in self?.identify(device) },
-                                     line: top, x: 0.8))
+                                     line: top, x: 0.8, spokenTitle: "Identify \(name)"))
             }
-            rows.append(MenuItem(id: "buttons:\(key)", title: loading ? "Loading…" : "Buttons", action: { [weak self] in
+            let buttons = loading ? "Loading…" : "Buttons"
+            rows.append(MenuItem(id: "buttons:\(key)", title: buttons, action: { [weak self] in
                 if self?.loading == false { self?.show(.device(key)) }
-            }, line: top, x: 1))
+            }, line: top, x: 1, spokenTitle: "\(buttons) for \(name)"))
             for port in 0..<WireProtocol.maxPorts {
                 rows.append(MenuItem(id: "port:\(key):\(port)", title: "\(port + 1)", action: { [weak self] in
                     self?.move(device, by: port - device.port)
-                }, line: bottom, x: 0.2 + Double(port) * 0.08))
+                }, checked: device.port == port, line: bottom, x: 0.2 + Double(port) * 0.08,
+                spokenTitle: "Player \(port + 1) for \(name)"))
             }
             if pad {
                 rows.append(MenuItem(id: "latency:\(key)", title: "Check latency", action: { [weak self] in
                     self?.checkLatency(device)
-                }, line: bottom, x: 1))
+                }, line: bottom, x: 1, spokenTitle: "Check latency for \(name)"))
             }
         }
         rows.append(MenuItem(id: "back", title: "Done", action: { [weak self] in

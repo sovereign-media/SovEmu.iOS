@@ -25,6 +25,13 @@ struct MenuSpeechTests {
         #expect(MenuSpeech.value(detail: "Saved 3 hours ago") == "Saved 3 hours ago")
     }
 
+    /// The row's second line is "←  A, B" for the eye: VoiceOver reads the inputs instead, and says
+    /// when nothing drives the button rather than an arrow and a dash.
+    @Test func aButtonBeingRemappedSaysWhatDrivesIt() {
+        #expect(MenuSpeech.value(detail: "←  A, X", keys: ["A", "X"]) == "A, X")
+        #expect(MenuSpeech.value(detail: "←  —", keys: []) == "Not bound")
+    }
+
     @Test func identifiersCarryTheRowsIdSoAutomationFindsTheSameControlAsDevicesComeAndGo() {
         #expect(MenuSpeech.identifier("buttons:pad-1") == "menu.buttons:pad-1")
         #expect(MenuSpeech.identifier("quit") == "menu.quit")
