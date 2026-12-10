@@ -13,6 +13,7 @@ import SwiftUI
 /// of the description and the history take the focus in turn (`TVReadable`), and back on the
 /// first buttons the title shows again.
 struct TVGamePanel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let game: Game
     let system: SystemSummary
     let slots: [SaveSlot]
@@ -95,7 +96,7 @@ struct TVGamePanel: View {
                 // Back on the first buttons, the title above them shows again: tvOS scrolls only
                 // as far as the focus needs, which leaves it above the panel.
                 guard now == .first || now == .startOver else { return }
-                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(Self.top, anchor: .top) } }
+                DispatchQueue.main.async { withAnimation(motion(.easeOut(duration: 0.25), reduced: reduceMotion)) { proxy.scrollTo(Self.top, anchor: .top) } }
             }
             }
         }

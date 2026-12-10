@@ -47,7 +47,7 @@ struct TVGamePanelHost: View {
                     collectionsOpen = false
                     backToCollections += 1
                 }
-                .transition(.move(edge: .trailing))
+                .slidesIn()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

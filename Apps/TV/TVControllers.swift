@@ -202,6 +202,7 @@ private struct PlayerToggle: View {
 struct TVDevicePage: View {
     let menu: GameMenu
     let items: [MenuItem]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let focus = menu.focus
@@ -333,7 +334,7 @@ struct TVDevicePage: View {
                 }
             }
             .onChange(of: focus, initial: true) { _, new in
-                if items.indices.contains(new) { withAnimation { proxy.scrollTo(items[new].id, anchor: .center) } }
+                if items.indices.contains(new) { withAnimation(motion(.default, reduced: reduceMotion)) { proxy.scrollTo(items[new].id, anchor: .center) } }
             }
         }
     }

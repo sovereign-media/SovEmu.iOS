@@ -13,6 +13,7 @@ struct NowPlayingToast: View {
     /// How long it stays.
     private static let shown: Duration = .seconds(4)
     @State private var visible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 12 * unit) {
@@ -38,7 +39,7 @@ struct NowPlayingToast: View {
         .overlay(RoundedRectangle(cornerRadius: 16 * unit, style: .circular).strokeBorder(Sov.hairline, lineWidth: 1 * unit))
         .padding(16 * unit)
         .opacity(visible ? 1 : 0)
-        .offset(x: visible ? 0 : -12)
+        .offset(x: visible || reduceMotion ? 0 : -12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(track.shownArtist.map { "Now playing: \(track.title) by \($0)" } ?? "Now playing: \(track.title)")
         .task {

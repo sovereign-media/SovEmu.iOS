@@ -19,6 +19,7 @@ enum TVMenuStyle {
 /// The menu's panel over the paused game: the system's badge and the page's title, then its
 /// rows, the focused one under the focus halo. 360 dp wide on the main page, 480 on the others.
 struct TVGameMenu: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let system: SystemSummary
     let style: TVMenuStyle
@@ -116,7 +117,7 @@ struct TVGameMenu: View {
                 .frame(height: min(CGFloat(cheats.count) * dp(60) - dp(4), dp(380)) + 2 * FocusHalo.reach)
                 .padding(-FocusHalo.reach)
                 .onChange(of: focus, initial: true) { _, new in
-                    if items.indices.contains(new) { withAnimation { proxy.scrollTo(items[new].id, anchor: .center) } }
+                    if items.indices.contains(new) { withAnimation(motion(.default, reduced: reduceMotion)) { proxy.scrollTo(items[new].id, anchor: .center) } }
                 }
             }
         }
