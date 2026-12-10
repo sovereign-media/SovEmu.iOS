@@ -136,7 +136,7 @@ struct TVSystemView: View {
                     // Back to the card it came from, as Android's (the chip only with no card yet).
                     refocus(lastGame.map { .game($0) } ?? .filters)
                 }
-                .transition(.move(edge: .trailing))
+                .slidesIn()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .ignoresSafeArea()
             }
@@ -241,7 +241,7 @@ struct TVSystemView: View {
     @ViewBuilder private func panel(_ game: Game) -> some View {
         scrim
         TVGamePanelHost(game: game, system: system, onClose: closePanel)
-            .transition(.move(edge: .trailing))
+            .slidesIn()
     }
 
     private func closePanel() {

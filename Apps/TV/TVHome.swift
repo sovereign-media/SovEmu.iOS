@@ -32,6 +32,7 @@ struct TVHomeView: View {
 
 private struct TVHomeContent: View {
     @Environment(Library.self) private var library
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.playGame) private var play
     let feed: HomeFeed
     /// The featured game showing: the band's copy and its artwork follow it.
@@ -94,7 +95,9 @@ private struct TVHomeContent: View {
                 heroIndex = i
                 // The hero is the top of the page: focusing it shows all of it, after tvOS's own
                 // scroll to the focus, which would leave the band's copy above the screen.
-                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(heroTop, anchor: .top) } }
+                DispatchQueue.main.async {
+                    withAnimation(motion(.easeOut(duration: 0.25), reduced: reduceMotion)) { proxy.scrollTo(heroTop, anchor: .top) }
+                }
             }
         }
         .task {
@@ -105,9 +108,12 @@ private struct TVHomeContent: View {
                 focus = feed.featured.isEmpty ? feed.recent.first.map { "recent:\($0.id)" } : "hero:\(heroIndex)"
             }
         }
-        .task(id: [heroIndex, feed.featured.count, held ? 1 : 0]) {
-            // Moving on by itself: never while held, and never past the last game.
-            guard let next = HeroCarousel.next(after: heroIndex, count: feed.featured.count, held: held) else { return }
+        .task(id: [heroIndex, feed.featured.count, held ? 1 : 0, reduceMotion ? 1 : 0]) {
+            // Moving on by itself: never while held, and never past the last game. With Reduce
+            // Motion on it never moves by itself: it is as good as held, and the ticker still
+            // shows every game.
+            guard let next = HeroCarousel.next(after: heroIndex, count: feed.featured.count, held: held || reduceMotion)
+            else { return }
             // A cancelled sleep is a change of game or of focus: this task starts again for it.
             try? await Task.sleep(for: HeroCarousel.advance)
             guard !Task.isCancelled else { return }
@@ -166,7 +172,7 @@ extension View {
                     if let game, let system {
                         Sov.scrim.transition(.opacity)
                         TVGamePanelHost(game: game, system: system, onClose: onClose)
-                            .transition(.move(edge: .trailing))
+                            .slidesIn()
                     }
                 }
                 .ignoresSafeArea()

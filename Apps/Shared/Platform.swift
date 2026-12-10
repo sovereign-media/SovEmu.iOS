@@ -170,7 +170,7 @@ private struct TVSidePanel<Panel: View>: ViewModifier {
                     }
                     .focusSection()
                     .onExitCommand { isPresented = false }
-                    .transition(.move(edge: .trailing))
+                    .slidesIn()
             }
         }
         .focusScope(scope)
