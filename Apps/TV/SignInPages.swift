@@ -63,6 +63,10 @@ struct SignInFormPage: View {
                         try? await Task.sleep(for: .milliseconds(100))
                         if focus == nil { focus = ready ? .username : .server }
                     }
+                    // Continue on the server address keeps this form and adds the username and
+                    // password under it: the focus moves on to the username, as on SovEmu.Android,
+                    // not left on the button that has become Sign in.
+                    .onChange(of: ready) { _, ready in if ready { focus = .username } }
             }
         }
         .task {
