@@ -41,6 +41,16 @@ struct TVGameMenu: View {
         .frame(width: preview != nil ? dp(720) : style == .main ? dp(360) : dp(480), alignment: .leading)
         .background(Sov.panel, in: RoundedRectangle(cornerRadius: dp(16), style: .circular))
         .overlay(RoundedRectangle(cornerRadius: dp(16), style: .circular).strokeBorder(Sov.edge, lineWidth: dp(1)))
+        .menuPage(title: title)
+        .announcesMenuFocus(page: title, speech: speech)
+    }
+
+    /// What VoiceOver says of the focused control: a cheat's delete button, or the row.
+    private func speech(page: String?) -> String? {
+        guard items.indices.contains(focus) else { return nil }
+        let item = items[focus]
+        if deleteFocused { return MenuSpeech.announcement(page: page, label: "Delete \(item.title)", value: nil) }
+        return item.announcement(page: page)
     }
 
     private var column: some View {
@@ -48,6 +58,7 @@ struct TVGameMenu: View {
             HStack(spacing: dp(8)) {
                 TVMenuBadge(short: system.short, colour: system.accent)
                 Text(title).font(.sov(dp(16), .bold)).foregroundStyle(.white).lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
             }
             .padding(dp(8))
             if let note {
@@ -68,7 +79,7 @@ struct TVGameMenu: View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             // Quit sits under a rule, apart from the rest.
             if item.id == "quit" {
-                Rectangle().fill(Sov.hairline).frame(height: dp(1)).padding(.vertical, dp(4))
+                Rectangle().fill(Sov.hairline).frame(height: dp(1)).padding(.vertical, dp(4)).decorative()
             }
             TVMenuRow(item: item, focused: index == focus)
         }
@@ -109,10 +120,11 @@ struct TVGameMenu: View {
                 }
             }
         }
-        Rectangle().fill(Sov.edge).frame(height: dp(1)).padding(.vertical, dp(6))
-        TVMenuEyebrow(text: "Add a cheat").padding(.horizontal, dp(8))
+        Rectangle().fill(Sov.edge).frame(height: dp(1)).padding(.vertical, dp(6)).decorative()
+        TVMenuEyebrow(text: "Add a cheat").padding(.horizontal, dp(8)).accessibilityAddTraits(.isHeader)
         if let add {
             TVButtonLabel(title: items[add].title, symbol: "checkmark", focused: add == focus, large: false)
+                .menuControl(items[add], focused: add == focus)
                 .padding(.top, dp(4))
         }
     }
@@ -148,6 +160,7 @@ private struct TVMenuRow: View {
         .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
+        .menuControl(item, focused: focused)
     }
 }
 
@@ -180,6 +193,7 @@ private struct TVSlotRow: View {
         .background(focused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .focusHalo(focused, corner: dp(10))
         .opacity(item.enabled ? 1 : 0.4)
+        .menuControl(item, focused: focused)
     }
 }
 
@@ -207,11 +221,13 @@ private struct TVCheatRow: View {
             .frame(height: dp(56))
             .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
             .focusHalo(focused && !deleteFocused, corner: dp(10))
+            .menuControl(item, focused: focused && !deleteFocused)
             Image(systemName: "xmark").font(.sov(dp(16)))
                 .foregroundStyle(deleteFocused ? Sov.red400 : Sov.slate400)
                 .frame(width: dp(44), height: dp(44))
                 .background(deleteFocused ? Sov.focusFill : .white.opacity(0.06), in: Circle())
                 .focusHalo(deleteFocused, corner: dp(22))
+                .menuControl(id: "delete:\(item.id)", label: "Delete \(item.title)", focused: deleteFocused)
         }
     }
 }
