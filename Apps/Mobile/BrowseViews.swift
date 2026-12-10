@@ -61,7 +61,7 @@ struct ConnectView: View {
                     .buttonStyle(.borderedProminent).disabled(busy)
                     if connected.canPair {
                         Button { pairingAsked = true; error = nil } label: {
-                            Label("Sign in with a code", systemImage: "iphone").frame(maxWidth: .infinity)
+                            Label("Sign in with a code", icon: .smartphone).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered).disabled(busy)
                     }
@@ -78,7 +78,7 @@ struct ConnectView: View {
                     // The other ways in: a code to approve elsewhere, and the browser.
                     if connected.canPair {
                         Button { pairingAsked = true; error = nil } label: {
-                            Label("Sign in with a code", systemImage: "iphone").frame(maxWidth: .infinity)
+                            Label("Sign in with a code", icon: .smartphone).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered).disabled(busy)
                     }

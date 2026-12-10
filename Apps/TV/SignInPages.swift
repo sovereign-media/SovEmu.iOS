@@ -120,7 +120,7 @@ struct SignInFormPage: View {
                 }
                 if let error { LaunchErrorLine(error) }
                 Button { Task { await submit() } } label: {
-                    Label(buttonTitle, systemImage: "arrow.right.to.line")
+                    Label(buttonTitle, icon: .logIn)
                 }
                 .buttonStyle(.launch(fill: true))
                 .disabled(busy)
@@ -129,13 +129,13 @@ struct SignInFormPage: View {
                         pairingAsked = true
                         error = nil
                     } label: {
-                        Label(PairingText.useCode, systemImage: "iphone")
+                        Label(PairingText.useCode, icon: .smartphone)
                     }
                     .buttonStyle(.launch(.outline, fill: true))
                     .disabled(busy)
                 }
                 if let onChangeServer {
-                    Button(action: onChangeServer) { Label(LaunchText.changeServer, systemImage: "server.rack") }
+                    Button(action: onChangeServer) { Label(LaunchText.changeServer, icon: .server) }
                         .buttonStyle(.launch(.ghost, fill: true))
                         .disabled(busy)
                 }
@@ -248,16 +248,16 @@ struct PairingPage: View {
                 }
                 VStack(spacing: 8 * launchDp) {
                     if case .failed = phase {
-                        Button { attempt += 1 } label: { Label(PairingText.newCode, systemImage: "arrow.counterclockwise") }
+                        Button { attempt += 1 } label: { Label(PairingText.newCode, icon: .rotateCcw) }
                             .buttonStyle(.launch(fill: true))
                             .focused($focus, equals: 0)
                     }
                     if let onUsePassword {
-                        Button(action: onUsePassword) { Label(PairingText.usePassword, systemImage: "arrow.right.to.line") }
+                        Button(action: onUsePassword) { Label(PairingText.usePassword, icon: .logIn) }
                             .buttonStyle(.launch(.outline, fill: true))
                             .focused($focus, equals: 1)
                     }
-                    Button(action: onChangeServer) { Label(LaunchText.changeServer, systemImage: "server.rack") }
+                    Button(action: onChangeServer) { Label(LaunchText.changeServer, icon: .server) }
                         .buttonStyle(.launch(.ghost, fill: true))
                         .focused($focus, equals: 2)
                 }

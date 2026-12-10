@@ -42,16 +42,16 @@ struct MainView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: AppTab.home) {
+            Tab("Home", image: Lucide.house.rawValue, value: AppTab.home) {
                 NavigationStack(path: $home) { HomeView().routes() }
             }
-            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
+            Tab("Search", image: Lucide.search.rawValue, value: AppTab.search, role: .search) {
                 NavigationStack(path: $search) { SearchView().routes() }
             }
-            Tab("Systems", systemImage: "gamecontroller", value: AppTab.systems) {
+            Tab("Systems", image: Lucide.gamepad2.rawValue, value: AppTab.systems) {
                 NavigationStack(path: $systems) { SystemsList().routes() }
             }
-            Tab(library.user?.username ?? "Account", systemImage: "person.crop.circle", value: AppTab.account) {
+            Tab(library.user?.username ?? "Account", image: Lucide.circleUser.rawValue, value: AppTab.account) {
                 NavigationStack { AccountView() }
             }
         }

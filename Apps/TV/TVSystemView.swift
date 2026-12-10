@@ -180,7 +180,7 @@ struct TVSystemView: View {
                 Text(system.name).font(TVType.screenTitle).foregroundStyle(.white).lineLimit(1)
                 if system.biosMissing {
                     HStack(spacing: 6 * dp) {
-                        Image(systemName: "cpu").decorative().font(.sov(14 * dp))
+                        LucideIcon(.microchip, size: 14 * dp)
                         Text("BIOS missing: games will not start").font(.sov(12 * dp, .semibold))
                     }
                     .foregroundStyle(Sov.amber200)
@@ -195,19 +195,19 @@ struct TVSystemView: View {
                     Text(shown == total ? "\(total) games" : "\(shown) of \(total)")
                         .font(.sov(14 * dp)).foregroundStyle(Sov.slate400).fixedSize()
                     TVChipStrip {
-                        TVChip(title: settings.sort.label, symbol: "arrow.up.arrow.down") { sortOpen = true }
+                        TVChip(title: settings.sort.label, symbol: .arrowDownAZ) { sortOpen = true }
                             .focused($focus, equals: .sort)
                             .disabled(blocked)
                             .dropdownBelow(gap: 12 * dp) { if sortOpen { sortMenu } }
                         TVChipDivider()
-                        TVChip(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: "slider.horizontal.3",
+                        TVChip(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: .slidersHorizontal,
                                on: filterCount > 0) { filtersOpen = true }
                             .focused($focus, equals: .filters)
                             .disabled(blocked)
                         // Kept in place outside title order, dimmed: letters only mean something in
                         // title order.
                         if let jump {
-                            TVChip(title: "Jump", symbol: "character.book.closed", action: jump)
+                            TVChip(title: "Jump", symbol: .bookA, action: jump)
                                 .focused($focus, equals: .jump)
                                 .disabled(blocked || settings.sort != .title)
                         }
@@ -335,7 +335,7 @@ struct TVCoverCard: View {
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
                         HStack(spacing: 4 * dp) {
-                            Image(systemName: partSymbol(game.partKind)).decorative().font(.sov(14 * dp))
+                            LucideIcon(partSymbol(game.partKind), size: 14 * dp)
                             Text("\(game.discs)").font(.sov(12 * dp, .semibold))
                         }
                         .foregroundStyle(.white)
@@ -345,7 +345,7 @@ struct TVCoverCard: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle").decorative().font(.sov(16 * dp)).foregroundStyle(.white)
+                        LucideIcon(.circleCheck, size: 16 * dp).foregroundStyle(.white)
                             .frame(width: 24 * dp, height: 24 * dp).background(Sov.badge, in: Circle()).padding(8 * dp)
                     }
                 }
@@ -410,7 +410,7 @@ private struct TVJumpStrip: View {
             Sov.scrim.ignoresSafeArea()
             Button(action: onCommit) {
                 HStack(spacing: 12 * dp) {
-                    chevron("chevron.left", shown: index > 0)
+                    chevron(.chevronLeft, shown: index > 0)
                     HStack(spacing: 4 * dp) {
                         ForEach(max(0, index - 3)..<index, id: \.self) { disc(stops[$0]) }
                     }
@@ -423,7 +423,7 @@ private struct TVJumpStrip: View {
                         ForEach((index + 1)..<min(stops.count, index + 4), id: \.self) { disc(stops[$0]) }
                     }
                     .frame(width: 152 * dp, alignment: .leading)
-                    chevron("chevron.right", shown: index < stops.count - 1)
+                    chevron(.chevronRight, shown: index < stops.count - 1)
                 }
                 .padding(.horizontal, 16 * dp).padding(.vertical, 12 * dp)
                 .background(Sov.glass, in: Capsule())
@@ -447,8 +447,8 @@ private struct TVJumpStrip: View {
         Text(stop).font(.sov(18 * dp, .bold)).foregroundStyle(.white).frame(width: 44 * dp, height: 44 * dp)
     }
 
-    private func chevron(_ symbol: String, shown: Bool) -> some View {
-        ZStack { if shown { Image(systemName: symbol).decorative().font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate400) } }
+    private func chevron(_ symbol: Lucide, shown: Bool) -> some View {
+        ZStack { if shown { LucideIcon(symbol, size: 18 * dp).foregroundStyle(Sov.slate400) } }
             .frame(width: 32 * dp, height: 32 * dp)
     }
 }

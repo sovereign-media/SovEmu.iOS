@@ -60,7 +60,7 @@ private struct TVHomeContent: View {
                         .id(heroTop)
                     VStack(alignment: .leading, spacing: 40 * dp) {
                         if !feed.recent.isEmpty {
-                            TVHomeRow(title: "Continue playing", symbol: "clock.arrow.circlepath") {
+                            TVHomeRow(title: "Continue playing", symbol: .history) {
                                 ForEach(feed.recent) { g in
                                     TVGameCard(game: g, wide: true, focus: $focus, key: "recent:\(g.id)") {
                                         openDetails(g, from: "recent:\(g.id)")
@@ -68,16 +68,16 @@ private struct TVHomeContent: View {
                                 }
                             }
                         }
-                        games("Favourites", "heart", "favourite", feed.favourites)
+                        games("Favourites", .heart, "favourite", feed.favourites)
                         if !systems.isEmpty {
-                            TVHomeRow(title: "Systems", symbol: "gamecontroller") {
+                            TVHomeRow(title: "Systems", symbol: .gamepad2) {
                                 ForEach(systems) { s in TVSystemCard(system: s, focus: $focus) }
                             }
                         }
-                        games("Recently added", "sparkles", "added", feed.added)
-                        games("Top rated", "star", "rated", feed.topRated)
+                        games("Recently added", .sparkles, "added", feed.added)
+                        games("Top rated", .star, "rated", feed.topRated)
                         ForEach(feed.collections.filter { !$0.games.isEmpty }) { c in
-                            games(c.name, "folder", "collection:\(c.id)", c.games)
+                            games(c.name, .folderHeart, "collection:\(c.id)", c.games)
                         }
                     }
                     .padding(.top, 8 * dp)
@@ -131,7 +131,7 @@ private struct TVHomeContent: View {
     }
 
     /// A row of game cards that open the game's panel here.
-    @ViewBuilder private func games(_ title: String, _ symbol: String, _ key: String, _ games: [Game]) -> some View {
+    @ViewBuilder private func games(_ title: String, _ symbol: Lucide, _ key: String, _ games: [Game]) -> some View {
         if !games.isEmpty {
             TVHomeRow(title: title, symbol: symbol) {
                 ForEach(games) { g in
@@ -214,7 +214,7 @@ private struct TVHero: View {
             ZStack {
                 RadialGradient(colors: [Sov.backdrop, Sov.surface], center: .center, startRadius: 0, endRadius: 700)
                 VStack(spacing: 12 * dp) {
-                    Image(systemName: "gamecontroller").decorative().font(.sov(48 * dp)).foregroundStyle(Sov.slate500)
+                    LucideIcon(.gamepad2, size: 48 * dp).foregroundStyle(Sov.slate500)
                     Text(empty
                          ? "No games yet. Add ROMs to the library (one folder per system: nes/, snes/, …) and rescan."
                          : "No artwork yet: fetch game information on the Library page to fill this space.")
@@ -367,14 +367,14 @@ private struct TickerCellStyle: ButtonStyle {
 /// Its title is Android's `SectionTitle` (a 20 dp icon, 18 sp bold), both at the page's edge.
 struct TVHomeRow<Content: View>: View {
     let title: String
-    var symbol: String?
+    var symbol: Lucide?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * dp) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+                    LucideIcon(symbol, size: 20 * dp).foregroundStyle(Sov.slate400)
                 }
                 Text(title).font(.sov(18 * dp, .bold)).foregroundStyle(.white).lineLimit(1)
             }

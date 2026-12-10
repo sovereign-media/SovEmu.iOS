@@ -42,7 +42,7 @@ struct WhoIsPlayingPage: View {
                 .padding(.bottom, 16 * launchDp)
             }
             HStack(spacing: 12 * launchDp) {
-                Button(action: onChangeServer) { Label(LaunchText.changeServer, systemImage: "server.rack") }
+                Button(action: onChangeServer) { Label(LaunchText.changeServer, icon: .server) }
                     .buttonStyle(.launch(.ghost))
                 Text(server).font(.sov(14 * launchDp)).foregroundStyle(Sov.slate500).lineLimit(1).truncationMode(.middle)
             }
@@ -73,7 +73,7 @@ private struct AccountTile: View {
             ZStack {
                 if account == nil {
                     Circle().strokeBorder(Sov.edge, lineWidth: 2 * launchDp)
-                    Image(systemName: "person.badge.plus").decorative().font(.sov(size / 3 * launchDp)).foregroundStyle(Sov.slate300)
+                    LucideIcon(.userPlus, size: size / 3 * launchDp).foregroundStyle(Sov.slate300)
                 } else {
                     Circle().fill(LinearGradient(colors: [Sov.accent, Sov.blue900], startPoint: .topLeading, endPoint: .bottomTrailing))
                     Text(account?.initials ?? "").font(.sov(size / 3 * launchDp, .bold)).foregroundStyle(.white).decorative()
@@ -123,14 +123,14 @@ struct ChooseServerPage: View {
                                 .buttonStyle(LaunchCardStyle())
                                 .focused($focus, equals: i)
                             Button { if !busy { confirming = server } } label: {
-                                Label(KnownServers.remove, systemImage: "trash")
+                                Label(KnownServers.remove, icon: .trash2)
                             }
                             .buttonStyle(.launch(.ghost))
                         }
                     }
                     if let error { LaunchErrorLine(error) }
                     if KnownServers.canAddServer(servers.count) {
-                        Button { if !busy { onAddServer() } } label: { Label(KnownServers.addAServer, systemImage: "server.rack") }
+                        Button { if !busy { onAddServer() } } label: { Label(KnownServers.addAServer, icon: .server) }
                             .buttonStyle(.launch(.outline, fill: true))
                             .padding(.top, 6 * launchDp)
                     } else {
@@ -152,7 +152,7 @@ struct ChooseServerPage: View {
 
     private func row(_ server: KnownServer) -> some View {
         HStack(spacing: 14 * launchDp) {
-            Image(systemName: "server.rack").decorative().font(.sov(22 * launchDp)).foregroundStyle(Sov.slate300)
+            LucideIcon(.server, size: 22 * launchDp).foregroundStyle(Sov.slate300)
             VStack(alignment: .leading, spacing: 2 * launchDp) {
                 Text(server.address).font(.sov(16 * launchDp)).foregroundStyle(Sov.slate100).lineLimit(1)
                 Text(server.countLine).font(.sov(13 * launchDp)).foregroundStyle(Sov.slate500)
@@ -182,7 +182,7 @@ private struct RemoveServerConfirm: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 12 * launchDp) {
                     Button(KnownServers.cancel, action: onCancel).buttonStyle(.launch(.outline)).focused($cancel)
-                    Button(action: onRemove) { Label(KnownServers.remove, systemImage: "trash") }.buttonStyle(.launch())
+                    Button(action: onRemove) { Label(KnownServers.remove, icon: .trash2) }.buttonStyle(.launch())
                 }
             }
             .padding(28 * launchDp)

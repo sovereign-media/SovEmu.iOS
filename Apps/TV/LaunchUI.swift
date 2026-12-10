@@ -55,7 +55,7 @@ struct LaunchErrorLine: View {
 
     var body: some View {
         HStack(spacing: 8 * launchDp) {
-            Image(systemName: "exclamationmark.circle").decorative().font(.sov(16 * launchDp))
+            LucideIcon(.circleAlert, size: 16 * launchDp)
             Text(message).font(.sov(14 * launchDp))
             Spacer(minLength: 0)
         }
@@ -154,7 +154,7 @@ struct LaunchToggle: View {
 
         var body: some View {
             HStack(spacing: 6 * launchDp) {
-                if on { Image(systemName: "checkmark").decorative().font(.sov(14 * launchDp, .semibold)) }
+                if on { LucideIcon(.check, size: 14 * launchDp) }
                 configuration.label.font(.sov(14 * launchDp)).padding(.horizontal, 4 * launchDp)
             }
             .foregroundStyle(on ? .white : Sov.slate200)

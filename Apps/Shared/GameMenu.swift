@@ -19,8 +19,8 @@ struct MenuItem: Identifiable {
     var enabled = true
     /// A delete button beside the row (a cheat's).
     var onDelete: (() -> Void)?
-    /// The SF Symbol before the title, where the TV draws one (Android's Lucide icons).
-    var icon: String?
+    /// The Lucide icon before the title, where the TV draws one (as Android does).
+    var icon: Lucide?
     /// What a remapping row's button is bound to, one key cap each (the TV draws them as caps).
     var keys: [String]?
     /// A switch's state, on a row that turns something on and off (a cheat), where the TV draws one.
@@ -798,7 +798,7 @@ struct GameMenuView: View {
 
     private func row(_ item: MenuItem, focused: Bool) -> some View {
         HStack(spacing: 12) {
-            if item.adjust != nil && focused { Image(systemName: "chevron.left").font(.sov(.caption)) }
+            if item.adjust != nil && focused { LucideIcon(.chevronLeft, size: 14) }
             if let image = item.image {
                 ZStack {
                     Color.black
@@ -819,11 +819,11 @@ struct GameMenuView: View {
                 Spacer()
                 if let detail = item.detail { Text(detail).font(.sov(.body)).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
             }
-            if item.adjust != nil && focused { Image(systemName: "chevron.right").font(.sov(.caption)) }
-            if item.checked { Image(systemName: "checkmark").font(.sov(.body, .semibold)).foregroundStyle(Sov.accent) }
+            if item.adjust != nil && focused { LucideIcon(.chevronRight, size: 14) }
+            if item.checked { LucideIcon(.check, size: 18).foregroundStyle(Sov.accent) }
             if let onDelete = item.onDelete {
                 Button(action: onDelete) {
-                    Image(systemName: "trash").font(.sov(.callout)).foregroundStyle(Sov.slate400).frame(width: 36, height: 36)
+                    LucideIcon(.trash2, size: 18).foregroundStyle(Sov.slate400).frame(width: 36, height: 36)
                         .background(.white.opacity(0.06), in: Circle())
                 }
                 .buttonStyle(.plain)

@@ -20,7 +20,7 @@ private extension View {
 /// A gamepad in an accent circle: a device's mark.
 private struct DeviceMark: View {
     var body: some View {
-        Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(Sov.accent)
+        LucideIcon(.gamepad2, size: dp(20)).foregroundStyle(Sov.accent)
             .frame(width: dp(40), height: dp(40))
             .background(Sov.accent.opacity(0.2), in: Circle())
             .decorative()
@@ -42,7 +42,7 @@ struct TVControllerList: View {
         let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
-                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(.white).decorative()
+                LucideIcon(.gamepad2, size: dp(20)).foregroundStyle(.white)
                 Text("Controllers").font(TVType.dialogTitle).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
             }
             Text("Any paired controller appears here.")
@@ -58,7 +58,7 @@ struct TVControllerList: View {
                     card(device, focusedId: focusedId)
                 }
             }
-            TVButtonLabel(title: "Done", symbol: "checkmark", focused: focusedId == "back")
+            TVButtonLabel(title: "Done", symbol: .check, focused: focusedId == "back")
                 .menuControl(in: items, id: "back", focused: focusedId == "back")
                 .padding(.top, dp(14))
         }
@@ -84,11 +84,11 @@ struct TVControllerList: View {
                 }
                 Spacer(minLength: 0)
                 if pad {
-                    TVButtonLabel(title: "Identify", symbol: "iphone.radiowaves.left.and.right", variant: .glass,
+                    TVButtonLabel(title: "Identify", symbol: .vibrate, variant: .glass,
                                   focused: focusedId == "identify:\(key)", large: false, wide: false)
                         .menuControl(in: items, id: "identify:\(key)", focused: focusedId == "identify:\(key)")
                 }
-                TVButtonLabel(title: menu.loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
+                TVButtonLabel(title: menu.loading ? "Loading…" : "Buttons", symbol: .slidersHorizontal, variant: .glass,
                               focused: focusedId == "buttons:\(key)", large: false, wide: false)
                     .menuControl(in: items, id: "buttons:\(key)", focused: focusedId == "buttons:\(key)")
             }
@@ -106,7 +106,7 @@ struct TVControllerList: View {
                 }
                 if pad {
                     Spacer(minLength: 0)
-                    TVButtonLabel(title: "Check latency", symbol: "speedometer", variant: .glass,
+                    TVButtonLabel(title: "Check latency", symbol: .gauge, variant: .glass,
                                   focused: focusedId == "latency:\(key)", large: false, wide: false)
                         .menuControl(in: items, id: "latency:\(key)", focused: focusedId == "latency:\(key)")
                 }
@@ -181,7 +181,7 @@ private struct PlayerToggle: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            if on { Image(systemName: "checkmark").decorative().font(.sov(dp(14), .semibold)) }
+            if on { LucideIcon(.check, size: dp(14)) }
             Text("\(number)").font(.sov(dp(14), .semibold))
         }
         .foregroundStyle(.white)
@@ -241,11 +241,11 @@ struct TVDevicePage: View {
                 HStack(spacing: dp(8)) {
                     Spacer()
                     if let reset = items.firstIndex(where: { $0.id == "reset" }) {
-                        TVButtonLabel(title: "Reset to defaults", symbol: "arrow.counterclockwise", variant: .outline,
+                        TVButtonLabel(title: "Reset to defaults", symbol: .rotateCcw, variant: .outline,
                                       focused: reset == focus, wide: false)
                             .menuControl(items[reset], focused: reset == focus)
                     }
-                    TVButtonLabel(title: "Back", symbol: "chevron.left", focused: focusedId == "back", wide: false)
+                    TVButtonLabel(title: "Back", symbol: .chevronLeft, focused: focusedId == "back", wide: false)
                         .menuControl(in: items, id: "back", focused: focusedId == "back")
                 }
                 .padding(.top, dp(12))
@@ -298,7 +298,7 @@ struct TVDevicePage: View {
     private func banner(rows: [(offset: Int, element: MenuItem)]) -> some View {
         let capture = menu.capture
         return HStack(spacing: dp(10)) {
-            Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.sov(dp(18)))
+            LucideIcon(capture == nil ? .circleAlert : .gamepad2, size: dp(20))
                 .foregroundStyle(capture == nil ? Sov.slate400 : .white)
                 .decorative()
             if let capture {
@@ -351,7 +351,7 @@ private struct SystemField: View {
             TVMenuEyebrow(text: "System")
             HStack(spacing: dp(8)) {
                 Text(name).font(.sov(dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down").decorative().font(.sov(dp(13), .semibold))
+                LucideIcon(.chevronDown, size: dp(16))
                     .foregroundStyle(Sov.slate400)
             }
             .foregroundStyle(.white)
@@ -382,7 +382,7 @@ private struct SystemChoices: View {
                     ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
                         HStack(spacing: dp(12)) {
                             ZStack {
-                                if choice.id == chosen { Image(systemName: "checkmark").decorative().font(.sov(dp(12), .bold)) }
+                                if choice.id == chosen { LucideIcon(.check, size: dp(14)) }
                             }
                             .frame(width: dp(14))
                             Text(choice.label).font(.sov(dp(14))).lineLimit(1)

@@ -20,13 +20,13 @@ struct TVSovButton: View {
     enum Variant { case primary, outline, ghost, light, glass }
 
     let title: String
-    let symbol: String?
+    let symbol: Lucide?
     var variant: Variant = .primary
     var large = true
     var iconTint: Color?
     let action: () -> Void
 
-    init(_ title: String, symbol: String? = nil, variant: Variant = .primary, large: Bool = true,
+    init(_ title: String, symbol: Lucide? = nil, variant: Variant = .primary, large: Bool = true,
          iconTint: Color? = nil, action: @escaping () -> Void) {
         (self.title, self.symbol, self.variant, self.large, self.iconTint, self.action) =
             (title, symbol, variant, large, iconTint, action)
@@ -36,7 +36,7 @@ struct TVSovButton: View {
         Button(action: action) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).decorative().font(.sov(16 * dp, .semibold))
+                    LucideIcon(symbol, size: 18 * dp)
                         .foregroundStyle(iconTint ?? foreground)
                 }
                 Text(title).font(.sov((large ? 16 : 14) * dp, .semibold)).lineLimit(1)
@@ -122,14 +122,14 @@ struct TVChipDivider: View {
 /// the filters in use), as the dock marks the section showing. Focus is the halo's, as anywhere.
 struct TVChip: View {
     let title: String
-    let symbol: String
+    let symbol: Lucide
     var on = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                Image(systemName: symbol).decorative().font(.sov(14 * dp))
+                LucideIcon(symbol, size: 14 * dp)
                 Text(title).font(.sov(14 * dp, on ? .semibold : .regular)).lineLimit(1)
             }
         }
@@ -190,14 +190,14 @@ struct TVDropdown<Value: Hashable>: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.element.id) { i, option in
                     Button { onPick(option.value) } label: {
-                        row(option.label, count: option.count, symbol: isOn(option.value) ? "checkmark" : nil,
+                        row(option.label, count: option.count, symbol: isOn(option.value) ? .check : nil,
                             colour: Sov.slate200)
                     }
                     .buttonStyle(TVMenuRowStyle())
                     .focused($focus, equals: i)
                 }
                 if let onClear {
-                    Button(action: onClear) { row("Clear", count: nil, symbol: "xmark", colour: Sov.slate400) }
+                    Button(action: onClear) { row("Clear", count: nil, symbol: .x, colour: Sov.slate400) }
                         .buttonStyle(TVMenuRowStyle())
                         .focused($focus, equals: -1)
                 }
@@ -219,9 +219,9 @@ struct TVDropdown<Value: Hashable>: View {
         }
     }
 
-    private func row(_ label: String, count: Int?, symbol: String?, colour: Color) -> some View {
+    private func row(_ label: String, count: Int?, symbol: Lucide?, colour: Color) -> some View {
         HStack(spacing: 12 * dp) {
-            ZStack { if let symbol { Image(systemName: symbol).decorative().font(.sov(12 * dp, .bold)) } }
+            ZStack { if let symbol { LucideIcon(symbol, size: 14 * dp) } }
                 .frame(width: 14 * dp)
             Text(label).font(.sov(14 * dp)).lineLimit(1)
             Spacer(minLength: 0)
@@ -264,7 +264,7 @@ struct TVFieldBox: View {
                     Text(summary).font(.sov(14 * dp)).lineLimit(1)
                         .foregroundStyle(summary == "Any" ? Sov.slate400 : .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down").decorative().font(.sov(13 * dp, .semibold)).foregroundStyle(Sov.slate400)
+                    LucideIcon(.chevronDown, size: 16 * dp).foregroundStyle(Sov.slate400)
                 }
             }
             .buttonStyle(TVBoxStyle())
@@ -322,7 +322,7 @@ struct TVToggleRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                if on { Image(systemName: "checkmark").decorative().font(.sov(12 * dp, .bold)).foregroundStyle(.white) }
+                if on { LucideIcon(.check, size: 14 * dp).foregroundStyle(.white) }
                 Text(title).font(.sov(14 * dp)).foregroundStyle(on ? .white : Sov.slate200).lineLimit(1)
             }
         }
@@ -366,12 +366,12 @@ struct TVEyebrow: View {
 
 /// A line of a panel's facts: an icon and its text.
 struct TVFact: View {
-    let symbol: String
+    let symbol: Lucide
     let text: String
 
     var body: some View {
         HStack(spacing: 6 * dp) {
-            Image(systemName: symbol).decorative().font(.sov(16 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
+            LucideIcon(symbol, size: 16 * dp).foregroundStyle(Sov.slate500)
             Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
         }
     }
@@ -383,7 +383,7 @@ struct TVFact: View {
 /// a TV, as Back does on Android's (its `PanelClose` cannot take the focus).
 struct TVPanelClose: View {
     var body: some View {
-        Image(systemName: "xmark").font(.sov(15 * dp, .semibold)).foregroundStyle(.white)
+        LucideIcon(.x, size: 17 * dp).foregroundStyle(.white)
             .frame(width: 36 * dp, height: 36 * dp)
             .background(.black.opacity(0.5), in: Circle()) // Android's PanelClose
             .padding(12 * dp)
@@ -425,14 +425,14 @@ extension View {
 
 /// A drawer's title row and the rule under it: its icon, title, a count pill and a close mark.
 struct TVDrawerHeader: View {
-    let symbol: String
+    let symbol: Lucide
     let title: String
     var count: Int = 0
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12 * dp) {
-                Image(systemName: symbol).decorative().font(.sov(18 * dp)).foregroundStyle(.white)
+                LucideIcon(symbol, size: 20 * dp).foregroundStyle(.white)
                 Text(title).font(TVType.panelTitle).foregroundStyle(.white)
                 if count > 0 {
                     Text("\(count) on").font(.sov(12 * dp, .semibold)).foregroundStyle(.white)
@@ -440,7 +440,7 @@ struct TVDrawerHeader: View {
                         .background(Sov.accent, in: Capsule())
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "xmark").decorative().font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
+                LucideIcon(.x, size: 18 * dp).foregroundStyle(Sov.slate400)
                     .frame(width: 36 * dp, height: 36 * dp)
             }
             .padding(.horizontal, 20 * dp).padding(.top, 20 * dp).padding(.bottom, 16 * dp)

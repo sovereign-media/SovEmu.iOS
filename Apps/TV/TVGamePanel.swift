@@ -42,27 +42,27 @@ struct TVGamePanel: View {
                     facts.id(Self.top)
                     HStack(spacing: 8 * dp) {
                         if auto {
-                            TVSovButton("Continue", symbol: "play.fill") { onPlay(.continue) }
+                            TVSovButton("Continue", symbol: .playFilled) { onPlay(.continue) }
                                 .focused($focus, equals: .first)
-                            TVSovButton("Start over", symbol: "arrow.counterclockwise", variant: .outline) { onPlay(.new) }
+                            TVSovButton("Start over", symbol: .rotateCcw, variant: .outline) { onPlay(.new) }
                                 .focused($focus, equals: .startOver)
                         } else {
-                            TVSovButton("Play", symbol: "play.fill") { onPlay(.new) }
+                            TVSovButton("Play", symbol: .playFilled) { onPlay(.new) }
                                 .focused($focus, equals: .first)
                         }
                     }
                     HStack(spacing: 8 * dp) {
                         TVSovButton(game.favourite ? "Favourite" : "Add to favourites",
-                                    symbol: game.favourite ? "heart.fill" : "heart", variant: .outline, large: false,
+                                    symbol: game.favourite ? .heart : .heart, variant: .outline, large: false,
                                     iconTint: game.favourite ? Sov.red300 : nil, action: onFavourite)
-                        TVSovButton("Collections", symbol: "text.badge.plus", variant: .outline, large: false,
+                        TVSovButton("Collections", symbol: .listPlus, variant: .outline, large: false,
                                     action: onCollections)
                             .focused($focus, equals: .collections)
                     }
                     // Select, again and again, steps through the original and each patch: one
                     // button, no menu to navigate on a remote.
                     if !patches.isEmpty {
-                        TVSovButton("Patch: \(game.patch ?? "Original")", symbol: "doc.badge.gearshape",
+                        TVSovButton("Patch: \(game.patch ?? "Original")", symbol: .fileDiff,
                                     variant: .outline, large: false) { onPatch(nextPatch(patches, after: game.patch)) }
                     }
                     if let notice { Text(notice).font(.sov(14 * dp)).foregroundStyle(Sov.red300) }
@@ -123,17 +123,17 @@ struct TVGamePanel: View {
                         .padding(.top, 4 * dp)
                 }
                 FlowLayout(spacing: 16 * dp, lineSpacing: 4 * dp) {
-                    if let year = game.year { TVFact(symbol: "calendar", text: year) }
-                    if let maker = game.developer ?? game.publisher { TVFact(symbol: "building.2", text: maker) }
-                    if let genre = game.genre { TVFact(symbol: "tag", text: genre) }
+                    if let year = game.year { TVFact(symbol: .calendarDays, text: year) }
+                    if let maker = game.developer ?? game.publisher { TVFact(symbol: .building2, text: maker) }
+                    if let genre = game.genre { TVFact(symbol: .tag, text: genre) }
                     if let most = maxPlayers(game.players) {
-                        TVFact(symbol: "person.2", text: most == 1 ? "1 player" : "\(game.players ?? "") players")
+                        TVFact(symbol: .users, text: most == 1 ? "1 player" : "\(game.players ?? "") players")
                     }
                     if game.discs > 1 { TVFact(symbol: partSymbol(game.partKind), text: "\(game.discs) discs") }
-                    if let stars = formatRating(game.rating) { TVFact(symbol: "star", text: stars) }
-                    if !game.modes.isEmpty { TVFact(symbol: "gamecontroller", text: game.modes.joined(separator: ", ")) }
-                    if !game.series.isEmpty { TVFact(symbol: "books.vertical", text: game.series.joined(separator: ", ")) }
-                    if !game.themes.isEmpty { TVFact(symbol: "sparkles", text: game.themes.joined(separator: ", ")) }
+                    if let stars = formatRating(game.rating) { TVFact(symbol: .star, text: stars) }
+                    if !game.modes.isEmpty { TVFact(symbol: .gamepad2, text: game.modes.joined(separator: ", ")) }
+                    if !game.series.isEmpty { TVFact(symbol: .library, text: game.series.joined(separator: ", ")) }
+                    if !game.themes.isEmpty { TVFact(symbol: .sparkles, text: game.themes.joined(separator: ", ")) }
                 }
                 .padding(.top, 12 * dp)
             }
@@ -246,7 +246,7 @@ private struct TVSaveBody: View {
                 SaveShot(path: save.screenshotUrl, aspect: aspect)
                 if focused {
                     Color.black.opacity(0.35)
-                    Image(systemName: "play.fill").decorative().font(.sov(22 * dp)).foregroundStyle(.white)
+                    LucideIcon(.playFilled, size: 22 * dp).foregroundStyle(.white)
                 }
             }
             .aspectRatio(aspect, contentMode: .fit)
@@ -282,7 +282,7 @@ struct TVCollectionsDrawer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TVDrawerHeader(symbol: "folder.badge.person.crop", title: "Collections")
+            TVDrawerHeader(symbol: .folderHeart, title: "Collections")
             ScrollView {
                 VStack(alignment: .leading, spacing: 20 * dp) {
                     Text(game.title).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
@@ -309,7 +309,7 @@ struct TVCollectionsDrawer: View {
                         TVTextBox(label: "Name", text: $name, onSubmit: create)
                             .focused($focus, equals: .field)
                             .onChange(of: name) { _, now in if now.count > 64 { name = String(now.prefix(64)) } }
-                        TVSovButton("Create", symbol: "folder.badge.plus", variant: .outline, large: false, action: create)
+                        TVSovButton("Create", symbol: .folderPlus, variant: .outline, large: false, action: create)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     if let error { Text(error).font(.sov(14 * dp)).foregroundStyle(Sov.red300) }

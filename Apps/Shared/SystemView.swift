@@ -122,7 +122,7 @@ struct SystemView: View {
                 VStack(alignment: .leading, spacing: 16) { title; controls }
             }
             if system.biosMissing {
-                Label("BIOS missing: games will not start", systemImage: "cpu")
+                Label("BIOS missing: games will not start", icon: .microchip)
                     .font(.sov(12, .semibold)).foregroundStyle(Sov.amber200)
                     .padding(.horizontal, 12).padding(.vertical, 4)
                     .background(Sov.amber500.opacity(0.2), in: Capsule())
@@ -139,14 +139,14 @@ struct SystemView: View {
                     ForEach(GameSort.allCases) { Text($0.label).tag($0) }
                 }
             } label: {
-                ChipLabel(title: settings.sort.label, symbol: "arrow.up.arrow.down")
+                ChipLabel(title: settings.sort.label, symbol: .arrowDownAZ)
             }
             Rectangle().fill(Sov.hairline).frame(width: 1, height: 20).padding(.horizontal, 4)
             Button { filtersOpen = true } label: {
-                ChipLabel(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: "slider.horizontal.3", on: filterCount > 0)
+                ChipLabel(title: filterCount > 0 ? "Filters (\(filterCount))" : "Filters", symbol: .slidersHorizontal, on: filterCount > 0)
             }
             if jump {
-                Button { jumpOpen = true } label: { ChipLabel(title: "Jump", symbol: "textformat.abc") }
+                Button { jumpOpen = true } label: { ChipLabel(title: "Jump", symbol: .bookA) }
             }
         }
         .buttonStyle(.plain)
@@ -198,7 +198,7 @@ private struct CoverCard: View {
                 .aspectRatio(cardAspect, contentMode: .fit)
                 .overlay(alignment: .topLeading) {
                     if game.discs > 1 {
-                        Label("\(game.discs)", systemImage: partSymbol(game.partKind))
+                        Label("\(game.discs)", icon: partSymbol(game.partKind))
                             .font(.sov(12, .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).frame(height: 24)
                             .background(Sov.badge, in: Capsule()).padding(8)
@@ -206,7 +206,7 @@ private struct CoverCard: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if game.playCount > 0 {
-                        Image(systemName: "checkmark.circle.fill").font(.sov(16)).foregroundStyle(.white)
+                        LucideIcon(.circleCheck, size: 18).foregroundStyle(.white)
                             .frame(width: 24, height: 24).background(Sov.badge, in: Circle()).padding(8)
                     }
                 }
@@ -259,42 +259,42 @@ struct GamePanel: View {
                             Text(game.tags.joined(separator: " · ")).font(.sov(12)).foregroundStyle(Sov.slate500)
                         }
                         FlowLayout(spacing: 16, lineSpacing: 4) {
-                            if let year = game.year { Fact(symbol: "calendar", text: year) }
-                            if let maker = game.developer ?? game.publisher { Fact(symbol: "building.2", text: maker) }
-                            if let genre = game.genre { Fact(symbol: "tag", text: genre) }
+                            if let year = game.year { Fact(symbol: .calendarDays, text: year) }
+                            if let maker = game.developer ?? game.publisher { Fact(symbol: .building2, text: maker) }
+                            if let genre = game.genre { Fact(symbol: .tag, text: genre) }
                             if let most = maxPlayers(game.players) {
-                                Fact(symbol: "person.2", text: most == 1 ? "1 player" : "\(game.players ?? "") players")
+                                Fact(symbol: .users, text: most == 1 ? "1 player" : "\(game.players ?? "") players")
                             }
                             if game.discs > 1 { Fact(symbol: partSymbol(game.partKind), text: "\(game.discs) discs") }
-                            if let stars = formatRating(game.rating) { Fact(symbol: "star", text: stars) }
-                            if !game.modes.isEmpty { Fact(symbol: "gamecontroller", text: game.modes.joined(separator: ", ")) }
-                            if !game.series.isEmpty { Fact(symbol: "books.vertical", text: game.series.joined(separator: ", ")) }
-                            if !game.themes.isEmpty { Fact(symbol: "theatermasks", text: game.themes.joined(separator: ", ")) }
+                            if let stars = formatRating(game.rating) { Fact(symbol: .star, text: stars) }
+                            if !game.modes.isEmpty { Fact(symbol: .gamepad2, text: game.modes.joined(separator: ", ")) }
+                            if !game.series.isEmpty { Fact(symbol: .library, text: game.series.joined(separator: ", ")) }
+                            if !game.themes.isEmpty { Fact(symbol: .sparkles, text: game.themes.joined(separator: ", ")) }
                         }
                         .padding(.top, 8)
                     }
                     HStack(spacing: 8) {
                         if auto {
-                            Button { onPlay(.continue) } label: { Label("Continue", systemImage: "play.fill") }.buttonStyle(.sov())
-                            Button { onPlay(.new) } label: { Label("Start over", systemImage: "arrow.counterclockwise") }
+                            Button { onPlay(.continue) } label: { Label("Continue", icon: .playFilled) }.buttonStyle(.sov())
+                            Button { onPlay(.new) } label: { Label("Start over", icon: .rotateCcw) }
                                 .buttonStyle(.sov(.outline))
                         } else {
-                            Button { onPlay(.new) } label: { Label("Play", systemImage: "play.fill") }.buttonStyle(.sov())
+                            Button { onPlay(.new) } label: { Label("Play", icon: .playFilled) }.buttonStyle(.sov())
                         }
                     }
                     HStack(spacing: 8) {
                         Button(action: onFavourite) {
-                            Label(game.favourite ? "Favourite" : "Add to favourites", systemImage: game.favourite ? "heart.fill" : "heart")
+                            Label(game.favourite ? "Favourite" : "Add to favourites", icon: game.favourite ? .heart : .heart)
                                 .foregroundStyle(game.favourite ? Sov.red300 : Sov.slate200)
                         }
                         .buttonStyle(.sov(.outline, large: false))
-                        Button(action: onCollections) { Label("Collections", systemImage: "text.badge.plus") }
+                        Button(action: onCollections) { Label("Collections", icon: .listPlus) }
                             .buttonStyle(.sov(.outline, large: false))
                     }
                     // One button steps through the original and each patch.
                     if !patches.isEmpty {
                         Button { onPatch(nextPatch(patches, after: game.patch)) } label: {
-                            Label("Patch: \(game.patch ?? "Original")", systemImage: "doc.badge.gearshape")
+                            Label("Patch: \(game.patch ?? "Original")", icon: .fileDiff)
                         }
                         .buttonStyle(.sov(.outline, large: false))
                     }
@@ -349,7 +349,7 @@ struct GamePanel: View {
         .clipped()
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.sov(14, .bold)).foregroundStyle(.white)
+                LucideIcon(.x, size: 16).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(.black.opacity(0.5), in: Circle())
             }
             .padding(12)
@@ -398,7 +398,7 @@ private struct FilterSheet: View {
                         .roundedField().autocorrectionDisabled().textInputAutocapitalization(.never)
                     section("Lists") {
                         TogglePill(on: filters.favourites, action: { filters.favourites.toggle() }) {
-                            Image(systemName: "heart").foregroundStyle(filters.favourites ? .white : Sov.red300)
+                            LucideIcon(.heart, size: 16).foregroundStyle(filters.favourites ? .white : Sov.red300)
                             Text("Favourites")
                         }
                     }
@@ -437,7 +437,7 @@ private struct FilterSheet: View {
                             filters = GameFilters()
                             query = ""
                         } label: {
-                            Label("Clear search and filters", systemImage: "xmark").font(.sov(14)).foregroundStyle(Sov.slate400)
+                            Label("Clear search and filters", icon: .x).font(.sov(14)).foregroundStyle(Sov.slate400)
                         }
                     }
                 }

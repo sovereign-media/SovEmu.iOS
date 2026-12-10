@@ -116,14 +116,14 @@ struct MainView: View {
     private var dock: some View {
         let open = docked != nil
         return VStack(spacing: 4 * dp) {
-            entry(.home, symbol: "house", label: "Home", current: section == .home) { go(.home) }
-            entry(.search, symbol: "magnifyingglass", label: "Search", current: section == .search) { go(.search) }
-            entry(.systems, symbol: "gamecontroller", label: "Systems", current: section == .systems) { systemsOpen = true }
+            entry(.home, symbol: .house, label: "Home", current: section == .home) { go(.home) }
+            entry(.search, symbol: .search, label: "Search", current: section == .search) { go(.search) }
+            entry(.systems, symbol: .gamepad2, label: "Systems", current: section == .systems) { systemsOpen = true }
             Rectangle().fill(Sov.hairline).frame(height: 1 * dp).padding(.horizontal, 8 * dp).padding(.vertical, 4 * dp)
             // Always there, signed in or not: signing out is the way to another server. It opens
             // the Account screen, where the settings are.
             let name = library.user?.username
-            entry(.account, symbol: "person.crop.circle", avatar: name.map(initials), label: name ?? "Account",
+            entry(.account, symbol: .circleUser, avatar: name.map(initials), label: name ?? "Account",
                   current: section == .account) { go(.account) }
         }
         .frame(width: open ? 192 * dp : 44 * dp, alignment: .leading)
@@ -135,7 +135,7 @@ struct MainView: View {
     }
 
     private func entry(
-        _ item: DockEntry, symbol: String?, avatar: String? = nil, label: String, current: Bool,
+        _ item: DockEntry, symbol: Lucide?, avatar: String? = nil, label: String, current: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -182,7 +182,7 @@ struct MainView: View {
 /// A dock entry's contents: the icon (or the account's disc) in a 44 dp circle, and the
 /// label beside it while the dock is open.
 private struct DockLabel: View {
-    let symbol: String?
+    let symbol: Lucide?
     let avatar: String?
     let label: String
     let current: Bool
@@ -198,7 +198,7 @@ private struct DockLabel: View {
                         .frame(width: 28 * dp, height: 28 * dp)
                         .background(current ? Color.white.opacity(0.25) : Sov.accent, in: Circle())
                 } else if let symbol {
-                    Image(systemName: symbol).font(.sov(18 * dp, .regular))
+                    LucideIcon(symbol, size: 20 * dp)
                         .foregroundStyle(current || focused ? .white : Sov.slate400)
                 }
             }
