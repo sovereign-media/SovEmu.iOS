@@ -220,7 +220,7 @@ struct TVAccountView: View {
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10 * dp) {
-                Image(systemName: "slider.horizontal.3").font(.sov(20 * dp))
+                Image(systemName: "slider.horizontal.3").decorative().font(.sov(20 * dp))
                 Text("Settings").font(TVType.panelTitle)
             }
             .foregroundStyle(.white)
@@ -388,7 +388,7 @@ private struct AccountButtonLabel: View {
 
     var body: some View {
         HStack(spacing: 8 * dp) {
-            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(glyph)
+            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(glyph)
             Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(.white).lineLimit(1)
         }
         .frame(width: 360, height: 60)
@@ -409,7 +409,7 @@ private struct FactRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
                 .frame(width: 20 * dp)
                 .padding(.leading, 12 * dp)
             Text(label).font(.sov(16 * dp, .semibold)).foregroundStyle(Sov.slate300)
@@ -535,7 +535,7 @@ private struct SettingGlyph: View {
     @Environment(\.settingFocused) private var focused
 
     var body: some View {
-        Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+        Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
             .frame(width: 20 * dp)
     }
 }
@@ -565,7 +565,7 @@ extension EnvironmentValues {
 /// A setting that opens a screen of its own.
 private struct Chevron: View {
     var body: some View {
-        Image(systemName: "chevron.right").font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
+        Image(systemName: "chevron.right").decorative().font(.sov(20 * dp)).foregroundStyle(Sov.slate400)
     }
 }
 
@@ -718,7 +718,7 @@ private struct FilterMenuItem: View {
         @Environment(\.isFocused) private var focused
 
         var body: some View {
-            Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
+            Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(focused ? .white : Sov.slate400)
                 .frame(width: 20 * dp)
         }
     }

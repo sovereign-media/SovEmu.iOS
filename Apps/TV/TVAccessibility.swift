@@ -53,13 +53,6 @@ extension View {
     func announcesMenuFocus(page: String, speech: (_ page: String?) -> String?) -> some View {
         modifier(MenuFocusAnnouncer(page: page, speech: speech(nil), arrival: speech(page)))
     }
-
-    /// Says `text` while VoiceOver is on, each time it changes to something: what the page says
-    /// outside its controls (the remapping prompt, Saved, a latency check's result).
-    /// `initial` says it when the view appears, too (a latency check's instruction, as it starts).
-    func announces(_ text: String?, initial: Bool = false) -> some View {
-        modifier(Announcing(text: text, initial: initial))
-    }
 }
 
 extension MenuItem {
@@ -97,20 +90,6 @@ private struct MenuFocusAnnouncer: ViewModifier {
             } else if let speech = new.speech {
                 AccessibilityNotification.Announcement(speech).post()
             }
-        }
-    }
-}
-
-/// Posts `text` while VoiceOver is on, when it changes to something.
-private struct Announcing: ViewModifier {
-    let text: String?
-    let initial: Bool
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-
-    func body(content: Content) -> some View {
-        content.onChange(of: text, initial: initial) { _, new in
-            guard voiceOver, let new, !new.isEmpty else { return }
-            AccessibilityNotification.Announcement(new).post()
         }
     }
 }

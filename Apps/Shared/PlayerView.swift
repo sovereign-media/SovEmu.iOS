@@ -205,7 +205,10 @@ struct PlayerView: View {
     private var player: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            Decorated(decoration: decoration, aspect: aspect) { VideoView(view: video) }
+            Decorated(decoration: decoration, aspect: aspect) {
+                // The game's picture is one element, named for the game.
+                VideoView(view: video).accessibilityElement().accessibilityLabel(game.title).accessibilityAddTraits(.isImage)
+            }
                 .ignoresSafeArea()
             LoadingLayer(loading: loading, game: game, system: system, chooser: chooser, error: error,
                          session: session, saveShot: saveShot)
@@ -240,7 +243,7 @@ struct PlayerView: View {
             if let quality {
                 VStack {
                     HStack(spacing: sized(8)) {
-                        if let symbol = Self.qualitySymbols[quality.icon] { Image(systemName: symbol) }
+                        if let symbol = Self.qualitySymbols[quality.icon] { Image(systemName: symbol).accessibilityHidden(true) }
                         Text(quality.line).lineLimit(2)
                     }
                     .font(platform(.sov(.body), tv: .sov(24))).foregroundStyle(.white)
@@ -256,6 +259,10 @@ struct PlayerView: View {
             }
             if menuOpen { menu }
         }
+        // The stream's notices are said as they appear, as they are shown: for a moment.
+        .announces(quality?.line)
+        // A start that failed says why, as its screen does.
+        .announces(error)
         .playerChrome()
         #if os(tvOS)
         .onChange(of: menuOpen) { _, open in inputTrace("menu \(open ? "opened" : "closed")") }
@@ -1118,7 +1125,7 @@ private struct Splash: View {
                     }
                     Spacer(minLength: 0)
                     if failed {
-                        Image(systemName: "exclamationmark.circle").font(.sov(sized(36, tv: 40))).foregroundStyle(Sov.red300)
+                        Image(systemName: "exclamationmark.circle").accessibilityHidden(true).font(.sov(sized(36, tv: 40))).foregroundStyle(Sov.red300)
                     } else {
                         ProgressView().controlSize(.large).tint(.white.opacity(0.8))
                             .frame(width: sized(36, tv: 40), height: sized(36, tv: 40))

@@ -37,6 +37,14 @@ struct MenuSpeechTests {
         #expect(MenuSpeech.identifier("quit") == "menu.quit")
     }
 
+    /// A card's caption is drawn "PlayStation · 2 hours ago": VoiceOver reads commas as pauses,
+    /// where it reads a middle dot aloud or not at all (SovEmu.iOS#95 item 6).
+    @Test func aCardsCaptionIsReadWithPausesNotDots() {
+        #expect(spokenCaption("PlayStation · 2 hours ago") == "PlayStation, 2 hours ago")
+        #expect(spokenCaption("1994 · 2 players", release: "Prototype", releaseFirst: true) == "Prototype, 1994, 2 players")
+        #expect(spokenCaption("Mega Drive", release: "Homebrew") == "Mega Drive, Homebrew")
+    }
+
     @Test func aMoveWithinAPageSaysTheControlOnly() {
         #expect(MenuSpeech.announcement(label: "Load state", value: nil) == "Load state")
         #expect(MenuSpeech.announcement(label: "Slot 2", value: "Saved 3 hours ago") == "Slot 2, Saved 3 hours ago")

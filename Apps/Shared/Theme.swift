@@ -83,7 +83,7 @@ struct SectionTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(Sov.slate400)
+            Image(systemName: symbol).accessibilityHidden(true).foregroundStyle(Sov.slate400)
             Text(title).font(.sov(18, .bold)).foregroundStyle(.white).lineLimit(1)
         }
     }
@@ -197,7 +197,7 @@ struct ChipLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.sov(13))
+            Image(systemName: symbol).accessibilityHidden(true).font(.sov(13))
             Text(title).font(.sov(14, on ? .semibold : .regular)).lineLimit(1)
         }
         .foregroundStyle(on ? .white : Sov.slate300)
@@ -216,7 +216,7 @@ struct TogglePill<Label: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if on { Image(systemName: "checkmark").font(.sov(12, .bold)) }
+                if on { Image(systemName: "checkmark").accessibilityHidden(true).font(.sov(12, .bold)) }
                 label()
             }
             .font(.sov(14))
@@ -237,13 +237,24 @@ struct Fact: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.sov(14)).foregroundStyle(Sov.slate500)
+            Image(systemName: symbol).accessibilityHidden(true).font(.sov(14)).foregroundStyle(Sov.slate500)
             Text(text).font(.sov(14)).foregroundStyle(Sov.slate300)
         }
     }
 }
 
 /// The symbol for what a multi-part game's files are: a disc, a floppy, a cassette or a stack.
+/// What a game's parts are called, as VoiceOver reads its count ("2 discs").
+func partWord(_ kind: PartKind?) -> String {
+    switch kind {
+    case .disk: "disks"
+    case .side: "sides"
+    case .tape: "tapes"
+    case .part: "parts"
+    default: "discs"
+    }
+}
+
 func partSymbol(_ kind: PartKind?) -> String {
     switch kind {
     case .disk, .side: "opticaldiscdrive"

@@ -149,7 +149,7 @@ struct TVConnectionTest: View {
 /// An icon (20 dp) and a sentence beside it, wrapping.
 private func line(symbol: String, tint: Color, text: String) -> some View {
     HStack(alignment: .top, spacing: 12 * dp) {
-        Image(systemName: symbol).font(.sov(20 * dp)).foregroundStyle(tint)
+        Image(systemName: symbol).decorative().font(.sov(20 * dp)).foregroundStyle(tint)
         Text(text).font(TVType.body).lineSpacing(TVType.bodySpacing).foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
     }

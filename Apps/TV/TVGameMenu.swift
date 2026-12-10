@@ -140,7 +140,7 @@ private struct TVMenuRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             if let icon = item.checked ? "checkmark" : item.icon {
-                Image(systemName: icon).font(.sov(dp(18)))
+                Image(systemName: icon).decorative().font(.sov(dp(18)))
                     .foregroundStyle(focused ? .white : Sov.slate400)
                     .frame(width: dp(20), height: dp(20))
             } else {
@@ -222,7 +222,7 @@ private struct TVCheatRow: View {
             .background(focused && !deleteFocused ? Sov.focusFill : .clear, in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
             .focusHalo(focused && !deleteFocused, corner: dp(10))
             .menuControl(item, focused: focused && !deleteFocused)
-            Image(systemName: "xmark").font(.sov(dp(16)))
+            Image(systemName: "xmark").decorative().font(.sov(dp(16)))
                 .foregroundStyle(deleteFocused ? Sov.red400 : Sov.slate400)
                 .frame(width: dp(44), height: dp(44))
                 .background(deleteFocused ? Sov.focusFill : .white.opacity(0.06), in: Circle())
@@ -293,7 +293,7 @@ struct TVButtonLabel: View {
         case .glass: .white.opacity(focused ? 0.25 : 0.15)
         }
         HStack(spacing: dp(8)) {
-            if let symbol { Image(systemName: symbol).font(.sov(dp(16), .semibold)) }
+            if let symbol { Image(systemName: symbol).decorative().font(.sov(dp(16), .semibold)) }
             Text(title).font(.sov(dp(large ? 16 : 14), .semibold)).lineLimit(1)
         }
         .foregroundStyle(fg)
@@ -333,7 +333,7 @@ struct TVMenuButtonStyle: ButtonStyle {
             case .glass: .white.opacity(focused ? 0.25 : 0.15)
             }
             HStack(spacing: dp(8)) {
-                if let symbol { Image(systemName: symbol).font(.sov(dp(16), .semibold)) }
+                if let symbol { Image(systemName: symbol).decorative().font(.sov(dp(16), .semibold)) }
                 configuration.label.font(.sov(dp(16), .semibold)).lineLimit(1)
             }
             .foregroundStyle(fg)

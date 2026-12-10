@@ -36,7 +36,7 @@ struct TVSovButton: View {
         Button(action: action) {
             HStack(spacing: 8 * dp) {
                 if let symbol {
-                    Image(systemName: symbol).font(.sov(16 * dp, .semibold))
+                    Image(systemName: symbol).decorative().font(.sov(16 * dp, .semibold))
                         .foregroundStyle(iconTint ?? foreground)
                 }
                 Text(title).font(.sov((large ? 16 : 14) * dp, .semibold)).lineLimit(1)
@@ -129,7 +129,7 @@ struct TVChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                Image(systemName: symbol).font(.sov(14 * dp))
+                Image(systemName: symbol).decorative().font(.sov(14 * dp))
                 Text(title).font(.sov(14 * dp, on ? .semibold : .regular)).lineLimit(1)
             }
         }
@@ -221,7 +221,7 @@ struct TVDropdown<Value: Hashable>: View {
 
     private func row(_ label: String, count: Int?, symbol: String?, colour: Color) -> some View {
         HStack(spacing: 12 * dp) {
-            ZStack { if let symbol { Image(systemName: symbol).font(.sov(12 * dp, .bold)) } }
+            ZStack { if let symbol { Image(systemName: symbol).decorative().font(.sov(12 * dp, .bold)) } }
                 .frame(width: 14 * dp)
             Text(label).font(.sov(14 * dp)).lineLimit(1)
             Spacer(minLength: 0)
@@ -264,7 +264,7 @@ struct TVFieldBox: View {
                     Text(summary).font(.sov(14 * dp)).lineLimit(1)
                         .foregroundStyle(summary == "Any" ? Sov.slate400 : .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down").font(.sov(13 * dp, .semibold)).foregroundStyle(Sov.slate400)
+                    Image(systemName: "chevron.down").decorative().font(.sov(13 * dp, .semibold)).foregroundStyle(Sov.slate400)
                 }
             }
             .buttonStyle(TVBoxStyle())
@@ -322,7 +322,7 @@ struct TVToggleRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6 * dp) {
-                if on { Image(systemName: "checkmark").font(.sov(12 * dp, .bold)).foregroundStyle(.white) }
+                if on { Image(systemName: "checkmark").decorative().font(.sov(12 * dp, .bold)).foregroundStyle(.white) }
                 Text(title).font(.sov(14 * dp)).foregroundStyle(on ? .white : Sov.slate200).lineLimit(1)
             }
         }
@@ -371,7 +371,7 @@ struct TVFact: View {
 
     var body: some View {
         HStack(spacing: 6 * dp) {
-            Image(systemName: symbol).font(.sov(16 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
+            Image(systemName: symbol).decorative().font(.sov(16 * dp)).foregroundStyle(Sov.slate500).frame(width: 16 * dp)
             Text(text).font(.sov(14 * dp)).foregroundStyle(Sov.slate300)
         }
     }
@@ -432,7 +432,7 @@ struct TVDrawerHeader: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12 * dp) {
-                Image(systemName: symbol).font(.sov(18 * dp)).foregroundStyle(.white)
+                Image(systemName: symbol).decorative().font(.sov(18 * dp)).foregroundStyle(.white)
                 Text(title).font(TVType.panelTitle).foregroundStyle(.white)
                 if count > 0 {
                     Text("\(count) on").font(.sov(12 * dp, .semibold)).foregroundStyle(.white)
@@ -440,7 +440,7 @@ struct TVDrawerHeader: View {
                         .background(Sov.accent, in: Capsule())
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "xmark").font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
+                Image(systemName: "xmark").decorative().font(.sov(16 * dp)).foregroundStyle(Sov.slate400)
                     .frame(width: 36 * dp, height: 36 * dp)
             }
             .padding(.horizontal, 20 * dp).padding(.top, 20 * dp).padding(.bottom, 16 * dp)

@@ -181,7 +181,7 @@ private struct PlayerToggle: View {
 
     var body: some View {
         HStack(spacing: dp(6)) {
-            if on { Image(systemName: "checkmark").font(.sov(dp(14), .semibold)) }
+            if on { Image(systemName: "checkmark").decorative().font(.sov(dp(14), .semibold)) }
             Text("\(number)").font(.sov(dp(14), .semibold))
         }
         .foregroundStyle(.white)
@@ -350,7 +350,7 @@ private struct SystemField: View {
             TVMenuEyebrow(text: "System")
             HStack(spacing: dp(8)) {
                 Text(name).font(.sov(dp(14))).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down").font(.sov(dp(13), .semibold))
+                Image(systemName: "chevron.down").decorative().font(.sov(dp(13), .semibold))
                     .foregroundStyle(Sov.slate400)
             }
             .foregroundStyle(.white)
@@ -381,7 +381,7 @@ private struct SystemChoices: View {
                     ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
                         HStack(spacing: dp(12)) {
                             ZStack {
-                                if choice.id == chosen { Image(systemName: "checkmark").font(.sov(dp(12), .bold)) }
+                                if choice.id == chosen { Image(systemName: "checkmark").decorative().font(.sov(dp(12), .bold)) }
                             }
                             .frame(width: dp(14))
                             Text(choice.label).font(.sov(dp(14))).lineLimit(1)

@@ -6,6 +6,14 @@ import Foundation
 // describes itself, and a move of the menu's own focus is announced. SovEmu.Android needs no
 // counterpart: its menus are Compose controls on Android's own focus, which TalkBack follows.
 
+/// What VoiceOver reads after a card's title: its caption, the parts the eye reads between " · "
+/// read between commas, and its release label ("Prototype") first or last as the card shows it.
+public func spokenCaption(_ line: String, release: String? = nil, releaseFirst: Bool = false) -> String {
+    let line = line.replacingOccurrences(of: " · ", with: ", ")
+    guard let release, !release.isEmpty else { return line }
+    return releaseFirst ? "\(release), \(line)" : "\(line), \(release)"
+}
+
 /// How a menu control is described: its label, its value, its identifier, and what is said
 /// when the menu's focus lands on it.
 public enum MenuSpeech {
