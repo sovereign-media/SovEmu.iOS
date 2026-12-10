@@ -634,6 +634,18 @@ extension MenuAction {
     }
 }
 
+/// Where a menu's focus goes when its rows are rebuilt under it, as on the Controllers page when
+/// a device connects or goes: it stays on the row it was on, by id, wherever that row now is.
+/// Only a row that has gone gives up its place, and the focus then keeps its position, kept
+/// within the rows. SovEmu.Android needs no counterpart: Compose's focus belongs to the control
+/// itself, so a list changing around it never moves it.
+public enum MenuFocus {
+    public static func rebuilt(focus: Int, from before: [String], to after: [String]) -> Int {
+        if before.indices.contains(focus), let at = after.firstIndex(of: before[focus]) { return at }
+        return min(max(0, focus), max(0, after.count - 1))
+    }
+}
+
 /// Waiting for the input to bind to a button, on one device (docs/CONTROLLERS.md, "Remapping"),
 /// as SovEmu.Android's `RebindCapture` and SovEmu.Web's: fed the inputs held and a clock. Any
 /// other new input binds at once; the menu Back input (`back`: `east` on a pad, `Escape` on a

@@ -209,6 +209,25 @@ struct ControllersTests {
         #expect(MenuAction.of("l1") == nil)
     }
 
+    /// The Controllers page's rows are rebuilt whenever a device connects or goes. Kept by index,
+    /// a device appearing above the focused row moved the focus onto another device's control, so
+    /// OK opened the wrong device's buttons (SovEmu.iOS#95).
+    @Test func menuFocusStaysOnItsRowWhenRowsAppearBeforeIt() {
+        let pad = ["identify:pad", "buttons:pad", "port:pad:0", "back"]
+        let withKeyboard = ["buttons:keyboard", "port:keyboard:0"] + pad
+        #expect(MenuFocus.rebuilt(focus: 1, from: pad, to: withKeyboard) == 3)
+        #expect(MenuFocus.rebuilt(focus: 3, from: withKeyboard, to: pad) == 1)
+    }
+
+    /// A row that goes (its device unplugged) can't keep the focus: it stays where it was on the
+    /// page, never past the last row, so it never points at nothing.
+    @Test func menuFocusKeepsItsPlaceWhenItsRowGoes() {
+        let two = ["buttons:a", "buttons:b", "back"]
+        #expect(MenuFocus.rebuilt(focus: 1, from: two, to: ["buttons:a", "back"]) == 1)
+        #expect(MenuFocus.rebuilt(focus: 2, from: two, to: ["back"]) == 0)
+        #expect(MenuFocus.rebuilt(focus: 0, from: two, to: []) == 0)
+    }
+
     /// A server layering mappings as `controllerMappings(system:)` does: the user's own for the
     /// system, their own for every system, the default for the system, the default for every
     /// system. Keys are `controller@system`, with `*` for every system.
