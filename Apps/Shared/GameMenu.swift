@@ -577,7 +577,13 @@ final class GameMenu {
     /// Reads the devices once (about every frame while the menu is open).
     func poll(main: [MenuItem], close: @escaping () -> Void) {
         let now = controller.devices()
-        if now.map(\.key) != devices.map(\.key) || now.map(\.port) != devices.map(\.port) { devices = now }
+        if now.map(\.key) != devices.map(\.key) || now.map(\.port) != devices.map(\.port) {
+            // The focus stays on its control as devices come and go, not on its place in the rows
+            // (on the Apple TV simulator a keyboard comes and goes with the remote's presses).
+            let before = items(main: main, close: close).map(\.id)
+            devices = now
+            focus = MenuFocus.rebuilt(focus: focus, from: before, to: items(main: main, close: close).map(\.id))
+        }
         if case .device(let key) = page, !devices.contains(where: { $0.key == key }) {
             capture = nil
             show(.controllers)
