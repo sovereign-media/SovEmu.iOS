@@ -14,14 +14,24 @@ public enum MenuSpeech {
     public static let inForce = "In use"
 
     /// The control's state, read after its label: a switch's "On" or "Off", "In use" for the
-    /// choice in force, then the line under its label ("Saved 3 hours ago", a cheat's code).
-    /// Nil when there is nothing to say.
-    public static func value(detail: String? = nil, isOn: Bool? = nil, checked: Bool = false) -> String? {
+    /// choice in force, then the line under its label ("Saved 3 hours ago", a cheat's code), or
+    /// for a button being remapped, what drives it (`bound`) in place of that line. Nil when
+    /// there is nothing to say.
+    public static func value(detail: String? = nil, isOn: Bool? = nil, checked: Bool = false, keys: [String]? = nil) -> String? {
         var parts: [String] = []
         if let isOn { parts.append(isOn ? "On" : "Off") }
         if checked { parts.append(inForce) }
-        if let detail, !detail.isEmpty { parts.append(detail) }
+        if let keys {
+            parts.append(bound(keys))
+        } else if let detail, !detail.isEmpty {
+            parts.append(detail)
+        }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    /// What drives a button being remapped, as its row shows it: its inputs, or "Not bound".
+    public static func bound(_ keys: [String]) -> String {
+        keys.isEmpty ? "Not bound" : keys.joined(separator: ", ")
     }
 
     /// The accessibility identifier of the row whose `MenuItem` id is `id`, the name UI

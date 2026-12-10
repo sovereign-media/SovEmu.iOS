@@ -23,6 +23,7 @@ private struct DeviceMark: View {
         Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(Sov.accent)
             .frame(width: dp(40), height: dp(40))
             .background(Sov.accent.opacity(0.2), in: Circle())
+            .decorative()
     }
 }
 
@@ -41,8 +42,8 @@ struct TVControllerList: View {
         let focusedId = items.indices.contains(menu.focus) ? items[menu.focus].id : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
-                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(.white)
-                Text("Controllers").font(TVType.dialogTitle).foregroundStyle(.white)
+                Image(systemName: "gamecontroller").font(.sov(dp(20))).foregroundStyle(.white).decorative()
+                Text("Controllers").font(TVType.dialogTitle).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
             }
             Text("Any paired controller appears here.")
                 .font(TVType.rowHint).foregroundStyle(Sov.slate400).lineSpacing(TVType.rowHintSpacing)
@@ -58,10 +59,15 @@ struct TVControllerList: View {
                 }
             }
             TVButtonLabel(title: "Done", symbol: "checkmark", focused: focusedId == "back")
+                .menuControl(in: items, id: "back", focused: focusedId == "back")
                 .padding(.top, dp(14))
         }
         .frame(width: dp(560))
         .controllersPanel()
+        .menuPage(title: "Controllers")
+        .announcesMenuFocus(page: "Controllers") { page in
+            items.indices.contains(menu.focus) ? items[menu.focus].announcement(page: page) : nil
+        }
     }
 
     private func card(_ device: Controller.Device, focusedId: String?) -> some View {
@@ -80,24 +86,29 @@ struct TVControllerList: View {
                 if pad {
                     TVButtonLabel(title: "Identify", symbol: "iphone.radiowaves.left.and.right", variant: .glass,
                                   focused: focusedId == "identify:\(key)", large: false, wide: false)
+                        .menuControl(in: items, id: "identify:\(key)", focused: focusedId == "identify:\(key)")
                 }
                 TVButtonLabel(title: menu.loading ? "Loading…" : "Buttons", symbol: "slider.horizontal.3", variant: .glass,
                               focused: focusedId == "buttons:\(key)", large: false, wide: false)
+                    .menuControl(in: items, id: "buttons:\(key)", focused: focusedId == "buttons:\(key)")
             }
             if menu.cannotIdentify.contains(key) {
                 Text(Identify.unsupported(device.identity.name, on: .current))
                     .font(TVType.rowHint).foregroundStyle(Sov.amber200).lineSpacing(TVType.rowHintSpacing)
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(Identify.unsupported(device.identity.name, on: .current), initial: true)
             }
             HStack(spacing: dp(6)) {
                 TVMenuEyebrow(text: "Player").padding(.trailing, dp(6))
                 ForEach(0..<WireProtocol.maxPorts, id: \.self) { port in
                     PlayerToggle(number: port + 1, on: device.port == port, focused: focusedId == "port:\(key):\(port)")
+                        .menuControl(in: items, id: "port:\(key):\(port)", focused: focusedId == "port:\(key):\(port)")
                 }
                 if pad {
                     Spacer(minLength: 0)
                     TVButtonLabel(title: "Check latency", symbol: "speedometer", variant: .glass,
                                   focused: focusedId == "latency:\(key)", large: false, wide: false)
+                        .menuControl(in: items, id: "latency:\(key)", focused: focusedId == "latency:\(key)")
                 }
             }
             if let check = menu.checks[key] { LatencyPanel(state: check) }
@@ -106,6 +117,9 @@ struct TVControllerList: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Sov.glass, in: RoundedRectangle(cornerRadius: dp(12), style: .circular))
         .overlay(RoundedRectangle(cornerRadius: dp(12), style: .circular).strokeBorder(Sov.hairline, lineWidth: dp(1)))
+        // One node per device, named for it, holding its controls.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(device.identity.name)
     }
 }
 
@@ -136,6 +150,17 @@ private struct LatencyPanel: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .announces(spoken, initial: true)
+    }
+
+    /// What VoiceOver says as the check starts and when it has an answer.
+    private var spoken: String {
+        switch state {
+        case .measuring: LatencyCheck.instruction
+        case .noAnalog: LatencyCheck.noAnalog
+        case .done(nil): LatencyCheck.tooFew
+        case .done(let result?): result.summary(.current)
+        }
     }
 
     private func colour(_ verdict: LatencyCheck.Verdict) -> Color {
@@ -217,16 +242,32 @@ struct TVDevicePage: View {
                     if let reset = items.firstIndex(where: { $0.id == "reset" }) {
                         TVButtonLabel(title: "Reset to defaults", symbol: "arrow.counterclockwise", variant: .outline,
                                       focused: reset == focus, wide: false)
+                            .menuControl(items[reset], focused: reset == focus)
                     }
                     TVButtonLabel(title: "Back", symbol: "chevron.left", focused: focusedId == "back", wide: false)
+                        .menuControl(in: items, id: "back", focused: focusedId == "back")
                 }
                 .padding(.top, dp(12))
             }
             .controllersPanel()
+            .menuPage(title: menu.openDevice?.identity.name ?? "Buttons")
+            .announcesMenuFocus(page: menu.openDevice?.identity.name ?? "Buttons", speech: speech)
             .frame(width: screen.size.width * 0.97, height: screen.size.height * 0.96)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea()
+    }
+
+    /// What VoiceOver says of the focus: the System dropdown's choice while it is open, else the row.
+    private func speech(page: String?) -> String? {
+        if let open = menu.choicesFocus {
+            let choices = menu.systemChoices
+            guard choices.indices.contains(open) else { return nil }
+            let choice = choices[open]
+            return MenuSpeech.announcement(page: page, label: choice.label,
+                                           value: choice.id == menu.chosenSystem ? MenuSpeech.inForce : nil)
+        }
+        return items.indices.contains(menu.focus) ? items[menu.focus].announcement(page: page) : nil
     }
 
     private func header(scopeFocused: Bool) -> some View {
@@ -234,7 +275,7 @@ struct TVDevicePage: View {
             DeviceMark()
             VStack(alignment: .leading, spacing: 0) {
                 Text(menu.openDevice?.identity.name ?? "").font(TVType.dialogTitle).foregroundStyle(.white)
-                    .lineLimit(1)
+                    .lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let device = menu.openDevice {
                     Text("In force here: \(menu.inForce(device))").font(TVType.caption).foregroundStyle(Sov.slate400)
                 }
@@ -258,6 +299,7 @@ struct TVDevicePage: View {
         return HStack(spacing: dp(10)) {
             Image(systemName: capture == nil ? "exclamationmark.circle" : "gamecontroller").font(.sov(dp(18)))
                 .foregroundStyle(capture == nil ? Sov.slate400 : .white)
+                .decorative()
             if let capture {
                 let back = capture.identity.isKeyboard ? "Esc" : capture.identity.family.label(.east)
                 Text("Press a button for ").font(.sov(dp(15))).foregroundStyle(.white)
@@ -273,6 +315,10 @@ struct TVDevicePage: View {
         .background(capture == nil ? .white.opacity(0.04) : Sov.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: dp(10), style: .circular))
         .overlay { if capture != nil { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(1)) } }
         .padding(.vertical, dp(12))
+        .announces(capture.map { capture in
+            let back = capture.identity.isKeyboard ? "Esc" : capture.identity.family.label(.east)
+            return "Press a button for \(capture.label). Tap \(back) to cancel, hold it to bind \(back)."
+        } ?? menu.note)
     }
 
     private func bindingList(_ rows: [(offset: Int, element: MenuItem)], focus: Int) -> some View {
@@ -316,7 +362,7 @@ private struct SystemField: View {
             .focusHalo(focused, corner: dp(8))
         }
         .frame(width: dp(280))
-        .accessibilityLabel("System: \(name)")
+        .menuControl(id: "scope", label: "System", value: name, focused: focused)
     }
 }
 
@@ -346,6 +392,8 @@ private struct SystemChoices: View {
                         .frame(width: dp(280), height: dp(40))
                         // A menu's row keeps its own fill, no halo: the menu's rounded box would cut it.
                         .background(i == focus ? Sov.focusFill : .clear)
+                        .menuControl(id: "system:\(choice.id ?? "all")", label: choice.label,
+                                     value: choice.id == chosen ? MenuSpeech.inForce : nil, focused: i == focus)
                         .id(i)
                     }
                 }
@@ -405,6 +453,7 @@ private struct BindingRow: View {
             if capturing { RoundedRectangle(cornerRadius: dp(10), style: .circular).strokeBorder(Sov.accent, lineWidth: dp(2)) }
         }
         .focusHalo(focused && !capturing, corner: dp(10))
+        .menuControl(id: item.id, label: item.title, value: capturing ? "Press an input" : item.speech, focused: focused)
     }
 }
 
@@ -434,7 +483,8 @@ private struct DiagramPanels: View {
 
     private func panel(_ layout: PadLayout, _ lit: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(layout.name).font(.sov(dp(12))).foregroundStyle(Sov.muted).padding(.leading, dp(4))
+            // The diagram itself carries the name.
+            Text(layout.name).font(.sov(dp(12))).foregroundStyle(Sov.muted).padding(.leading, dp(4)).decorative()
             TVPadDiagram(layout: layout, lit: lit)
         }
         .padding(dp(12))
