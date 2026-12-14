@@ -721,8 +721,10 @@ struct PlayerView: View {
         let loop = InputLoop(controller: controller)
         loop.onMenu = {
             inputTrace("input: menu asked, menu \(menuOpen ? "open" : "closed")")
-            // The press that just closed the menu (Escape, Home) must not reopen it.
-            if !menuOpen && Date().timeIntervalSince(gameMenu?.closedAt ?? .distantPast) > 0.3 { menuOpen = true }
+            // The press that just closed the menu (Escape, the remote's Back) cannot reopen it: the
+            // loop asks only once the menu input has been let go since (`menuHeld`), so a
+            // deliberate second press reopens it at once.
+            if !menuOpen { menuOpen = true }
         }
         loop.suspended = menuOpen
         loop.inactive = phase != .active

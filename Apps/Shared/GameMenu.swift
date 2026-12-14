@@ -80,7 +80,6 @@ final class GameMenu {
     private(set) var devices: [Controller.Device] = []
     /// Bumped when a mapping changes, so its page redraws.
     private var revision = 0
-    private(set) var closedAt = Date.distantPast
     /// The last word of the device page (saved, not saved, a stick's note), which the TV shows in
     /// its banner as SovEmu.Android's does; the phone shows it as a toast.
     private(set) var note: String?
@@ -194,7 +193,6 @@ final class GameMenu {
     }
 
     func markClosed() {
-        closedAt = Date()
         cancelLatencyCheck()
         probe.stop()
     }

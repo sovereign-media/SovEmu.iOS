@@ -64,6 +64,11 @@ final class Controller {
     /// When a controller last had anything held (system uptime, seconds), under `lock`: `read()`
     /// sets it every few milliseconds while one plays.
     private var padHeldAt: TimeInterval = -.infinity
+    /// Presses GameController reported since the last `read()`, under `lock`: a tap let go before
+    /// the read still reaches it (SovEmu's docs/GAMEPLAY.md §4). A remote's Back or Play/Pause is
+    /// `remoteMenu` on its own key.
+    private var latch = PressLatch<DeviceKey>()
+    private static let remoteMenu = "menu"
     /// Whether `read()` last saw the menu asked for (on the input queue only): for the trace.
     private var menuWasAsked = false
     /// Called on `wakeQueue` whenever an input changes, with the event's time on the 32-bit
@@ -110,6 +115,7 @@ final class Controller {
         for controller in GCController.controllers() {
             controller.extendedGamepad?.valueChangedHandler = nil
             controller.microGamepad?.valueChangedHandler = nil
+            for (button, _) in Self.latchedButtons(controller) { button.pressedChangedHandler = nil }
             controller.handlerQueue = .main
         }
         if let keyboard = GCKeyboard.coalesced {
@@ -121,6 +127,18 @@ final class Controller {
     private func install(_ controller: GCController) {
         guard let queue = lock.withLock({ wakeQueue }) else { return }
         controller.handlerQueue = queue
+        // Each button's own handler is given its state at the event, where the profile's handler
+        // only names the element and a read sees its state now: a press is latched from there.
+        // It wakes the loop too, so a press latched after the profile's handler read is not left
+        // for the next event (which would hold it past its release).
+        let key = DeviceKey.pad(ObjectIdentifier(controller))
+        for (button, input) in Self.latchedButtons(controller) {
+            button.pressedChangedHandler = { [weak self, weak controller] _, _, pressed in
+                guard let self, pressed else { return }
+                lock.withLock { self.latch.press(input, on: key) }
+                changed(at: controller?.extendedGamepad?.lastEventTimestamp ?? controller?.microGamepad?.lastEventTimestamp ?? 0)
+            }
+        }
         if let pad = controller.extendedGamepad {
             pad.valueChangedHandler = { [weak self] pad, _ in
                 guard let self else { return }
@@ -138,7 +156,31 @@ final class Controller {
     private func install(_ keyboard: GCKeyboard) {
         guard let queue = lock.withLock({ wakeQueue }) else { return }
         keyboard.handlerQueue = queue
-        keyboard.keyboardInput?.keyChangedHandler = { [weak self] input, _, _, _ in self?.changed(at: input.lastEventTimestamp) }
+        keyboard.keyboardInput?.keyChangedHandler = { [weak self] input, _, keyCode, pressed in
+            guard let self else { return }
+            if pressed, let code = KeyNames.code(forUsage: keyCode.rawValue) {
+                lock.withLock { self.latch.press(code, on: .keyboard) }
+            }
+            changed(at: input.lastEventTimestamp)
+        }
+    }
+
+    /// The buttons whose presses are latched, by input name: a pad's every button and its Home
+    /// (`home`), a Siri Remote's Back and Play/Pause (`remoteMenu`).
+    private static func latchedButtons(_ controller: GCController) -> [(GCControllerButtonInput, String)] {
+        if let pad = controller.extendedGamepad {
+            var buttons = Self.buttons(pad).map { ($0.0, $0.1.rawValue) }
+            if let home = pad.buttonHome { buttons.append((home, "home")) }
+            return buttons
+        }
+        guard let remote = controller.microGamepad else { return [] }
+        return [(remote.buttonMenu, remoteMenu), (remote.buttonX, remoteMenu)]
+    }
+
+    /// Drops the presses latched so far: while the menu is open they are the menu's, not the
+    /// game's. On the input queue.
+    func discardPresses() {
+        lock.withLock { latch.clear() }
     }
 
     /// On `wakeQueue`: an event's time (seconds since boot, as `systemUptime`) on the 32-bit
@@ -226,6 +268,11 @@ final class Controller {
     // MARK: Raw inputs
 
     private static func pressedInputs(_ pad: GCExtendedGamepad) -> Set<String> {
+        Set(buttons(pad).compactMap { $0.0.isPressed ? $0.1.rawValue : nil })
+    }
+
+    /// A pad's buttons by position name (the ones a pad has).
+    private static func buttons(_ pad: GCExtendedGamepad) -> [(GCControllerButtonInput, PadInput)] {
         let pairs: [(GCControllerButtonInput?, PadInput)] = [
             (pad.buttonA, .south), (pad.buttonB, .east), (pad.buttonX, .west), (pad.buttonY, .north),
             (pad.leftShoulder, .l1), (pad.rightShoulder, .r1), (pad.leftTrigger, .l2), (pad.rightTrigger, .r2),
@@ -233,7 +280,7 @@ final class Controller {
             (pad.leftThumbstickButton, .l3), (pad.rightThumbstickButton, .r3),
             (pad.dpad.up, .up), (pad.dpad.down, .down), (pad.dpad.left, .left), (pad.dpad.right, .right),
         ]
-        return Set(pairs.compactMap { $0.0?.isPressed == true ? $0.1.rawValue : nil })
+        return pairs.compactMap { button, input in button.map { ($0, input) } }
     }
 
     private static func pressedKeys(_ keyboard: GCKeyboardInput) -> Set<String> {
@@ -381,29 +428,35 @@ final class Controller {
         let keyboardPort = self.keyboardPort
         let store = self.store
         let analogSticks = sticksAreAnalog
-        var pads: [(pad: GCExtendedGamepad, port: Int, mapping: ControllerMap)] = []
+        let latched = latch.take()
+        var pads: [(pad: GCExtendedGamepad, key: DeviceKey, port: Int, mapping: ControllerMap)] = []
         for controller in controllers {
             guard let pad = controller.extendedGamepad else { continue }
             let key = ObjectIdentifier(controller)
             let identity = identities[key]
                 ?? ControllerIdentity.identify(productCategory: controller.productCategory, vendorName: controller.vendorName)
             identities[key] = identity
-            pads.append((pad, players.join(key), store.mapping(for: identity.id)))
+            pads.append((pad, .pad(key), players.join(key), store.mapping(for: identity.id)))
         }
         lock.unlock()
 
-        // Each pad's buttons and stick directions, read once.
-        let held = pads.map { (pressed: Self.pressedInputs($0.pad), directions: Self.stickDirections($0.pad)) }
+        // Each pad's buttons (with those pressed since the last read) and stick directions, read
+        // once. Home is apart: never bound.
+        let held = pads.map { pad in
+            let pressed = Self.pressedInputs(pad.pad).union(latched[pad.key] ?? [])
+            return (pressed: pressed.subtracting(["home"]), home: pad.pad.buttonHome?.isPressed == true || pressed.contains("home"),
+                    directions: Self.stickDirections(pad.pad))
+        }
         if held.contains(where: { !$0.pressed.isEmpty || !$0.directions.isEmpty }) {
             lock.lock()
             padHeldAt = ProcessInfo.processInfo.systemUptime
             lock.unlock()
         }
-        for ((pad, port, mapping), (pressed, directions)) in zip(pads, held) {
+        for ((pad, _, port, mapping), (pressed, home, directions)) in zip(pads, held) {
             let hotkeys = HotkeyReading.read(mapping.state(pressed))
             fastForward = fastForward || hotkeys.fastForward
             rewind = rewind || hotkeys.rewind
-            menu = menu || hotkeys.menu || pad.buttonHome?.isPressed == true
+            menu = menu || hotkeys.menu || home
             var state = hotkeys.state | mapping.state(Self.sticks(pad))
             // Unbound, the left stick doubles as the D-pad (not on a system that reads the sticks).
             if !analogSticks && !mapping.bindsLeftStick {
@@ -429,7 +482,7 @@ final class Controller {
         // The touch controls are player 1; the keyboard is player 1 unless moved.
         var touchHotkeys = HotkeyReading.read(touch)
         if let keyboard {
-            let keys = Self.pressedKeys(keyboard)
+            let keys = Self.pressedKeys(keyboard).union(latched[.keyboard] ?? [])
             let mapping = store.mapping(for: ControllerIdentity.keyboardID)
             fastForward = fastForward || keys.contains(KeyNames.fastForward)
             rewind = rewind || keys.contains(KeyNames.rewind)
@@ -448,9 +501,11 @@ final class Controller {
         }
         fastForward = fastForward || touchHotkeys.fastForward
         rewind = rewind || touchHotkeys.rewind
-        let remoteMenu = Self.remoteMenuPressed(controllers)
+        let remoteMenu = Self.remoteMenuPressed(controllers) || controllers.contains { controller in
+            controller.extendedGamepad == nil && latched[.pad(ObjectIdentifier(controller))]?.contains(Self.remoteMenu) == true
+        }
         if (menu || touchHotkeys.menu || remoteMenu) && !menuWasAsked {
-            let home = pads.contains { $0.pad.buttonHome?.isPressed == true }
+            let home = held.contains { $0.home }
             inputTrace("read: menu asked (home=\(home) remote=\(remoteMenu) touch/keys=\(touchHotkeys.menu)) pads=\(held.map { $0.pressed.sorted() })")
         }
         menu = menu || touchHotkeys.menu || remoteMenu
