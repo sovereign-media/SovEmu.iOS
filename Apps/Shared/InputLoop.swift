@@ -110,9 +110,13 @@ final class InputLoop: @unchecked Sendable {
     private func send(suspended: Bool, inactive: Bool, channel: RTCDataChannel?, eventMs: Int64?) -> Int64 {
         let open = channel?.readyState == .open
         // With the menu open the game is sent nothing held, and the menu reads the controllers
-        // itself: no read here. A press held as it closes is not a new one.
+        // itself: no read here, and the presses latched meanwhile are the menu's. A press held as
+        // it closes is not a new one: the menu input must be let go and pressed again to reopen it
+        // (`menuHeld`), which also keeps the press that closed it (Escape, the remote's Back) from
+        // reopening it.
         let reading: Controller.Reading
         if suspended {
+            controller.discardPresses()
             menuHeld = true
             reading = Controller.Reading(ports: [0], analog: [.centred], fastForward: false, rewind: false, menu: true)
         } else {
